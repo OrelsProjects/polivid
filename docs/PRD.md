@@ -1,6 +1,6 @@
 # PoliVid PRD
 
-**Owner:** Orel · **Status:** v1 in progress · **Last updated:** 2026-10-14
+**Owner:** Orel · **Status:** v1 in progress · **Last updated:** 2026-11-27
 
 > **Working name.** "PoliVid" stays until the product is positioned. The name, niche and go-to-market are decided *after* the app works end to end.
 
@@ -8,6 +8,8 @@
 - [PLAN.md](PLAN.md): earlier strategy and go-to-market research (written for the news/politics wedge, which is now paused).
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it's built.
 - [SETUP.md](SETUP.md): environment and accounts.
+
+> **Current focus (2026-11-27): UGC ads, talking avatars and skits.** The app leads with these three; `PRIMARY_MODES` in `lib/video/modes.ts` is the one list behind the top bar, the home screen and Create. Every other mode still works under More tools. Sections below that describe code-drawn explainer videos as the main product are history: they now describe the motion-graphics tool only. WriteStack is the first distribution channel, through the partner API ([partners/API.md](partners/API.md)).
 
 **Status tags used in this doc:** ✅ built · 🔜 next (v1) · 🗓️ later (v1.x / v2) · ❌ out of scope.
 
@@ -66,7 +68,7 @@ A specific niche is chosen after v1 works (see section 14).
 
 **Non-goals for v1:**
 - choosing a niche or positioning,
-- talking-head avatars in the original Create flow,
+- ~~talking-head avatars in the original Create flow~~ (reversed 2026-11-27: talking avatars, UGC ads and skits are now the main product),
 - replacing Create modes with Productions (Productions is a separate tool; see [PRODUCTION.md](PRODUCTION.md)),
 - auto-posting to social platforms,
 - team collaboration,
@@ -283,6 +285,7 @@ Estimates are in focused build days.
 | 2026-10-14 | Postgres on AWS RDS, not Neon or Mongo | Neon was unreliable in the founder's experience; ~$18/mo is fine |
 | 2026-10-14 | No real-time service for v1; poll every 2–3 seconds | Status lives in the database, so pub/sub can be added later |
 | 2026-10-14 | Name PoliVid; domain polivid.io for now | Working name; may change after positioning |
+| 2026-11-27 | **Focus on UGC ads, talking avatars and skits.** Other tools are hidden under More tools, not deleted | The app had grown to 45 tools with the three that matter missing from the menu. Hiding is easy to undo |
 | Pending | Vercel Workflows + Remotion on Vercel Sandbox (no Lambda) | Keeps everything on Vercel. `@remotion/vercel` is experimental; Remotion Lambda is the fallback |
 
 ## 14. Open questions

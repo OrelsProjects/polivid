@@ -1,5 +1,7 @@
 # Architecture
 
+> **Scope note (2026-11-27).** The pipeline described here is the original code-drawn one. It now powers the motion-graphics tool only. Filmed videos, including the three primary kinds (UGC ad, talking avatar, skit), go through `queueVideoFromInput` (`lib/video/create-request.ts`), `prepareModeJob` (`lib/video/mode-prepare.ts`) and the worker (`lib/video/worker.ts`).
+
 PoliVid turns a prompt into a short video. Visuals are drawn with code. When the video uses numbers, each one comes from a source. This doc explains how that works and where each piece lives.
 
 ## The core rule: the AI arranges, code computes
@@ -19,7 +21,7 @@ The contract is the Zod schema in `lib/video/schema.ts`. The linter is `lib/vide
 Create page (components/generator.tsx)
   POST /api/videos  {prompt, format, length}         app/api/videos/route.ts
     auth()                                           signed-in user required (401 otherwise)
-    generateVideo(userId, input, onStep)             lib/video/generate.ts (progress + saving)
+    filmMotion (motion-graphics job)                 lib/video/worker.ts (progress + saving)
       runResearch     OpenRouter + web plugin -> facts, quotes, search sources   lib/video/pipeline.ts
       buildScenePlan  structured output -> ScenePlan, lintPlan, 1 repair call    lib/video/pipeline.ts
       check           refuse the plan if the number check still fails
@@ -104,9 +106,10 @@ A turn can take up to 10 tool steps, so the Coach can look something up and then
 app/
   page.tsx                    landing page (static; live demo video)
   login/                      sign-in page, server actions, check-email page
-  (app)/layout.tsx            signed-in shell: sidebar, plan/model status, user menu
-  (app)/dashboard/            prompt box, stats, recent videos
-  (app)/create/               generator UI (format, length, progress)
+  (app)/layout.tsx            signed-in shell: floating top bar (components/studio/studio-frame.tsx)
+  (app)/dashboard/            home: the three primary video kinds, characters, recent videos
+  (app)/create/               three-card chooser, and the form for each tool at /create/[mode]
+  (app)/tools/                More tools: every tool outside the primary three
   (app)/videos/               video list and video page (player, sources, script)
   (app)/productions/          staged AI production: plan, generate, review
   (studio)/coach/             Coach chat, full screen, no app sidebar
@@ -118,13 +121,14 @@ proxy.ts                      optimistic sign-in redirect
 components/
   video/                      Remotion composition, scenes, players
   ui/                         shadcn components (Base UI)
-  generator.tsx, prompt-box.tsx, app-nav.tsx, user-menu.tsx, login-form.tsx, ...
+  generator.tsx, prompt-box.tsx, login-form.tsx, ...
 lib/
   video/schema.ts             LLM <-> renderer contract (Zod) and shared types
   video/lint.ts               deterministic number and quote checks
   video/format.ts             number formatting and {placeholder} filling
   video/pipeline.ts           model calls + checks (no DB/auth; used by the app and scripts/)
-  video/generate.ts           pipeline + progress steps + saving
+  video/modes.ts              every video mode, and PRIMARY_MODES: the three the app leads with
+  video/worker.ts             runs a queued video job: progress, filming, saving
   video/demo.ts               fictional sample video
   production/                 staged production schemas, planner, jobs, adapters
   tools/                      Coach and MCP tool registry, handlers, generated catalog source

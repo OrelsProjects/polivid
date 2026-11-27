@@ -1,8 +1,18 @@
 # PoliVid
 
-Turn any idea into a polished short video. Type a topic, and PoliVid writes the script, lays out the scenes, and builds a short video (vertical, square, or wide) with animated text, charts, and captions.
+PoliVid makes short videos of a character talking or acting to camera. You pick a character, write what they say, and PoliVid films it.
 
-When a video uses numbers, **the AI arranges the script and code fills in every figure from its source.** See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). The name and niche are still open; see [docs/PRD.md](docs/PRD.md).
+**Current focus (since 2026-11-27): three kinds of video.**
+
+| Kind | What it is | Filmed with |
+|---|---|---|
+| UGC Ad | Your character talks about your product to camera, lip-synced | HeyGen Avatar 6 |
+| Talking Avatar | A photo or a saved character says your script to camera, lip-synced | HeyGen Avatar 6 |
+| Skit | Your character acts out a script, one shot per beat, in their own voice | Kling 4.0 |
+
+These three lead the top bar, the home screen and Create. The list lives in one place, `PRIMARY_MODES` in `lib/video/modes.ts`. Every other tool (prompt to video, voiceover, motion graphics, music, captions, character swap, Productions, the Coach) still works and sits under **More tools** (`/tools`).
+
+WriteStack makes the same three kinds for its own users through the partner API: [docs/partners/API.md](docs/partners/API.md).
 
 ## Quick start
 
@@ -34,6 +44,8 @@ Without `OPENROUTER_API_KEY` the app runs in **demo mode**, where every generate
 ## Docs
 
 - [docs/PRD.md](docs/PRD.md): what we are building: users, principles, screens, video spec, requirements, milestones.
+- [docs/partners/API.md](docs/partners/API.md): the signed API WriteStack uses to make videos for its users.
+- [docs/tools/README.md](docs/tools/README.md): the tool registry behind the Coach and the MCP server.
 - [docs/SETUP.md](docs/SETUP.md): every environment variable and where to get it (Postgres, Google, Resend, OpenRouter).
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the app is built (pipeline, rendering, auth, data model, folder map).
 - [docs/PRODUCTION.md](docs/PRODUCTION.md): staged AI production pipeline, models, and credentials.
@@ -45,7 +57,8 @@ Next.js 16 (App Router, Cache Components) · React 19 · Tailwind 4 + shadcn (Ba
 
 ## Status
 
-Built: landing page, sign-in, dashboard, prompt-to-video generation with live progress, in-browser preview, and a sources panel when the video uses facts.
+Built: sign-in, the three primary video kinds, saved characters with looks and voices, layout styles and caption looks for finished videos, a timeline editor, credits and paid plans, MP4/GIF/WAV download, an MCP server, and the partner API with webhooks.
 
-Not built yet: MP4 export (Remotion Lambda), voiceover, payments, and editing a video after generation.
-# polivid
+Also built and kept under More tools: 12 other video modes and 30 preset tools, Productions, the Coach, and Sources.
+
+Not built: ready-made presenters, posting to social platforms, and scheduled automations (the Publish and Automations screens under `/studio` are design only).

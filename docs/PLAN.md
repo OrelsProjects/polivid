@@ -1,5 +1,7 @@
 # PoliVid plan
 
+> **Out of date (2026-11-27).** This plan was written for the news and politics wedge, which was paused on 2026-10-14. Decision 4 below (no avatars) no longer holds: the product now leads with UGC ads, talking avatars and skits. See the note at the top of [PRD.md](PRD.md). Kept for its market research.
+
 **Version:** 1, 2026-10-14. **Horizon:** 90 days, Oct 14, 2026 to Jan 12, 2027.
 **Constraints:** solo founder, 12–20 hours a week, assumed budget of $100–300/month (not confirmed), first video project.
 

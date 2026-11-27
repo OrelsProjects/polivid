@@ -24,13 +24,15 @@ The whole signed-in app uses one floating top bar (`components/studio/studio-fra
 
 | Part of the bar | What it holds |
 |---|---|
-| Left | The PoliVid mark (goes to `/dashboard`) and a Create button (`/create`). |
-| Centre | An icon rail: Coach, Image to Video, Create video, Music to Video, Shorts, Motion graphics, Add captions, Characters & voices, Sources, Publish, Automations, All tools, then Home. Each icon shows its name on hover. The longest matching path marks the current one. |
-| Right | Media (`/videos`, also current on `/productions` and `/editor`), the credit balance with Upgrade or Manage (`/billing`), and the account menu (Billing, Sign out, and which model is live). |
+| Left | The PoliVid mark (goes to `/dashboard`) and a Create button (`/create`, a chooser with the three primary kinds). |
+| Centre | An icon rail: UGC Ad, Talking Avatar, Skit (read from `PRIMARY_MODES` in `lib/video/modes.ts`), Characters & voices, More tools (`/tools`), then Home. Each icon shows its name on hover. The longest matching path marks the current one, so any other tool lights More tools. |
+| Right | My videos (`/videos`, also current on `/productions` and `/editor`), the credit balance with Upgrade or Manage (`/billing`), and the account menu (Billing, Sign out, and which model is live). |
 
 Below `lg` the rail is replaced by a menu button that lists every destination by name. The balance and account are server-rendered slots (`components/studio/studio-account.tsx`). Coach and the Editor stay full-screen, without the bar, on the same theme.
 
-Home (`/dashboard`) follows the same layout top to bottom: a carousel of wide cards, Featured, the workspace numbers, the tool wall, a promo with four shortcuts, recent videos, Characters & voices, the Coach banner, and a link to every tool. Its pictures are the look posters in `public/presets`.
+Home (`/dashboard`) shows, top to bottom: the three primary kinds as large cards (`components/create/primary-mode-cards.tsx`, also used by `/create`), Characters & voices, recent videos, the workspace numbers, and a More tools link. Its pictures are the look posters in `public/presets`.
+
+Since 2026-11-27 the bar no longer links to the Coach, Sources, Publish or Automations. The Coach, Sources and Productions are cards at the top of More tools. Publish and Automations are design only and are reached by address.
 
 The Studio versions of Home, Create, Projects and the project page (`/studio`, `/studio/create`, `/studio/projects`, `/studio/projects/[id]`) still work but are not linked from the bar: the existing pages are used instead.
 
@@ -59,7 +61,7 @@ Real MP4 export for motion plans, source models, scheduling, and automations tha
 
 ## For deletion
 
-Every file below starts with a `FOR DELETION` comment, so `grep -rn "FOR DELETION" app components lib` lists them. The old dark navigation (`components/app-nav.tsx`, `mobile-nav.tsx`, `user-menu.tsx`, `billing/plan-card.tsx`) was deleted on 2026-10-24.
+Every file below starts with a `FOR DELETION` comment, so `grep -rn "FOR DELETION" app components lib` lists them. The old dark navigation (`user-menu.tsx`, `billing/plan-card.tsx`) was deleted on 2026-10-24; `components/app-nav.tsx` and `mobile-nav.tsx` followed on 2026-11-27.
 
 | File | Why |
 |---|---|
