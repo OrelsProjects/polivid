@@ -18,7 +18,7 @@ import {
 /**
  * The model-facing half of generation, with no database or auth, so it can be
  * run from a script (scripts/try-pipeline.ts) as well as from the app.
- * lib/video/generate.ts wraps it with progress events and persistence.
+ * The motion-graphics job in lib/video/worker.ts wraps it with progress and saving.
  */
 
 export interface GenerateInput {
