@@ -26,6 +26,7 @@ import { CharacterSlashTextarea } from "@/components/characters/character-slash-
 import { smoothTransitionsApply, usesSmoothTransitions } from "@/lib/video/transitions";
 import { useVideoDuration } from "@/components/use-video-duration";
 import { BackgroundPicker } from "@/components/create/background-picker";
+import { QualityBox } from "@/components/create/quality-box";
 import { ShotPlanCard } from "@/components/create/shot-plan-card";
 import { SkitPlanCard } from "@/components/create/skit-plan-card";
 import { saveCoachHandoff, skitPlanForChat } from "@/lib/coach/handoff";
@@ -69,8 +70,10 @@ import { toolBySlug } from "@/lib/video/tool-catalog";
 import { clipDuration, generationModelById, isTalkingHeadMode, modelFitsMode, type GenerationModelId } from "@/lib/video/models";
 import {
   isDirectMode,
+  isPrimaryMode,
   modeAcceptsReferenceImages,
   resolveModeTier,
+  TIER_LABELS,
   videoModeById,
   type VideoModeId,
 } from "@/lib/video/modes";
@@ -590,7 +593,7 @@ export function Generator({
     }
 
     try {
-      await createVideo(
+      const jobId = await createVideo(
         buildCreateBody({
           mode,
           tool: createTool?.slug,
@@ -637,7 +640,8 @@ export function Generator({
         }),
       ).unwrap();
       form.clearDraft();
-      router.push("/videos");
+      // Straight to the new video, where its progress shows and it plays when it's ready.
+      router.push(jobId ? `/videos/${jobId}` : "/videos");
     } catch (error) {
       if (apiErrorStatus(error) === 401) {
         router.push(loginPath(createPath));
@@ -1416,7 +1420,7 @@ export function Generator({
               </div>
             </fieldset>
           ) : null}
-          <div className="mt-4">
+          <QualityBox folded={isPrimaryMode(videoMode?.id)} picked={TIER_LABELS[tier]}>
             {videoMode && loop ? (
               <BackgroundPicker
                 backgroundId={backgroundId}
@@ -1469,7 +1473,7 @@ export function Generator({
                 />
               </div>
             )}
-          </div>
+          </QualityBox>
           <div className="mt-4">
             {!spec.sections.has("character") ? (
               canNarrate ? null : <p className="text-sm text-muted-foreground">This video keeps its own audio.</p>
