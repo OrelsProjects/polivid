@@ -1,4 +1,4 @@
-import type { CharacterSummary } from "@/lib/characters/types";
+import type { CharacterSummary, StarterSummary } from "@/lib/characters/types";
 import { api } from "../api";
 
 export type VoicePreview = { generatedVoiceId: string; audioBase64: string };
@@ -50,8 +50,36 @@ export const charactersApi = api.injectEndpoints({
         );
       },
     }),
+    /** The ready-made presenters, each marked with this person's own copy when they have one. */
+    getStarters: build.query<StarterSummary[], void>({
+      query: () => "characters/starters",
+      transformResponse: (body: { starters?: StarterSummary[] }) => body.starters ?? [],
+      providesTags: ["Starter"],
+    }),
+    /** Copies a presenter into this person's characters. The copy joins the cached list at once. */
+    adoptStarter: build.mutation<CharacterSummary, string>({
+      query: (id) => ({ url: `characters/starters/${id}/adopt`, method: "POST" }),
+      transformResponse: characterOf,
+      async onQueryStarted(id, { dispatch, queryFulfilled }) {
+        const { data: saved } = await queryFulfilled.catch(() => ({ data: null }));
+        if (!saved) return;
+        dispatch(
+          charactersApi.util.updateQueryData("getCharacters", undefined, (characters) => {
+            if (!characters.some((item) => item.id === saved.id)) characters.unshift(saved);
+          }),
+        );
+        dispatch(
+          charactersApi.util.updateQueryData("getStarters", undefined, (starters) => {
+            const starter = starters.find((item) => item.id === id);
+            if (starter) starter.characterId = saved.id;
+          }),
+        );
+      },
+    }),
     deleteCharacter: build.mutation<void, string>({
       query: (id) => ({ url: `characters/${id}`, method: "DELETE" }),
+      // A deleted copy frees its presenter to be added again.
+      invalidatesTags: ["Starter"],
       async onQueryStarted(id, { dispatch, queryFulfilled }) {
         const deleted = await queryFulfilled.then(() => true).catch(() => false);
         if (!deleted) return;
@@ -138,6 +166,8 @@ export const charactersApi = api.injectEndpoints({
 
 export const {
   useGetCharactersQuery,
+  useGetStartersQuery,
+  useAdoptStarterMutation,
   useSaveCharacterMutation,
   useDeleteCharacterMutation,
   usePreviewCharacterVoiceMutation,

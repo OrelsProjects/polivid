@@ -21,3 +21,14 @@ export interface CharacterSummary {
   createdAt: string;
   updatedAt: string;
 }
+
+/** A ready-made presenter anyone can use. Using one copies it into the person's own characters. */
+export interface StarterSummary {
+  id: string;
+  name: string;
+  description: string | null;
+  voiceDescription: string | null;
+  pictureUrl: string;
+  /** This person's own copy, once they have added the presenter. */
+  characterId: string | null;
+}

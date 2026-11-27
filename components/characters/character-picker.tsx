@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { CharacterSummary } from "@/lib/characters/types";
+import { useAdoptStarterMutation, useGetStartersQuery } from "@/lib/store/endpoints/characters";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { cn } from "@/lib/utils";
 
@@ -93,6 +94,11 @@ export function CharacterPicker({
   const characters = charactersProp ?? loaded;
   const planVoice = studioLabel === "Plan voice";
 
+  const { data: starters } = useGetStartersQuery();
+  const [adoptStarter, { isLoading: adopting }] = useAdoptStarterMutation();
+  // Presenters already added show under "Your characters" as their own copy.
+  const newPresenters = (starters ?? []).filter((starter) => !starter.characterId);
+
   const selected = characters.find((character) => character.id === value);
   const needsPicture = characters.filter((character) => !character.hasImage);
   const studioDetail = planVoice ? "Voices written into the plan" : "Built-in narrator reads the script";
@@ -106,6 +112,16 @@ export function CharacterPicker({
     const character = characters.find((item) => item.id === next);
     if (!character?.hasImage) return;
     onChange(next);
+    onSelectCharacter?.(character);
+  };
+
+  /** Picking a presenter adds it to the person's characters, then selects that copy. */
+  const handlePresenter = async (id: string) => {
+    const character = await adoptStarter(id)
+      .unwrap()
+      .catch(() => null);
+    if (!character) return;
+    onChange(character.id);
     onSelectCharacter?.(character);
   };
 
@@ -245,6 +261,37 @@ export function CharacterPicker({
             </>
           ) : null}
         </DropdownMenuRadioGroup>
+        {newPresenters.length > 0 ? (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>Ready-made presenters</DropdownMenuLabel>
+              {newPresenters.map((starter) => (
+                <DropdownMenuItem
+                  key={starter.id}
+                  disabled={adopting}
+                  className="min-h-12 gap-2.5 py-1.5"
+                  aria-label={`${starter.name}. Ready-made presenter with a voice`}
+                  onClick={() => {
+                    void handlePresenter(starter.id);
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element -- signed presenter picture */}
+                  <img src={starter.pictureUrl} alt="" className="size-9 shrink-0 rounded-lg object-cover" />
+                  <OptionText
+                    title={starter.name}
+                    detail={
+                      <>
+                        <Mic className="size-3 text-primary" aria-hidden />
+                        <span className="truncate">{starter.voiceDescription ?? "Voice included"}</span>
+                      </>
+                    }
+                  />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuGroup>
+          </>
+        ) : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem className="min-h-11 gap-2.5 py-1.5" onClick={() => router.push("/characters")}>
           <IconTile>

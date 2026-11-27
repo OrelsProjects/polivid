@@ -57,8 +57,8 @@ Next.js 16 (App Router, Cache Components) · React 19 · Tailwind 4 + shadcn (Ba
 
 ## Status
 
-Built: sign-in, the three primary video kinds, saved characters with looks and voices, layout styles and caption looks for finished videos, a timeline editor, credits and paid plans, MP4/GIF/WAV download, an MCP server, and the partner API with webhooks.
+Built: sign-in, the three primary video kinds, saved characters with looks and voices, ready-made presenters (set up in [docs/SETUP.md](docs/SETUP.md), section 7), layout styles and caption looks for finished videos, a timeline editor, credits and paid plans, MP4/GIF/WAV download, an MCP server, and the partner API with webhooks.
 
 Also built and kept under More tools: 12 other video modes and 30 preset tools, Productions, the Coach, and Sources.
 
-Not built: ready-made presenters, posting to social platforms, and scheduled automations (the Publish and Automations screens under `/studio` are design only).
+Not built: posting to social platforms, and scheduled automations (the Publish and Automations screens under `/studio` are design only).

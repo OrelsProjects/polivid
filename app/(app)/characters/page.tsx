@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CharacterLibrary } from "@/components/characters/character-library";
+import { StarterPresenters } from "@/components/characters/starter-presenters";
 
 export const metadata: Metadata = { title: "Characters" };
 
@@ -19,6 +20,7 @@ export default function CharactersPage() {
           Test a character singing
         </Link>
       </div>
+      <StarterPresenters />
       <CharacterLibrary />
     </div>
   );

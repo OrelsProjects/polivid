@@ -314,6 +314,31 @@ test("options list every style and caption look, with nothing about how they're 
   assert.doesNotMatch(JSON.stringify(options), /polivid|heygen|openrouter|kling|remotion/i);
 });
 
+test("options also list the kinds, shapes, quality levels and skit looks a partner can send", () => {
+  const options = partnerVideoOptions();
+  assert.deepEqual(
+    options.kinds.map((kind) => kind.id),
+    ["ugc", "avatar", "captions", "faceless", "skit"],
+  );
+  for (const kind of options.kinds) {
+    const sample = { kind: kind.id, characterId: CHARACTER, script: "Hello there.", videoKey: "uploads/u/v.mp4" };
+    const body = kind.id === "captions" ? { kind: "captions", videoKey: sample.videoKey } : { kind: kind.id, characterId: CHARACTER, script: sample.script };
+    assert.ok(PartnerVideoSchema.safeParse(body).success, kind.id);
+  }
+  assert.deepEqual(options.kinds.find((kind) => kind.id === "skit")?.finish, ["captions"], "a skit takes captions but no layout style");
+  assert.deepEqual(options.kinds.find((kind) => kind.id === "ugc")?.finish, ["style", "captions"]);
+  assert.deepEqual(options.formats, ["9:16", "16:9", "1:1"]);
+  assert.deepEqual(
+    options.tiers.map((tier) => tier.id),
+    ["low", "pro", "ultra"],
+  );
+  assert.deepEqual(
+    options.skitLooks.map((look) => look.id),
+    ["auto", "own", "retro-cartoon", "pixar", "claymation", "pixel-art"],
+  );
+  for (const look of options.skitLooks) assert.ok(PartnerVideoSchema.safeParse({ kind: "skit", characterId: CHARACTER, script: "Hello there.", look: look.id }).success, look.id);
+});
+
 test("a layout job keeps its caption preset, and a captions job can caption a finished video", () => {
   const layout = readLayoutSettings({ style: "punch-in", sourceVideoId: VIDEO, media: [], captionPreset: "yellow-pop" });
   assert.equal(layout?.captionPreset, "yellow-pop");

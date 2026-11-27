@@ -5,6 +5,7 @@ import { generateCharacterImage } from "@/lib/characters/generate-image";
 import { addCharacterMedia, CharacterLibraryError, removeCharacterMedia, updateCharacterMedia, updateCharacterProfile } from "@/lib/characters/library";
 import { MAX_DESCRIPTION, MAX_PERSONALITY, MAX_SPEAKING_STYLE, MEDIA_LABELS } from "@/lib/characters/media";
 import { spendCharacterCredit } from "@/lib/characters/spend";
+import { adoptStarter, listStarters, StarterError } from "@/lib/characters/starters";
 import { createCharacter, deleteCharacter, getCharacterView, listCharacters } from "@/lib/characters/store";
 import type { CharacterSummary } from "@/lib/characters/types";
 import { publicAppUrl, signAssetToken } from "@/lib/editor/asset-token";
@@ -47,6 +48,30 @@ export const getPartnerCharacter = async (userId: string, id: string) => {
   const character = await getCharacterView(userId, id);
   if (!character) throw new PartnerError("not_found", "That character doesn't exist.");
   return partnerCharacter(userId, character);
+};
+
+/**
+ * Ready-made presenters anyone can use at once: a picture and a designed voice, nothing to set up.
+ * `characterId` is this user's own copy, once they have one.
+ */
+export const listPartnerStarters = async (userId: string) =>
+  (await listStarters(userId, { absolute: true })).map((starter) => ({
+    id: starter.id,
+    name: starter.name,
+    description: starter.description,
+    voiceDescription: starter.voiceDescription,
+    pictureUrl: starter.pictureUrl,
+    characterId: starter.characterId,
+  }));
+
+/** Copies a presenter into the user's characters and returns the copy. Asking twice returns the same one. */
+export const adoptPartnerStarter = async (userId: string, id: string) => {
+  try {
+    return partnerCharacter(userId, await adoptStarter(userId, id));
+  } catch (error) {
+    if (error instanceof StarterError) throw new PartnerError(error.code === "not_found" ? "not_found" : "invalid", error.message);
+    throw error;
+  }
 };
 
 /** The lines a person reads aloud, in order, to give a character their own voice. */

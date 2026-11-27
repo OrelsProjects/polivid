@@ -157,6 +157,16 @@ Image, avatar, music, captions, and AV-to-video store the uploaded file in **one
 2. Set `AWS_S3_BUCKET` to that bucket name. The app already reads `AWS_ACCESS_KEY_APP`, `AWS_SECRET_KEY_APP`, and `AWS_REGION_APP`.
 3. Grant those keys `s3:PutObject` and `s3:GetObject` on `arn:aws:s3:::YOUR_BUCKET/uploads/*`.
 
+## 7. Ready-made presenters (optional)
+
+Presenters are characters everyone can use without setting anything up. They are ordinary characters of yours that you list in a setting.
+
+1. Sign in with your own account and make each presenter on `/characters`: a picture and a **designed** voice (a voice cloned from recordings is never offered to others).
+2. Open the presenter and copy its id from the address bar (`/characters/<id>`).
+3. Set `STARTER_CHARACTER_IDS` to the ids, comma separated. The order you list them in is the order people see.
+
+Using a presenter copies it into the person's own characters: the pictures are copied, and the copy speaks with the same voice. Deleting a copy, or the original, never removes the voice while another copy still uses it. To take a presenter down, remove its id from the setting; copies people already made keep working. The code is in `lib/characters/starters.ts`.
+
 ## Troubleshooting
 
 | Symptom | Cause |

@@ -59,6 +59,8 @@ UGC ads, talking avatars, and skits need a character: someone with a picture and
 | Route | Does |
 | --- | --- |
 | `GET /characters` | The user's characters |
+| `GET /characters/starters` | Ready-made presenters anyone can use at once, see below |
+| `POST /characters/starters/:id/adopt` | Copies a presenter into the user's characters. Returns 201 `{ character }`. Free. |
 | `POST /characters` | Creates one, see below |
 | `GET` / `PATCH` / `DELETE /characters/:id` | Read, rename or describe, delete |
 | `POST /characters/:id/pictures` `{ pictures: [{ key, label? }] }` | Adds up to 10 more pictures of the same person at a time, 24 in all. Free. |
@@ -67,6 +69,22 @@ UGC ads, talking avatars, and skits need a character: someone with a picture and
 | `GET /characters/voice-prompts` | The lines to read aloud, in order, for a recorded voice |
 | `POST /characters/voice-previews` `{ description }` | Three voices designed from a description, each `{ generatedVoiceId, audio }`. Costs 1 credit. |
 | `POST /characters/portrait` `{ description }` | A drawn portrait for someone with no photo, returned as `{ photoKey, pictureUrl }`. Costs 1 credit. |
+
+### Ready-made presenters
+
+A new user has no character yet, and making one takes a photo and a voice. Presenters skip that: each has a picture and a designed voice already.
+
+`GET /characters/starters` returns:
+
+```json
+{ "starters": [{ "id": "…", "name": "Maya", "description": "…", "voiceDescription": "…", "pictureUrl": "https://…", "characterId": null }] }
+```
+
+- `pictureUrl` works for a day.
+- `characterId` is the user's own copy, or `null` until they adopt the presenter.
+- To film with a presenter, call `POST /characters/starters/:id/adopt` once and use the returned `character.id` as `characterId` in `POST /videos`. Calling it again returns the same copy, so it is safe to call every time.
+- The copy is an ordinary character: the user can rename it, add pictures, or delete it. It counts toward the 20 characters a user can keep (`400 invalid` when they are full).
+- An empty list means no presenters are set up. A presenter that is taken down returns `404 not_found`; copies people already made keep working.
 
 `POST /characters` body:
 
@@ -104,7 +122,7 @@ More pictures make a UGC ad look more like the person. A UGC ad sends up to four
 | `POST /videos/:id/cancel` | Stops it and gives the credits back |
 | `POST /videos/:id/layout` `{ style, media?, captions? }` | Re-edits a finished UGC or avatar video in a layout style, as a new video. `captions` is `true`, `false`, or a caption style's id. |
 | `POST /videos/:id/retry` | Tries a `failed` or `canceled` video again: the same request and finish, as a new video with its own credits. Returns 201 `{ id, credits, status: "queued" }`. Any other status is `409 conflict`. |
-| `GET /videos/options` | The layout styles and caption styles to choose from, see below |
+| `GET /videos/options` | Everything to build a form from: kinds, formats, quality levels, skit looks, layout styles and caption styles, see below |
 
 `POST /videos` bodies. Unknown fields are refused.
 
@@ -118,6 +136,7 @@ More pictures make a UGC ad look more like the person. A UGC ad sends up to four
 
 Field notes:
 - **`tier`:** `low`, `pro`, or `ultra`.
+- **`captions` on a UGC ad:** accepted, but it draws nothing. For captions, send `finish: { "captions": "<caption style id>" }`.
 - **`format`:** `9:16`, `16:9`, or `1:1`.
 - **`direction`:** how it looks and moves, in the person's words. Nothing else is added.
 
@@ -160,16 +179,20 @@ A UGC ad or talking avatar can say how it should be finished, so one request mak
 
 ### Options
 
-`GET /videos/options` returns what a finish or re-edit can use:
+`GET /videos/options` returns what `POST /videos` accepts, and what a finish or re-edit can use, so a form never has to hard-code them:
 
 ```json
 {
+  "kinds": [{ "id": "ugc", "title": "UGC ad", "description": "…", "character": "required", "finish": ["style", "captions"] }],
+  "formats": ["9:16", "16:9", "1:1"],
+  "tiers": [{ "id": "pro", "label": "Standard", "description": "…" }],
+  "skitLooks": [{ "id": "auto", "label": "Auto", "description": "…" }],
   "styles": [{ "id": "punch-in", "title": "Punch-in", "description": "…", "avatar": true, "needs": [] }],
   "captionStyles": [{ "id": "yellow-pop", "label": "Yellow pop", "categories": ["Business & ads", "Story", "Education"] }]
 }
 ```
 
-`avatar: false` means nobody is on camera. `needs` lists the upload roles a style needs, any one of which is enough.
+On a kind, `character` is `required`, `optional` or `none`, and `finish` lists what a finish may carry for it (a skit takes `captions` only). On a style, `avatar: false` means nobody is on camera, and `needs` lists the upload roles a style needs, any one of which is enough.
 
 ### When a video fails
 
