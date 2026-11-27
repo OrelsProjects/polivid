@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { modeAcceptsReferenceImages, resolveFilming, resolveModeTier, videoModeById, VIDEO_MODES, VIDEO_TIERS } from "./modes";
+import {
+  isPrimaryMode,
+  modeAcceptsReferenceImages,
+  PRIMARY_MODES,
+  resolveFilming,
+  resolveModeTier,
+  videoModeById,
+  VIDEO_MODES,
+  VIDEO_TIERS,
+} from "./modes";
+
+test("the primary modes are UGC, talking avatar and skit, in that order, and all are live", () => {
+  assert.deepEqual(
+    PRIMARY_MODES.map((mode) => mode.id),
+    ["ugc", "avatar", "skit"],
+  );
+  for (const mode of PRIMARY_MODES) assert.equal(mode.status, "live", mode.id);
+  assert.equal(isPrimaryMode("skit"), true);
+  assert.equal(isPrimaryMode("prompt"), false);
+  assert.equal(isPrimaryMode(null), false);
+});
 
 test("every catalog mode is live and resolves a Pro tier", () => {
   for (const mode of VIDEO_MODES) {

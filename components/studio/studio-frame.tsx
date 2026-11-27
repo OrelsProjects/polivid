@@ -1,25 +1,6 @@
 "use client";
 
-import {
-  Box,
-  Captions,
-  FolderOpen,
-  House,
-  ImagePlay,
-  LayoutGrid,
-  Link2,
-  Menu,
-  MessageSquare,
-  Music,
-  Plus,
-  Send,
-  Smartphone,
-  UserRound,
-  Video,
-  Workflow,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { FolderOpen, House, LayoutGrid, Menu, Plus, Users, X, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -33,6 +14,7 @@ import {
 } from "react";
 import { LogoMark } from "@/components/logo";
 import { cn } from "@/lib/utils";
+import { PRIMARY_MODES } from "@/lib/video/modes";
 import { CreditsPill } from "./studio-ui";
 
 /** The credits pill. A sample screen can swap it (ProjectRecovery shows a low Starter balance). */
@@ -77,31 +59,39 @@ type NavItem = {
   activeFor: readonly string[];
 };
 
+/**
+ * The rail shows what PoliVid is for: the primary modes, then the characters they film. Every other
+ * tool, the Coach and Sources sit behind More tools, which also lights up while one of them is open.
+ */
 const RAIL: readonly NavItem[] = [
-  { href: "/coach", label: "Coach", icon: MessageSquare, activeFor: ["/coach"] },
-  { href: "/create/image", label: "Image to Video", icon: ImagePlay, activeFor: ["/create/image"] },
-  { href: "/create", label: "Create video", icon: Video, activeFor: ["/create", "/studio/create"] },
-  { href: "/create/music", label: "Music to Video", icon: Music, activeFor: ["/create/music", "/create/lyrics"] },
-  { href: "/create/shorts", label: "Shorts / TikToks", icon: Smartphone, activeFor: ["/create/shorts"] },
-  { href: "/create/motion-graphics", label: "Motion graphics", icon: Box, activeFor: ["/create/motion-graphics"] },
-  { href: "/create/captions", label: "Add captions", icon: Captions, activeFor: ["/create/captions"] },
-  { href: "/characters", label: "Characters & voices", icon: UserRound, activeFor: ["/characters", "/voices"] },
-  { href: "/studio/sources", label: "Sources", icon: Link2, activeFor: ["/studio/sources"] },
-  { href: "/studio/publish", label: "Publish", icon: Send, activeFor: ["/studio/publish"] },
-  { href: "/studio/automations", label: "Automations", icon: Workflow, activeFor: ["/studio/automations"] },
-  { href: "/tools", label: "All tools", icon: LayoutGrid, activeFor: ["/tools"] },
+  ...PRIMARY_MODES.map((mode) => ({
+    href: `/create/${mode.id}`,
+    label: mode.title,
+    icon: mode.icon,
+    activeFor: [`/create/${mode.id}`],
+  })),
+  { href: "/characters", label: "Characters & voices", icon: Users, activeFor: ["/characters", "/voices"] },
+  {
+    href: "/tools",
+    label: "More tools",
+    icon: LayoutGrid,
+    activeFor: ["/tools", "/create", "/studio/create", "/studio/sources"],
+  },
 ];
 
 const HOME: NavItem = { href: "/dashboard", label: "Home", icon: House, activeFor: ["/dashboard", "=/studio"] };
 
 const MEDIA: NavItem = {
   href: "/videos",
-  label: "Media",
+  label: "My videos",
   icon: FolderOpen,
   activeFor: ["/videos", "/productions", "/editor", "/studio/projects"],
 };
 
-const ALL_ITEMS: readonly NavItem[] = [...RAIL, HOME, MEDIA];
+/** The Create button. Only the chooser itself lights it; an open tool lights its own rail item. */
+const CREATE: NavItem = { href: "/create", label: "Create video", icon: Plus, activeFor: ["=/create"] };
+
+const ALL_ITEMS: readonly NavItem[] = [...RAIL, HOME, MEDIA, CREATE];
 
 /** How much of the path a prefix claims. Zero when it does not match. */
 const claim = (pathname: string, prefix: string) => {
@@ -109,7 +99,7 @@ const claim = (pathname: string, prefix: string) => {
   return pathname === prefix || pathname.startsWith(`${prefix}/`) ? prefix.length : 0;
 };
 
-/** The one item that is current: the longest prefix wins, so /create/shorts lights Shorts, not Create. */
+/** The one item that is current: the longest prefix wins, so /create/skit lights Skit, not More tools. */
 const currentHref = (pathname: string | null) => {
   if (!pathname) return null;
   let best: { href: string; score: number } | null = null;
@@ -194,11 +184,11 @@ const useCurrent = () => currentHref(usePathname());
 const CurrentCreateButton = () => <CreateButton current={useCurrent()} />;
 
 function CreateButton({ current }: { current: string | null }) {
-  const creating = current === "/create";
+  const creating = current === CREATE.href;
   return (
     <Link
-      href="/create"
-      aria-label="Create video"
+      href={CREATE.href}
+      aria-label={CREATE.label}
       aria-current={creating ? "page" : undefined}
       className={cn(
         PILL,
@@ -259,7 +249,7 @@ function MediaLink({ current }: { current: string | null }) {
   return (
     <Link
       href={MEDIA.href}
-      aria-label="Media"
+      aria-label={MEDIA.label}
       aria-current={active ? "page" : undefined}
       className={cn(
         PILL,
@@ -268,7 +258,7 @@ function MediaLink({ current }: { current: string | null }) {
       )}
     >
       <FolderOpen className="size-[18px] text-amber-200/80" aria-hidden />
-      <span className="hidden min-[1360px]:inline">Media</span>
+      <span className="hidden min-[1360px]:inline">{MEDIA.label}</span>
     </Link>
   );
 }

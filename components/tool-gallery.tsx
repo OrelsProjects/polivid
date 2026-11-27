@@ -1,11 +1,12 @@
 "use client";
 
-import { Search, Sparkles } from "lucide-react";
+import { Link2, MessageSquare, Search, Sparkles } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ToolCard, ToolTile } from "@/components/mode-card";
 import { cn } from "@/lib/utils";
+import { isPrimaryMode } from "@/lib/video/modes";
 import {
-  CREATE_TOOLS,
+  CREATE_TOOLS as EVERY_TOOL,
   TOOL_CATEGORIES,
   featuredTools,
   toolMatches,
@@ -17,23 +18,43 @@ type Filter = "all" | "featured" | ToolCategoryId;
 
 const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-4";
 
-const ProductionsCard = () => (
-  <ToolCard
-    title="Productions"
-    description="Develop a script, plan shots, generate, and assemble a finished cut."
-    icon={Sparkles}
-    tint="from-violet-500 to-indigo-700"
-    href="/productions"
-  />
-);
+/** The primary modes have their own place in the top bar and on the home screen, so they are left out here. */
+const CREATE_TOOLS = EVERY_TOOL.filter((tool) => !isPrimaryMode(tool.slug));
+
+/** Other ways to work that are not Create tools. They lead the gallery. */
+const WORKSPACES = [
+  {
+    title: "Productions",
+    description: "Develop a script, plan shots, generate, and assemble a finished cut.",
+    icon: Sparkles,
+    tint: "from-violet-500 to-indigo-700",
+    href: "/productions",
+  },
+  {
+    title: "Coach",
+    description: "Plan a video in a chat. Nothing is filmed until you approve the brief.",
+    icon: MessageSquare,
+    tint: "from-sky-500 to-blue-800",
+    href: "/coach",
+  },
+  {
+    title: "Sources",
+    description: "Save your writing and turn it into video ideas.",
+    icon: Link2,
+    tint: "from-emerald-500 to-teal-800",
+    href: "/studio/sources",
+  },
+] as const;
 
 const Tiles = ({ tools, lead }: { tools: readonly CreateTool[]; lead?: boolean }) => (
   <ul className={GRID}>
-    {lead ? (
-      <li>
-        <ProductionsCard />
-      </li>
-    ) : null}
+    {lead
+      ? WORKSPACES.map((workspace) => (
+          <li key={workspace.href}>
+            <ToolCard {...workspace} />
+          </li>
+        ))
+      : null}
     {tools.map((tool) => (
       <li key={tool.slug}>
         <ToolTile tool={tool} />
@@ -42,12 +63,12 @@ const Tiles = ({ tools, lead }: { tools: readonly CreateTool[]; lead?: boolean }
   </ul>
 );
 
-/** Every Create tool, grouped by what it is for, with a search box and category filters. */
+/** Every tool outside the primary three, grouped by what it is for, with a search box and category filters. */
 export function ToolGallery() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
 
-  const featured = useMemo(() => featuredTools(), []);
+  const featured = useMemo(() => featuredTools().filter((tool) => !isPrimaryMode(tool.slug)), []);
   const filters = useMemo(
     () => [
       { id: "all" as const, label: "All", count: CREATE_TOOLS.length },

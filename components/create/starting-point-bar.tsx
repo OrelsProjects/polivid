@@ -2,20 +2,16 @@
 
 import { LayoutGrid } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { carryPromptToNextTool } from "@/components/create/use-create-form";
 import { cn } from "@/lib/utils";
+import { PRIMARY_MODES } from "@/lib/video/modes";
 import { toolBySlug } from "@/lib/video/tool-catalog";
 
-/** The ways to begin. Each one opens a catalog tool, so the list stays in step with the gallery. */
-const STARTING_POINTS: readonly { slug: string; label: string }[] = [
-  { slug: "prompt", label: "From an idea" },
-  { slug: "voiceover", label: "From a script" },
-  { slug: "shorts", label: "With a presenter" },
-  { slug: "image", label: "From a picture" },
-  { slug: "music", label: "From a song" },
-  { slug: "motion-graphics", label: "Motion graphics" },
-];
+/** The ways to begin: the primary modes, in the same order as the top bar. Each one is also a catalog tool. */
+const STARTING_POINTS: readonly { slug: string; label: string }[] = PRIMARY_MODES.map((mode) => ({
+  slug: mode.id,
+  label: mode.title,
+}));
 
 const chip =
   "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -29,7 +25,7 @@ export function StartingPointBar({ current }: { current: string | null }) {
   const listed = STARTING_POINTS.some((point) => point.slug === current);
   return (
     <nav aria-label="Starting point" className="flex flex-col gap-2">
-      <p className="text-sm text-muted-foreground">Pick a starting point. What you have typed comes with you.</p>
+      <p className="text-sm text-muted-foreground">Switch any time. What you have typed comes with you.</p>
       <div className="flex flex-wrap gap-2">
         {STARTING_POINTS.map(({ slug, label }) => {
           const tool = toolBySlug(slug);
@@ -65,16 +61,9 @@ export function StartingPointBar({ current }: { current: string | null }) {
           className={cn(chip, "border-border bg-card text-muted-foreground hover:border-primary/30 hover:text-foreground")}
         >
           <LayoutGrid className="size-4" aria-hidden />
-          All tools
+          More tools
         </Link>
       </div>
     </nav>
   );
-}
-
-/** Reads the open tool from the address. Kept apart so the bar itself can render without a request. */
-export function CurrentStartingPointBar() {
-  const pathname = usePathname();
-  const slug = pathname?.startsWith("/create/") ? (pathname.split("/")[2] ?? null) : null;
-  return <StartingPointBar current={slug} />;
 }

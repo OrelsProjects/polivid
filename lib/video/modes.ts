@@ -397,6 +397,20 @@ export const isVideoTier = (value: string): value is VideoTier =>
 
 export const videoModeById = (id: string) => VIDEO_MODES.find((mode) => mode.id === id) ?? null;
 
+/**
+ * What PoliVid is for right now: a character talking or acting to camera. The top bar, the home
+ * screen, the Create chooser and the starting-point bar all read this list, in this order, so they
+ * cannot drift apart. Every other mode still works and is reached through More tools.
+ */
+export const PRIMARY_MODE_IDS = ["ugc", "avatar", "skit"] as const satisfies readonly VideoModeId[];
+
+export const isPrimaryMode = (id: string | null | undefined) =>
+  (PRIMARY_MODE_IDS as readonly string[]).includes(id ?? "");
+
+export const PRIMARY_MODES: readonly VideoMode[] = PRIMARY_MODE_IDS.flatMap((id) =>
+  VIDEO_MODES.filter((mode) => mode.id === id),
+);
+
 export const modeNeedsUpload = (mode: VideoMode) => mode.upload !== "none";
 
 export const modeAcceptsReferenceImages = (mode: VideoMode) => mode.referenceImages === true;
