@@ -53,25 +53,51 @@ const ONE_FRAME =
 const DIRECTION_LEAD =
   "Direction for where they are and how they look (leave out anything in it about camera moves, zooms, cuts, or editing, which is for the video that follows):";
 
+/** "Picture 2" or "Pictures 2 to 4", for `count` pictures starting at `first`. */
+const pictureRange = (first: number, count: number) =>
+  count === 1 ? `Picture ${first}` : `Pictures ${first} to ${first + count - 1}`;
+
 /**
  * The still a UGC video starts from. It keeps the character as their pictures show them, in the
- * same art style, so a drawn character stays drawn and a photo stays a photo. Pictures given with
- * the direction (a product, a place, an outfit) are shown the way the direction says, and a product
- * photo is included when one was given. Otherwise it follows only what the person wrote. Nothing
- * else is added.
+ * same art style, so a drawn character stays drawn and a photo stays a photo. Otherwise it follows
+ * only what the person wrote and the pictures they gave. Nothing else is added.
+ *
+ * The image model gets every picture in one unlabelled list, so each is named here by its place in
+ * that list: the character's own pictures first, then the ones given with the direction, then a
+ * product photo. Calling them "subject" and "reference" pictures did not work: asked for the room
+ * from a second picture that had another presenter in it, the model could not tell which picture
+ * was the character and kept the character's own room.
  */
-export const ugcStillPrompt = (input: { hasProduct: boolean; pictures?: number; direction?: string }) => {
+export const ugcStillPrompt = (input: {
+  /** Pictures of the character, sent first. At least one. */
+  characterPictures?: number;
+  /** Pictures given with the direction: a place, a thing, an outfit. Sent after the character's. */
+  pictures?: number;
+  /** A product photo, sent last. */
+  hasProduct: boolean;
+  direction?: string;
+}) => {
   const direction = input.direction?.trim() ?? "";
+  const own = Math.max(1, input.characterPictures ?? 1);
   const pictures = input.pictures ?? 0;
+  const one = pictures === 1;
   return [
-    "The character is the one in the subject reference pictures. Keep the same look and art style.",
+    own === 1
+      ? "Picture 1 shows the character. Keep how they look, and the same art style."
+      : `${pictureRange(1, own)} show the character, the same one each time. Keep how they look, and the same art style.`,
     ONE_FRAME,
     pictures > 0
-      ? `The ${pictures === 1 ? "next reference picture goes" : `next ${pictures} reference pictures go`} with the direction${
-          direction ? "" : ": show what is in them with the character"
-        }. Keep the exact shape, colors, and label of anything they show. They are things to show in the one frame, not frames to copy.`
+      ? [
+          `${pictureRange(own + 1, pictures)} ${one ? "goes" : "go"} with the direction: ${one ? "it shows" : "each shows"} something to use, such as a place or background, a thing, an outfit, or a pose.`,
+          direction ? "Use it the way the direction says." : "With no direction about it, show what it shows with the character.",
+          `When the place or background is what is wanted, put the character in that place, in place of the background of ${own === 1 ? "picture 1" : "their own pictures"}.`,
+          `Anyone else who appears in ${one ? "that picture" : "those pictures"} is left out: only the character is in the frame.`,
+          "Keep the exact shape, colors, and label of any thing taken from them.",
+        ].join(" ")
       : "",
-    input.hasProduct ? "Include the product from the last reference picture, keeping its exact shape, colors, and label." : "",
+    input.hasProduct
+      ? `Picture ${own + pictures + 1} is a product: include it, keeping its exact shape, colors, and label.`
+      : "",
     direction ? `${DIRECTION_LEAD} ${direction}` : "",
   ]
     .filter(Boolean)

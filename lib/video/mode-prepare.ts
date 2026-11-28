@@ -355,17 +355,27 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
 const makeUgcStill = async (userId: string, input: Parameters<typeof prepareModeJob>[1]) => {
   const keys = input.referenceKeys ?? [];
   const people = Math.max(1, Math.min(input.characterRefs || 1, keys.length));
-  const [subjectKey, ...moreSubjectKeys] = keys.slice(0, people);
+  // The prompt names each picture by its place in the list, so the list holds no repeats.
+  const own = [...new Set(keys.slice(0, people))];
+  const [subjectKey, ...moreSubjectKeys] = own;
   if (!subjectKey) throw new Error("Pick a character with a picture to present the video.");
-  // Whatever follows the character's own pictures came with the direction: a product, a place, an outfit.
-  const pictures = keys.slice(people).filter(isImageKey);
-  const product = input.mediaKey && isImageKey(input.mediaKey) && !pictures.includes(input.mediaKey) ? input.mediaKey : undefined;
+  // Whatever follows the character's own pictures came with the direction: a place, a thing, an outfit.
+  const pictures = [...new Set(keys.slice(people))].filter((key) => isImageKey(key) && !own.includes(key));
+  const product =
+    input.mediaKey && isImageKey(input.mediaKey) && !pictures.includes(input.mediaKey) && !own.includes(input.mediaKey)
+      ? input.mediaKey
+      : undefined;
   const { imageKey } = await generateImage(userId, {
-    prompt: ugcStillPrompt({ hasProduct: Boolean(product), pictures: pictures.length, direction: input.visualDirection }),
+    prompt: ugcStillPrompt({
+      characterPictures: own.length,
+      pictures: pictures.length,
+      hasProduct: Boolean(product),
+      direction: input.visualDirection,
+    }),
     format: input.format,
     subjectKey,
     moreSubjectKeys,
-    // The product goes last, where the prompt says to find it.
+    // Sent in the order the prompt counts them: the character's, the direction's, then the product.
     referenceKeys: [...pictures, ...(product ? [product] : [])],
   });
   return imageKey;

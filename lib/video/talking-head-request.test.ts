@@ -32,30 +32,48 @@ test("a UGC still adds nothing the person didn't give", () => {
   // Neutral about what the character is: a cartoon stays a cartoon, and no style is added.
   assert.equal(
     bare,
-    "The character is the one in the subject reference pictures. Keep the same look and art style. Make one single picture: one frame that shows the character once, looking at the viewer, as the first frame of a video where they talk. No collage, grid, split screen, panels, or repeated copies of the character.",
+    "Picture 1 shows the character. Keep how they look, and the same art style. Make one single picture: one frame that shows the character once, looking at the viewer, as the first frame of a video where they talk. No collage, grid, split screen, panels, or repeated copies of the character.",
   );
   assert.doesNotMatch(bare, /person|face|hair|skin|photo|realistic|cartoon/i);
-  assert.match(ugcStillPrompt({ hasProduct: true }), /product from the last reference picture/);
   assert.match(ugcStillPrompt({ hasProduct: false, direction: "On a beach at sunset." }), /On a beach at sunset\.$/);
 });
 
-test("a UGC still shows the pictures given with the direction, the way the direction says", () => {
-  const one = ugcStillPrompt({ hasProduct: false, pictures: 1, direction: "Holding the bottle in a kitchen." });
-  assert.match(one, /The next reference picture goes with the direction\. Keep the exact shape, colors, and label/);
-  assert.match(one, /things to show in the one frame, not frames to copy/);
+test("a UGC still names every picture by its place in the list the image model gets", () => {
+  // One picture of the character, one with the direction.
+  const one = ugcStillPrompt({ characterPictures: 1, pictures: 1, hasProduct: false, direction: "Holding the bottle in a kitchen." });
+  assert.match(one, /^Picture 1 shows the character\./);
+  assert.match(one, /Picture 2 goes with the direction: it shows something to use/);
+  assert.match(one, /Use it the way the direction says\./);
   assert.match(one, /Holding the bottle in a kitchen\.$/);
+  // Several angles of the character, several direction pictures, and a product, counted in order.
+  const all = ugcStillPrompt({ characterPictures: 3, pictures: 2, hasProduct: true, direction: "At a desk." });
+  assert.match(all, /^Pictures 1 to 3 show the character, the same one each time\./);
+  assert.match(all, /Pictures 4 to 5 go with the direction: each shows something to use/);
+  assert.match(all, /Picture 6 is a product: include it, keeping its exact shape, colors, and label\./);
+  // A product with nothing else is picture 2.
+  assert.match(ugcStillPrompt({ hasProduct: true }), /Picture 2 is a product/);
   // With nothing written, the pictures are still used.
-  assert.match(ugcStillPrompt({ hasProduct: false, pictures: 3 }), /next 3 reference pictures go with the direction: show what is in them with the character/);
-  // A product photo stays last, where the prompt says to find it.
-  const both = ugcStillPrompt({ hasProduct: true, pictures: 2, direction: "At a desk." });
-  assert.ok(both.indexOf("next 2 reference pictures") < both.indexOf("product from the last reference picture"));
+  assert.match(ugcStillPrompt({ pictures: 3, hasProduct: false }), /Pictures 2 to 4 go with the direction.*With no direction about it, show what it shows with the character\./);
+});
+
+test("a place taken from a picture replaces the character's own background, without the person in it", () => {
+  // The real request: the character's own picture, plus another presenter's room to use as the background.
+  const prompt = ugcStillPrompt({
+    characterPictures: 1,
+    pictures: 1,
+    hasProduct: false,
+    direction: "In a recording room, just like in the image. Have some youtube zoom ins and outs.",
+  });
+  assert.match(prompt, /put the character in that place, in place of the background of picture 1\./);
+  assert.match(prompt, /Anyone else who appears in that picture is left out: only the character is in the frame\./);
+  assert.match(ugcStillPrompt({ characterPictures: 2, pictures: 2, hasProduct: false, direction: "x" }), /in place of the background of their own pictures\..*in those pictures is left out/);
 });
 
 test("a UGC still is one frame, even when the direction asks for zooms and cuts", () => {
-  // The real request that came back as a four-panel collage of zoom levels.
+  // The same request came back as a four-panel collage of zoom levels.
   const prompt = ugcStillPrompt({
-    hasProduct: false,
     pictures: 1,
+    hasProduct: false,
     direction: "In a recording room, just like in the image. Have some youtube zoom ins and outs.",
   });
   assert.match(prompt, /Make one single picture: one frame that shows the character once/);
