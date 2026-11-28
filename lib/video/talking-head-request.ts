@@ -37,6 +37,23 @@ export const talkingHeadMotion = (visualDirection?: string) =>
   (visualDirection?.trim() || "The person speaks to the camera.").slice(0, MOTION_PROMPT_LIMIT);
 
 /**
+ * The video is filmed from this one picture, so it must be one frame: the character once, looking
+ * at the viewer. Without this line the image model has answered a direction like "zoom in and out"
+ * with a collage of zoom levels, and several reference pictures with a grid of them, and the video
+ * model then animates the whole collage.
+ */
+const ONE_FRAME =
+  "Make one single picture: one frame that shows the character once, looking at the viewer, as the first frame of a video where they talk. No collage, grid, split screen, panels, or repeated copies of the character.";
+
+/**
+ * A direction is written for the whole video, so it can ask for things one picture can't show:
+ * zooms, cuts, pacing. Those are for the video that follows, and drawing them is what makes a
+ * collage, so the image model is told to leave them out.
+ */
+const DIRECTION_LEAD =
+  "Direction for where they are and how they look (leave out anything in it about camera moves, zooms, cuts, or editing, which is for the video that follows):";
+
+/**
  * The still a UGC video starts from. It keeps the character as their pictures show them, in the
  * same art style, so a drawn character stays drawn and a photo stays a photo. Pictures given with
  * the direction (a product, a place, an outfit) are shown the way the direction says, and a product
@@ -48,13 +65,14 @@ export const ugcStillPrompt = (input: { hasProduct: boolean; pictures?: number; 
   const pictures = input.pictures ?? 0;
   return [
     "The character is the one in the subject reference pictures. Keep the same look and art style.",
+    ONE_FRAME,
     pictures > 0
       ? `The ${pictures === 1 ? "next reference picture goes" : `next ${pictures} reference pictures go`} with the direction${
           direction ? "" : ": show what is in them with the character"
-        }. Keep the exact shape, colors, and label of anything they show.`
+        }. Keep the exact shape, colors, and label of anything they show. They are things to show in the one frame, not frames to copy.`
       : "",
     input.hasProduct ? "Include the product from the last reference picture, keeping its exact shape, colors, and label." : "",
-    direction,
+    direction ? `${DIRECTION_LEAD} ${direction}` : "",
   ]
     .filter(Boolean)
     .join(" ");

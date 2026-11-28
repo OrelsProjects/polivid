@@ -1230,7 +1230,7 @@ export function Generator({
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               {spec.directionPictures
-                ? "Where they are, what they wear, what they hold, and how they move. Add pictures of anything that should appear, and say how to use them."
+                ? "Where they are, what they wear, what they hold, and how they move. Add pictures of anything that should appear, and say how to use them. It is one continuous take: zooms and cuts are added afterwards, with a layout style on the video's page."
                 : "How they move and hold themselves while they speak."}
             </p>
             <Textarea
