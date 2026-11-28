@@ -5,7 +5,8 @@ import { isAudioKey, isImageKey, isOwnedUploadKey, isVideoKey } from "@/lib/stor
 import { generationModelBySlug, isTalkingHeadMode } from "./models";
 import { generateImage } from "@/lib/images/generate";
 import { framePicture } from "./talking-head";
-import { talkingHeadMotion, ugcStillPrompt } from "./talking-head-request";
+import { talkingHeadMotion, ugcStillPrompt, type StillBrief } from "./talking-head-request";
+import { writeStillBrief } from "./ugc-still-brief";
 import { OFF_VOICE_ID, modeCanNarrate } from "@/lib/voice/constants";
 import { narrationSource, trimToWords, wordsForSeconds } from "./beat-text";
 import { writeBeats } from "./beats";
@@ -54,8 +55,10 @@ export interface PreparedJob {
   spokenBeats?: string[];
   /** One reference list per shot. When set, later shots are not left without their pictures. */
   shotReferences?: Record<string, unknown>[][];
-  /** The still a UGC ad was filmed from, kept so a resumed job does not pay for another. */
+  /** The still a UGC video was filmed from, kept so a resumed job does not pay for another. */
   stillKey?: string;
+  /** What each of a UGC still's pictures was taken to be, and the direction it was drawn from. Kept to check a result against. */
+  stillBrief?: StillBrief;
 }
 
 export const prepareModeJob = async (
@@ -270,9 +273,14 @@ const prepareTalkingHead = async (
     const media = await readOwnedMedia(userId, input.mediaKey);
     return { ...base, imageDataUrl: await framePicture(media.bytes, media.contentType, input.format) };
   }
-  const stillKey = input.existingStillKey || (await makeUgcStill(userId, input));
-  const still = await readOwnedMedia(userId, stillKey);
-  return { ...base, stillKey, imageDataUrl: await framePicture(still.bytes, still.contentType, input.format) };
+  const made = input.existingStillKey ? { imageKey: input.existingStillKey, brief: null } : await makeUgcStill(userId, input);
+  const still = await readOwnedMedia(userId, made.imageKey);
+  return {
+    ...base,
+    stillKey: made.imageKey,
+    ...(made.brief ? { stillBrief: made.brief } : {}),
+    imageDataUrl: await framePicture(still.bytes, still.contentType, input.format),
+  };
 };
 
 /**
@@ -365,20 +373,33 @@ const makeUgcStill = async (userId: string, input: Parameters<typeof prepareMode
     input.mediaKey && isImageKey(input.mediaKey) && !pictures.includes(input.mediaKey) && !own.includes(input.mediaKey)
       ? input.mediaKey
       : undefined;
+  // With pictures beyond the character's own, a vision model first says what each one is for and
+  // rewrites the direction to name them. If that fails, the still is drawn from their order alone.
+  const counts = { own: own.length, pictures: pictures.length, hasProduct: Boolean(product) };
+  const extras = [...pictures, ...(product ? [product] : [])];
+  const brief =
+    extras.length > 0
+      ? await writeStillBrief(
+          await Promise.all([...own, ...extras].map(async (key) => (await readOwnedMedia(userId, key)).dataUrl)),
+          counts,
+          input.visualDirection ?? "",
+        )
+      : null;
   const { imageKey } = await generateImage(userId, {
     prompt: ugcStillPrompt({
       characterPictures: own.length,
       pictures: pictures.length,
       hasProduct: Boolean(product),
       direction: input.visualDirection,
+      brief,
     }),
     format: input.format,
     subjectKey,
     moreSubjectKeys,
     // Sent in the order the prompt counts them: the character's, the direction's, then the product.
-    referenceKeys: [...pictures, ...(product ? [product] : [])],
+    referenceKeys: extras,
   });
-  return imageKey;
+  return { imageKey, brief };
 };
 
 const readOwnedMedia = async (userId: string, key: string) => {

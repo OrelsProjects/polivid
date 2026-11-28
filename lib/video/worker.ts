@@ -452,7 +452,7 @@ const keepsClipSound = (input: { mode?: string; skitPlan?: { sound: string }[] }
  * The speech is stored, so a retried clip says exactly the same take.
  */
 const filmTalkingHead = async (userId: string, jobId: string, input: JobInput, prepared: PreparedJob) => {
-  if (prepared.stillKey) await rememberStillKey(jobId, prepared.stillKey);
+  if (prepared.stillKey) await rememberStillKey(jobId, prepared.stillKey, prepared.stillBrief);
   const speech =
     (await readVideoMedia(talkingHeadAudioKey(jobId))) ??
     (await talkingHeadSpeech(userId, input.characterId, prepared.spoken ?? ""));
@@ -480,14 +480,17 @@ const readStillKey = (artifacts: unknown) => {
   return typeof key === "string" && isImageKey(key) ? key : undefined;
 };
 
-const rememberStillKey = async (jobId: string, stillKey: string) => {
+const rememberStillKey = async (jobId: string, stillKey: string, stillBrief?: unknown) => {
   const job = await db.videoJob.findUnique({ where: { id: jobId }, select: { artifacts: true } });
   if (readStillKey(job?.artifacts) === stillKey) return;
   const current =
     job?.artifacts && typeof job.artifacts === "object" && !Array.isArray(job.artifacts)
       ? (job.artifacts as Record<string, unknown>)
       : {};
-  await db.videoJob.update({ where: { id: jobId }, data: { artifacts: { ...current, stillKey } } });
+  await db.videoJob.update({
+    where: { id: jobId },
+    data: { artifacts: JSON.parse(JSON.stringify({ ...current, stillKey, ...(stillBrief ? { stillBrief } : {}) })) },
+  });
 };
 
 const filmMotion = async (userId: string, jobId: string, input: JobInput) => {

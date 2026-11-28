@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generationModelById, modelFitsMode } from "./models";
-import { cropForFormat, MOTION_PROMPT_LIMIT, talkingHeadBody, talkingHeadMotion, ugcStillPrompt } from "./talking-head-request";
+import {
+  cropForFormat,
+  MOTION_PROMPT_LIMIT,
+  normalizeStillBrief,
+  stillBriefRequest,
+  talkingHeadBody,
+  talkingHeadMotion,
+  ugcStillPrompt,
+} from "./talking-head-request";
 
 test("Avatar 6 is sent only the fields OpenRouter lists, with the picture and voice as references", () => {
   const body = talkingHeadBody({
@@ -84,6 +92,93 @@ test("a UGC still is one frame, even when the direction asks for zooms and cuts"
   for (const input of [{ hasProduct: false }, { hasProduct: true }, { hasProduct: false, pictures: 3 }]) {
     assert.match(ugcStillPrompt(input), /Make one single picture/);
   }
+});
+
+test("the vision model is told which pictures are already known, and to name pictures in the direction", () => {
+  const request = stillBriefRequest({ own: 2, pictures: 1, hasProduct: true }, "In a recording room, just like in the image.");
+  assert.match(request, /^These 4 pictures, in order,/);
+  assert.match(request, /Pictures 1 to 2 are known to show that character\./);
+  assert.match(request, /Picture 4 is known to be a product to show\./);
+  assert.match(request, /The person's direction for the video: "In a recording room, just like in the image\."/);
+  assert.match(request, /Name every picture it relies on as "picture N"/);
+  assert.match(request, /Leave out anything about camera moves, zooms, cuts/);
+  for (const role of ["character", "place", "thing", "outfit", "pose", "other"]) assert.match(request, new RegExp(`- ${role}:`));
+  assert.match(stillBriefRequest({ own: 1, pictures: 1, hasProduct: false }, ""), /Picture 1 is known to show that character\.\nThe person gave no direction\./);
+});
+
+test("the vision model's answer is made into one entry per picture, and what is known wins", () => {
+  const counts = { own: 1, pictures: 2, hasProduct: true };
+  const brief = normalizeStillBrief(
+    {
+      pictures: [
+        // It may not relabel the character's own picture or the product, and may skip or invent pictures.
+        { picture: 1, role: "place", shows: "A man at a desk." },
+        { picture: 2, role: "place", shows: "  A studio with\n blue-lit bookshelves  " },
+        { picture: 4, role: "outfit", shows: "A serum bottle" },
+        { picture: 9, role: "thing", shows: "Not a picture that was sent" },
+      ],
+      direction: "  In the studio from picture 2,   at the desk.  ",
+    },
+    counts,
+    "In a recording room, just like in the image. Have some youtube zoom ins and outs.",
+  );
+  assert.deepEqual(brief.pictures, [
+    { picture: 1, role: "character", shows: "A man at a desk." },
+    { picture: 2, role: "place", shows: "A studio with blue-lit bookshelves" },
+    { picture: 3, role: "other", shows: "" },
+    { picture: 4, role: "thing", shows: "A serum bottle" },
+  ]);
+  assert.equal(brief.direction, "In the studio from picture 2, at the desk.");
+  // A useless answer still gives a brief to draw from, with the person's own words.
+  const empty = normalizeStillBrief(null, { own: 1, pictures: 1, hasProduct: false }, " On a beach. ");
+  assert.deepEqual(empty.pictures.map((item) => item.role), ["character", "other"]);
+  assert.equal(empty.direction, "On a beach.");
+  assert.equal(normalizeStillBrief({ pictures: [{ picture: 2, role: "wallpaper" }] }, { own: 1, pictures: 1, hasProduct: false }, "").pictures[1].role, "other");
+});
+
+test("with a brief, each picture is introduced by what it is for and the direction names them", () => {
+  // The real request, as the vision model is expected to read it.
+  const prompt = ugcStillPrompt({
+    hasProduct: false,
+    direction: "In a recording room, just like in the image. Have some youtube zoom ins and outs.",
+    brief: {
+      pictures: [
+        { picture: 1, role: "character", shows: "A man in a black top." },
+        { picture: 2, role: "place", shows: "A studio with blue-lit bookshelves" },
+      ],
+      direction: "The character sits in the studio from picture 2, facing the camera.",
+    },
+  });
+  assert.match(prompt, /^Picture 1 shows the character\. Keep how they look, and the same art style\. Make one single picture/);
+  assert.match(
+    prompt,
+    /Picture 2 is the place: A studio with blue-lit bookshelves\. Put the character there, in place of the background of their own pictures\. Anyone who appears in picture 2 is left out\./,
+  );
+  assert.match(prompt, /Direction for this frame: The character sits in the studio from picture 2, facing the camera\.$/);
+  // The rewritten direction replaces the person's words, so the zooms never reach the image model.
+  assert.doesNotMatch(prompt, /zoom ins and outs/);
+
+  const full = ugcStillPrompt({
+    hasProduct: true,
+    brief: {
+      pictures: [
+        { picture: 1, role: "character", shows: "" },
+        { picture: 2, role: "character", shows: "" },
+        { picture: 3, role: "outfit", shows: "A red jacket." },
+        { picture: 4, role: "pose", shows: "Leaning on a counter" },
+        { picture: 5, role: "character", shows: "" },
+        { picture: 6, role: "other", shows: "" },
+        { picture: 7, role: "thing", shows: "A serum bottle" },
+      ],
+      direction: "",
+    },
+  });
+  assert.match(full, /^Pictures 1, 2 and 5 show the character, the same one each time\./);
+  assert.match(full, /Picture 3 is what the character wears: A red jacket\./);
+  assert.match(full, /Picture 4 shows how the character is posed and framed: Leaning on a counter\./);
+  assert.match(full, /Picture 6 goes with the direction:/);
+  assert.match(full, /Picture 7 is a thing to show: A serum bottle\. Keep its exact shape, colors, and label\.$/);
+  assert.doesNotMatch(full, /Direction for this frame/);
 });
 
 test("a picture is cropped to the video's shape, with even sides, keeping the top of a portrait", () => {
