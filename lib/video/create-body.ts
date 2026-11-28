@@ -6,6 +6,7 @@ import { editValueFor, type EditOp } from "./edit-ops";
 import type { GenerationModelId } from "./models";
 import {
   modeAcceptsReferenceImages,
+  modeTakesDirectionPictures,
   modeAllowsMedia,
   modeNeedsUpload,
   videoModeById,
@@ -87,7 +88,8 @@ export const buildCreateBody = (input: {
   const { values, plan } = input;
   const mode = input.mode ? videoModeById(input.mode) : null;
   const prompt = values.prompt.trim();
-  const acceptsReferences = !mode || modeAcceptsReferenceImages(mode);
+  // Direction pictures travel the same way as reference pictures: the server knows which they are.
+  const acceptsReferences = !mode || modeAcceptsReferenceImages(mode) || modeTakesDirectionPictures(mode);
   const references =
     acceptsReferences && values.referenceKeys.length > 0 ? { referenceKeys: [...values.referenceKeys] } : {};
 

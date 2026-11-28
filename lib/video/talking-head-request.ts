@@ -37,18 +37,28 @@ export const talkingHeadMotion = (visualDirection?: string) =>
   (visualDirection?.trim() || "The person speaks to the camera.").slice(0, MOTION_PROMPT_LIMIT);
 
 /**
- * The still a UGC ad starts from. It keeps the character as their pictures show them, in the same
- * art style, so a drawn character stays drawn and a photo stays a photo. It includes the product
- * photo when one was given, and otherwise follows only what the person wrote. Nothing else is added.
+ * The still a UGC video starts from. It keeps the character as their pictures show them, in the
+ * same art style, so a drawn character stays drawn and a photo stays a photo. Pictures given with
+ * the direction (a product, a place, an outfit) are shown the way the direction says, and a product
+ * photo is included when one was given. Otherwise it follows only what the person wrote. Nothing
+ * else is added.
  */
-export const ugcStillPrompt = (input: { hasProduct: boolean; direction?: string }) =>
-  [
+export const ugcStillPrompt = (input: { hasProduct: boolean; pictures?: number; direction?: string }) => {
+  const direction = input.direction?.trim() ?? "";
+  const pictures = input.pictures ?? 0;
+  return [
     "The character is the one in the subject reference pictures. Keep the same look and art style.",
+    pictures > 0
+      ? `The ${pictures === 1 ? "next reference picture goes" : `next ${pictures} reference pictures go`} with the direction${
+          direction ? "" : ": show what is in them with the character"
+        }. Keep the exact shape, colors, and label of anything they show.`
+      : "",
     input.hasProduct ? "Include the product from the last reference picture, keeping its exact shape, colors, and label." : "",
-    input.direction?.trim() ?? "",
+    direction,
   ]
     .filter(Boolean)
     .join(" ");
+};
 
 /** Width and height of a centered crop with this aspect, kept a little above center so the face stays in. */
 export const cropForFormat = (width: number, height: number, format: VideoFormat) => {

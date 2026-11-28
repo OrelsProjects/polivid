@@ -2,7 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
 /**
- * Holds the quality and model pickers on the create form. For the primary modes (UGC ad, talking
+ * Holds the quality and model pickers on the create form. For the primary modes (UGC, talking
  * avatar, skit) they are folded away under "Quality and model", showing what is picked: most
  * people never change them, and the form reads as character, script, go. Every other tool shows
  * them open, as before.

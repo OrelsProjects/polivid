@@ -71,6 +71,7 @@ import { clipDuration, generationModelById, isTalkingHeadMode, modelFitsMode, ty
 import {
   isDirectMode,
   isPrimaryMode,
+  MAX_DIRECTION_PICTURES,
   modeAcceptsReferenceImages,
   resolveModeTier,
   TIER_LABELS,
@@ -82,7 +83,7 @@ import { lyricsClipDurations } from "@/lib/video/singer-models";
 import { isVideoLength, MAX_LYRICS_NOTE, MAX_PROMPT_LENGTH, MAX_VIDEO_LENGTH, MIN_VIDEO_LENGTH, type VideoFormat } from "@/lib/video/schema";
 import { LYRICS_INPUTS } from "@/lib/video/lyrics-inputs";
 import { defaultVoiceForMode, isCharacterId, isPresenterCharacter, modeCanNarrate, OFF_VOICE_ID } from "@/lib/voice/constants";
-import { AUTO_PRESET_ID, presetById } from "@/lib/video/presets";
+import { AUTO_PRESET_ID, MAX_VISUAL_DIRECTION, presetById } from "@/lib/video/presets";
 import {
   DEFAULT_SWAP_METHOD,
   MAX_SWAP_CHARACTERS,
@@ -170,7 +171,7 @@ export function Generator({
   const {
     prompt,
     setPrompt,
-    format,
+    format: pickedFormat,
     setFormat,
     length,
     setLength,
@@ -286,8 +287,12 @@ export function Generator({
   const extraCast = swapsSeveral ? swapExtras : [];
   const severalInSwap = extraCast.length > 0 && isPresenterCharacter(characterId);
   /** The mode works on an upload as it is: nothing to write, and the file sets the length. */
+  // A form that doesn't ask for the shape films its own, whatever an old draft or link carried.
+  const format = spec.fixedFormat ?? pickedFormat;
   const uploadOnly = !spec.showPrompt;
   const showLook = !loop && spec.sections.has("look");
+  /** A form with no looks still has a direction to give, so it gets a step of its own. */
+  const showDirection = !showLook && spec.sections.has("visualDirection");
   const showOp = spec.sections.has("op");
   const showFormat = spec.sections.has("format");
   const showQuality = ["tier", "model", "character", "media"].some((section) =>
@@ -295,11 +300,11 @@ export function Generator({
   );
   /** Step numbers shown on the section headings. They close up when a section is hidden. */
   const lookStep = 2;
-  const opStep = 1 + (showLook ? 1 : 0) + 1;
+  const opStep = 1 + (showLook || showDirection ? 1 : 0) + 1;
   const formatStep = opStep + (showOp ? 1 : 0);
   const qualityStep = formatStep + (showFormat ? 1 : 0);
   const readAsWritten = verbatim && spec.sections.has("verbatim");
-  /** A talking avatar or UGC ad says the script word for word to one picture, so the script sets the length. */
+  /** A talking avatar or UGC video says the script word for word to one picture, so it runs as long as the voice. */
   const talkingHead = isTalkingHeadMode(videoMode?.id);
   const ugc = videoMode?.id === "ugc";
   // Notes in brackets and pauses are directions. They are not counted as words, but a pause takes time.
@@ -604,7 +609,8 @@ export function Generator({
             ...(activeSkitPlan ? { skitPlan: activeSkitPlan.shots } : {}),
             tier,
             model: selectedModel,
-            mediaKey,
+            // A form whose pictures go with the direction has no separate upload to send.
+            mediaKey: spec.directionPictures ? null : mediaKey,
             referenceKeys,
             showText,
             presetId,
@@ -743,8 +749,8 @@ export function Generator({
         )}
 
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
-          <h2 className="text-sm font-semibold">1 · Your input</h2>
-          {uploadKind && (
+          <h2 className="text-sm font-semibold">1 · {showDirection ? "Script" : "Your input"}</h2>
+          {uploadKind && !spec.directionPictures && (
             <div className="mt-3">
               <MediaUpload
                 kind={uploadKind}
@@ -1109,7 +1115,9 @@ export function Generator({
                   ? "Write it the way it should sound. About 2.5 words fit in a second, so 20 seconds is about 50 words."
                   : sayToCamera
                     ? countWords(prompt) > 0
-                      ? `${countWords(prompt).toLocaleString()} words, about ${secondsForWords(countWords(prompt))} seconds to say. About 2.5 words fit in a second.`
+                      ? talkingHead
+                        ? `${countWords(prompt).toLocaleString()} words, about ${secondsForWords(countWords(prompt))} seconds. The video runs as long as the voice takes to say them.`
+                        : `${countWords(prompt).toLocaleString()} words, about ${secondsForWords(countWords(prompt))} seconds to say. About 2.5 words fit in a second.`
                       : "Write it the way it should sound. About 2.5 words fit in a second, so 20 seconds is about 50 words."
                     : "Natural language works. Mention the audience, the angle, and anything you want on screen."}
             </p>
@@ -1213,6 +1221,48 @@ export function Generator({
           ) : null}
         </section>
         )}
+
+        {showDirection ? (
+          <section className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm">
+            <h2 className="text-sm font-semibold">
+              {lookStep} · Visual direction
+              <span className="ml-1.5 font-normal text-muted-foreground">Optional</span>
+            </h2>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {spec.directionPictures
+                ? "Where they are, what they wear, what they hold, and how they move. Add pictures of anything that should appear, and say how to use them."
+                : "How they move and hold themselves while they speak."}
+            </p>
+            <Textarea
+              value={visualDirection}
+              onChange={(event) => setVisualDirection(event.target.value.slice(0, MAX_VISUAL_DIRECTION))}
+              disabled={busy}
+              rows={3}
+              maxLength={MAX_VISUAL_DIRECTION}
+              aria-label="Visual direction"
+              placeholder={
+                spec.directionPictures
+                  ? "In a bright kitchen, holding the bottle from the picture up to the camera, relaxed and smiling."
+                  : "Sitting at a desk, leaning in, calm and friendly."
+              }
+              className="mt-3 min-h-20 resize-none rounded-xl bg-background"
+            />
+            {spec.directionPictures ? (
+              <div className="mt-3">
+                <MediaUpload
+                  kind="image"
+                  multiple
+                  max={MAX_DIRECTION_PICTURES}
+                  mediaKeys={referenceKeys}
+                  onChangeKeys={setReferenceKeys}
+                  disabled={busy}
+                  label="Pictures"
+                  hint={`Optional, up to ${MAX_DIRECTION_PICTURES}: a product, a place, an outfit. JPEG, PNG, or WebP · under 4 MB each`}
+                />
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {showOp ? (
           <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
@@ -1494,7 +1544,7 @@ export function Generator({
                       allowOff: false,
                       allowStudio: false,
                       offLabel: "Pick a character",
-                      offDetail: ugc ? "Pick who presents the ad" : "Type / in the box above, or pick one here",
+                      offDetail: ugc ? "Pick who presents the video" : "Type / in the box above, or pick one here",
                     }
                   : {})}
                 detail={
@@ -1809,7 +1859,7 @@ export function Generator({
           </dd>
           <dt className="text-muted-foreground">Length</dt>
           <dd className="text-right font-medium">
-            {uploadOnly || swap ? "Set by your video" : composed ? "Follows the voice" : "Snaps to the model max"}
+            {uploadOnly || swap ? "Set by your video" : composed ? "Follows the voice" : talkingHead ? "As long as the voice" : "Snaps to the model max"}
           </dd>
           <dt className="text-muted-foreground">Sound</dt>
           <dd className="text-right font-medium">
@@ -1819,7 +1869,9 @@ export function Generator({
                 ? "Kept as it is"
                 : composed
                   ? "Voice and captions"
-                  : "When the model has it"}
+                  : talkingHead
+                    ? "Their voice, lip-synced"
+                    : "When the model has it"}
           </dd>
           <dt className="text-muted-foreground">Export</dt>
           <dd className="text-right font-medium">MP4 download</dd>
@@ -1837,7 +1889,9 @@ export function Generator({
             ? "The frame above is a sample. Generate reads your text over the background you picked."
             : stills
               ? "The frame above is a style sample. Generate draws one picture for each part of the script."
-              : "The frame above is a style sample. Generate films the prompt with the model you picked."}
+              : talkingHead
+                ? "The frame above is a sample. Your character says the script to camera, and the video runs as long as their voice takes."
+                : "The frame above is a style sample. Generate films the prompt with the model you picked."}
         </p>
       </aside>
       <UpgradeDialog

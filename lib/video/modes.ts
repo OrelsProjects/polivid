@@ -89,9 +89,14 @@ export interface VideoMode {
   spokenScript?: boolean;
   /**
    * The upload can be left out. A talking avatar can use a saved character's picture instead,
-   * and a UGC ad's product photo is optional.
+   * and a UGC video's product photo is optional.
    */
   uploadOptional?: boolean;
+  /**
+   * Takes pictures along with its visual direction: a product, a place, an outfit. They are drawn
+   * into the still the video starts from, so the video model never sees them.
+   */
+  directionPictures?: boolean;
   /** Made only through the partner API. Kept off the Create page, the tool list, and the agent's catalog. */
   partnerOnly?: boolean;
   tiers: Record<VideoTier, ModeTier> | null;
@@ -251,8 +256,8 @@ export const VIDEO_MODES: readonly VideoMode[] = [
   },
   {
     id: "ugc",
-    title: "UGC Ad",
-    description: "Your character talks about your product to camera, lip-synced to their voice.",
+    title: "UGC",
+    description: "Your character talks to camera like a creator, lip-synced to their voice. Add pictures of a product, a place or an outfit.",
     icon: ShoppingBag,
     tint: "from-orange-200 to-pink-100",
     status: "live",
@@ -260,7 +265,8 @@ export const VIDEO_MODES: readonly VideoMode[] = [
     engine: "video",
     upload: "image",
     uploadOptional: true,
-    placeholder: "Write what your character says about the product. Open with the problem, then the product.",
+    directionPictures: true,
+    placeholder: "Write what your character says to camera, word for word. Open with a hook.",
     tiers: AVATAR_TIERS,
   },
   {
@@ -414,6 +420,12 @@ export const PRIMARY_MODES: readonly VideoMode[] = PRIMARY_MODE_IDS.flatMap((id)
 export const modeNeedsUpload = (mode: VideoMode) => mode.upload !== "none";
 
 export const modeAcceptsReferenceImages = (mode: VideoMode) => mode.referenceImages === true;
+
+/** Pictures a UGC video may carry with its visual direction. */
+export const MAX_DIRECTION_PICTURES = 4;
+
+/** Whether pictures can be given with this mode's visual direction, to be drawn into its first still. */
+export const modeTakesDirectionPictures = (mode: VideoMode | null | undefined) => mode?.directionPictures === true;
 
 /** Whether this mode can be made from animated pictures instead of filmed clips. */
 export const modeAllowsStills = (mode: VideoMode | null | undefined) => mode?.media?.includes("stills") === true;

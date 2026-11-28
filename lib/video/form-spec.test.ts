@@ -52,13 +52,13 @@ test("a presenter video takes a script", () => {
   assert.equal(spec("shorts").input, "script");
 });
 
-test("a talking avatar and a UGC ad take a script, a character, and an optional picture", () => {
+test("a talking avatar and a UGC video take a script, a character, and a direction", () => {
   for (const mode of ["avatar", "ugc"]) {
     const form = spec(mode);
     assert.equal(form.input, "script", mode);
     assert.equal(form.uploadKind, "image", mode);
     assert.equal(form.uploadOptional, true, mode);
-    for (const section of ["character", "format", "tier", "model", "visualDirection"] as const) {
+    for (const section of ["character", "tier", "model", "visualDirection"] as const) {
       assert.ok(form.sections.has(section), `${mode} ${section}`);
     }
     // The script sets the length, and one picture is lip-synced, so there are no looks or shots.
@@ -67,6 +67,21 @@ test("a talking avatar and a UGC ad take a script, a character, and an optional 
     }
   }
   assert.equal(spec("image").uploadOptional, false);
+});
+
+test("UGC is always vertical and takes pictures with its direction; a talking avatar asks for its shape", () => {
+  const ugc = spec("ugc");
+  assert.equal(ugc.sections.has("format"), false);
+  assert.equal(ugc.fixedFormat, "9:16");
+  assert.equal(ugc.directionPictures, true);
+  const avatar = spec("avatar");
+  assert.equal(avatar.sections.has("format"), true);
+  assert.equal(avatar.fixedFormat, null);
+  assert.equal(avatar.directionPictures, false);
+  for (const mode of ["prompt", "skit", "shorts"]) {
+    assert.equal(spec(mode).fixedFormat, null, mode);
+    assert.equal(spec(mode).directionPictures, false, mode);
+  }
 });
 
 test("a tool narrows the form of its mode", () => {

@@ -241,10 +241,11 @@ export const prepareModeJob = async (
 };
 
 /**
- * A talking avatar or UGC ad. The script is spoken word for word by the voice, and Avatar 6
- * lip-syncs one picture to it, so there are no beats to write and nothing to cut into clips.
- * The avatar's picture is the upload or the character's. A UGC ad first makes a selfie still
- * of the character, holding the product when there is a product photo.
+ * A talking avatar or UGC video. The script is spoken word for word by the voice, and Avatar 6
+ * lip-syncs one picture to it, so there are no beats to write and nothing to cut into clips. The
+ * video runs as long as the spoken audio. The avatar's picture is the upload or the character's.
+ * A UGC video first makes a still of the character as the direction says, with anything from the
+ * direction's pictures (a product, a place, an outfit) in it.
  */
 const prepareTalkingHead = async (
   userId: string,
@@ -355,14 +356,17 @@ const makeUgcStill = async (userId: string, input: Parameters<typeof prepareMode
   const keys = input.referenceKeys ?? [];
   const people = Math.max(1, Math.min(input.characterRefs || 1, keys.length));
   const [subjectKey, ...moreSubjectKeys] = keys.slice(0, people);
-  if (!subjectKey) throw new Error("Pick a character with a picture to present the ad.");
-  const product = input.mediaKey && isImageKey(input.mediaKey) ? input.mediaKey : undefined;
+  if (!subjectKey) throw new Error("Pick a character with a picture to present the video.");
+  // Whatever follows the character's own pictures came with the direction: a product, a place, an outfit.
+  const pictures = keys.slice(people).filter(isImageKey);
+  const product = input.mediaKey && isImageKey(input.mediaKey) && !pictures.includes(input.mediaKey) ? input.mediaKey : undefined;
   const { imageKey } = await generateImage(userId, {
-    prompt: ugcStillPrompt({ hasProduct: Boolean(product), direction: input.visualDirection }),
+    prompt: ugcStillPrompt({ hasProduct: Boolean(product), pictures: pictures.length, direction: input.visualDirection }),
     format: input.format,
     subjectKey,
     moreSubjectKeys,
-    referenceKeys: product ? [product] : [],
+    // The product goes last, where the prompt says to find it.
+    referenceKeys: [...pictures, ...(product ? [product] : [])],
   });
   return imageKey;
 };

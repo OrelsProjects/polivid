@@ -10,7 +10,9 @@ import { clipDuration, isTalkingHeadMode } from "@/lib/video/models";
 import {
   defaultPromptForMode,
   isDirectMode,
+  MAX_DIRECTION_PICTURES,
   modeAcceptsReferenceImages,
+  modeTakesDirectionPictures,
   modeAllowsMedia,
   modeNeedsUpload,
   resolveFilming,
@@ -225,10 +227,15 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   // One clip runs a length the chosen model can film, so that is the length filmed and charged.
   if (direct && videoModel) length = clipDuration(length, videoModel.durations);
 
-  const acceptsReferences = !resolved || modeAcceptsReferenceImages(resolved.mode);
+  // A UGC video's direction pictures arrive as reference pictures, and go into its first still.
+  const directionPictures = modeTakesDirectionPictures(resolved?.mode);
+  const acceptsReferences = !resolved || modeAcceptsReferenceImages(resolved.mode) || directionPictures;
   const requestedKeys = acceptsReferences
     ? [...new Set([...(parsed.data.referenceKeys ?? []), ...(parsed.data.referenceKey ? [parsed.data.referenceKey] : [])])]
     : [];
+  if (directionPictures && requestedKeys.length > MAX_DIRECTION_PICTURES) {
+    throw new CreateVideoError(`Add ${MAX_DIRECTION_PICTURES} pictures at most.`, 400);
+  }
 
   const characterId = parsed.data.characterId || OFF_VOICE_ID;
   if (characterId !== OFF_VOICE_ID && !modeCanNarrate(parsed.data.mode)) {
@@ -293,8 +300,8 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   const characterSlots = canUseCharacterImage
     ? Math.max(1, Math.min(characterPictures.length, MAX_REFERENCE_IMAGES - requestedKeys.length))
     : 0;
-  // A UGC ad paints its first still from the character's pictures, and a skit films every shot from
-  // them, so they travel as references.
+  // A UGC video paints its first still from the character's pictures, and a skit films every shot
+  // from them, so they travel as references. A UGC video's direction pictures follow them.
   const characterKeys =
     resolved?.mode.id === "ugc" || skit ? characterPictures.slice(0, MAX_CHARACTER_REFERENCES) : characterPictures.slice(0, characterSlots);
   const referenceKeys = [...characterKeys, ...requestedKeys.filter((key) => !characterKeys.includes(key))].slice(

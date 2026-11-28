@@ -25,7 +25,7 @@ The whole signed-in app uses one floating top bar (`components/studio/studio-fra
 | Part of the bar | What it holds |
 |---|---|
 | Left | The PoliVid mark (goes to `/dashboard`) and a Create button (`/create`, a chooser with the three primary kinds). |
-| Centre | An icon rail: UGC Ad, Talking Avatar, Skit (read from `PRIMARY_MODES` in `lib/video/modes.ts`), Characters & voices, More tools (`/tools`), then Home. Each icon shows its name on hover. The longest matching path marks the current one, so any other tool lights More tools. |
+| Centre | An icon rail: UGC, Talking Avatar, Skit (read from `PRIMARY_MODES` in `lib/video/modes.ts`), Characters & voices, More tools (`/tools`), then Home. Each icon shows its name on hover. The longest matching path marks the current one, so any other tool lights More tools. |
 | Right | My videos (`/videos`, also current on `/productions` and `/editor`), the credit balance with Upgrade or Manage (`/billing`), and the account menu (Billing, Sign out, and which model is live). |
 
 Below `lg` the rail is replaced by a menu button that lists every destination by name. The balance and account are server-rendered slots (`components/studio/studio-account.tsx`). Coach and the Editor stay full-screen, without the bar, on the same theme.

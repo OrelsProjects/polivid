@@ -12,8 +12,8 @@ type Kind = (typeof PARTNER_VIDEO_KINDS)[number];
  */
 const KINDS: Record<Kind, { title: string; description: string; character: "required" | "optional" | "none"; finish: readonly ("style" | "captions")[] }> = {
   ugc: {
-    title: "UGC ad",
-    description: "A character talks about a product to camera, lip-synced to their voice.",
+    title: "UGC",
+    description: "A character talks to camera like a creator, lip-synced to their voice. A product photo is optional.",
     character: "required",
     finish: ["style", "captions"],
   },

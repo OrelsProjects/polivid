@@ -9,7 +9,7 @@ export default function ToolsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-3xl font-semibold tracking-tight">More tools</h1>
         <p className="text-sm text-muted-foreground">
-          Everything besides UGC ads, talking avatars and skits. Every tool opens the same form, already set up for that job.
+          Everything besides UGC, talking avatars and skits. Every tool opens the same form, already set up for that job.
         </p>
       </div>
       <ToolGallery />

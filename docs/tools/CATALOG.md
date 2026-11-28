@@ -239,7 +239,7 @@ Examples:
 
 ### make_ugc_video
 
-**UGC Ad.** Your character talks about your product to camera, lip-synced to their voice.
+**UGC.** Your character talks to camera like a creator, lip-synced to their voice. Add pictures of a product, a place or an outfit.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 

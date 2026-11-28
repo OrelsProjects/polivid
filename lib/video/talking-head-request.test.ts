@@ -36,6 +36,17 @@ test("a UGC still adds nothing the person didn't give", () => {
   assert.match(ugcStillPrompt({ hasProduct: false, direction: "On a beach at sunset." }), /On a beach at sunset\.$/);
 });
 
+test("a UGC still shows the pictures given with the direction, the way the direction says", () => {
+  const one = ugcStillPrompt({ hasProduct: false, pictures: 1, direction: "Holding the bottle in a kitchen." });
+  assert.match(one, /The next reference picture goes with the direction\. Keep the exact shape, colors, and label/);
+  assert.match(one, /Holding the bottle in a kitchen\.$/);
+  // With nothing written, the pictures are still used.
+  assert.match(ugcStillPrompt({ hasProduct: false, pictures: 3 }), /next 3 reference pictures go with the direction: show what is in them with the character/);
+  // A product photo stays last, where the prompt says to find it.
+  const both = ugcStillPrompt({ hasProduct: true, pictures: 2, direction: "At a desk." });
+  assert.ok(both.indexOf("next 2 reference pictures") < both.indexOf("product from the last reference picture"));
+});
+
 test("a picture is cropped to the video's shape, with even sides, keeping the top of a portrait", () => {
   assert.deepEqual(cropForFormat(1024, 1024, "9:16"), { width: 576, height: 1024, x: 224, y: 0 });
   assert.deepEqual(cropForFormat(1080, 1920, "1:1"), { width: 1080, height: 1080, x: 0, y: 280 });

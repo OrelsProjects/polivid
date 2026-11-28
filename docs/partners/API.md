@@ -183,7 +183,7 @@ A UGC ad or talking avatar can say how it should be finished, so one request mak
 
 ```json
 {
-  "kinds": [{ "id": "ugc", "title": "UGC ad", "description": "…", "character": "required", "finish": ["style", "captions"] }],
+  "kinds": [{ "id": "ugc", "title": "UGC", "description": "…", "character": "required", "finish": ["style", "captions"] }],
   "formats": ["9:16", "16:9", "1:1"],
   "tiers": [{ "id": "pro", "label": "Standard", "description": "…" }],
   "skitLooks": [{ "id": "auto", "label": "Auto", "description": "…" }],

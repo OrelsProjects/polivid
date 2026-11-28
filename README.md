@@ -6,7 +6,7 @@ PoliVid makes short videos of a character talking or acting to camera. You pick 
 
 | Kind | What it is | Filmed with |
 |---|---|---|
-| UGC Ad | Your character talks about your product to camera, lip-synced | HeyGen Avatar 6 |
+| UGC | Your character talks to camera like a creator, lip-synced. Pictures of a product, a place or an outfit can go with the direction | HeyGen Avatar 6 |
 | Talking Avatar | A photo or a saved character says your script to camera, lip-synced | HeyGen Avatar 6 |
 | Skit | Your character acts out a script, one shot per beat, in their own voice | Kling 4.0 |
 

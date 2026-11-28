@@ -1,6 +1,14 @@
 import { modeCanNarrate } from "@/lib/voice/constants";
 import { isTalkingHeadMode } from "./models";
-import { isDirectMode, modeAcceptsReferenceImages, modeAllowsStills, type ModeUpload, type VideoMode } from "./modes";
+import {
+  isDirectMode,
+  modeAcceptsReferenceImages,
+  modeAllowsStills,
+  modeTakesDirectionPictures,
+  type ModeUpload,
+  type VideoMode,
+} from "./modes";
+import type { VideoFormat } from "./schema";
 import type { CreateTool, FormSection } from "./tool-catalog";
 
 /** What the main box asks for. */
@@ -23,6 +31,10 @@ export interface FormSpec {
   showPrompt: boolean;
   /** The tool makes one kind of edit, so only its setting is offered. */
   lockOp: boolean;
+  /** The form films this shape without asking. UGC is made for phones, so it is always vertical. */
+  fixedFormat: VideoFormat | null;
+  /** The visual direction takes pictures (a product, a place, an outfit), in place of a separate upload. */
+  directionPictures: boolean;
 }
 
 /**
@@ -45,9 +57,11 @@ export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null): F
     sections.add("tier");
     sections.add("model");
   } else if (isTalkingHeadMode(mode?.id)) {
-    // The script is said word for word to one picture, so it sets the length, and there are no
-    // shots, looks, or on-screen text. The direction box says how they move, or where a UGC ad is set.
-    sections.add("format");
+    // The script is said word for word to one picture, so it sets the length (the video runs as long
+    // as the voice), and there are no shots, looks, or on-screen text. The direction says how they
+    // move, and for UGC where they are and what is with them. UGC is always vertical, so its shape
+    // isn't asked.
+    if (mode?.id !== "ugc") sections.add("format");
     sections.add("visualDirection");
     sections.add("tier");
     sections.add("model");
@@ -88,5 +102,7 @@ export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null): F
     linkFirst: tool?.input === "link" && sections.has("link"),
     showPrompt: mode?.engine !== "compose",
     lockOp: tool?.lockOp === true,
+    fixedFormat: mode?.id === "ugc" ? "9:16" : null,
+    directionPictures: modeTakesDirectionPictures(mode),
   };
 };
