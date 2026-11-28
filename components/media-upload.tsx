@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { isAudioKey, isImageKey, uploadFileUrl } from "@/lib/storage/upload-key";
 import { apiErrorMessage } from "@/lib/store/api-errors";
 import { useUploadFileMutation } from "@/lib/store/endpoints/uploads";
+import { pastedPictures, PASTE_SCOPE_SELECTOR } from "@/lib/uploads/pasted-pictures";
 import { cn } from "@/lib/utils";
 import type { ModeUpload } from "@/lib/video/modes";
 import { MAX_REFERENCE_IMAGES } from "@/lib/video/schema";
@@ -20,7 +21,7 @@ const ACCEPT: Record<Exclude<ModeUpload, "none">, string> = {
 };
 
 const HINT: Record<Exclude<ModeUpload, "none">, string> = {
-  image: "JPEG, PNG, or WebP · under 4 MB",
+  image: "JPEG, PNG, or WebP · under 4 MB · or paste one",
   audio: "MP3 or WAV · under 20 MB",
   video: "MP4 or WebM · under 20 MB",
   media: "Audio or video · under 20 MB",
@@ -58,6 +59,7 @@ const previewKindFor = (type: string): PreviewKind =>
   type.startsWith("audio/") ? "audio" : type.startsWith("video/") ? "video" : "image";
 
 const UPLOAD_FAILED = "Couldn't save that file.";
+const PASTE_UNSUPPORTED = "That picture type can't be used. Paste a JPEG, PNG, or WebP.";
 
 type MediaUploadProps = {
   kind: Exclude<ModeUpload, "none">;
@@ -105,6 +107,7 @@ export function MediaUpload({
   ...props
 }: MediaUploadProps) {
   const inputId = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const previewUrl = useRef<string | null>(null);
   const itemsRef = useRef<PreviewItem[]>([]);
@@ -265,6 +268,41 @@ export function MediaUpload({
     setUploading(false);
   };
 
+  /**
+   * Pasting a picture uploads it here, the same way picking the file would. It works from anywhere
+   * in the form (or marked area) this upload sits in, so a screenshot pasted into the text box
+   * lands on the upload beside it. With several picture uploads in one form, the first that has
+   * room takes it. Text pastes are left alone.
+   */
+  const takesPictures = accept.includes("image/");
+  const takePasted = useRef<(files: File[], unsupported: boolean) => boolean>(() => false);
+  useEffect(() => {
+    takePasted.current = (files, unsupported) => {
+      if (disabled || uploading || (multiple && itemsRef.current.length >= max)) return false;
+      if (files.length === 0) {
+        if (unsupported) setError(PASTE_UNSUPPORTED);
+        return unsupported;
+      }
+      if (multiple) void handleFiles(files);
+      else void handleFile(files[0]);
+      return true;
+    };
+  });
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!takesPictures || !root) return;
+    const scope = root.closest<HTMLElement>(PASTE_SCOPE_SELECTOR) ?? root;
+    const handlePaste = (event: ClipboardEvent) => {
+      // Another upload in this form already took it.
+      if (event.defaultPrevented) return;
+      const pasted = pastedPictures(event.clipboardData);
+      if (pasted.files.length === 0 && !pasted.unsupported) return;
+      if (takePasted.current(pasted.files, pasted.unsupported)) event.preventDefault();
+    };
+    scope.addEventListener("paste", handlePaste);
+    return () => scope.removeEventListener("paste", handlePaste);
+  }, [takesPictures]);
+
   const namedLabel = label ?? LABEL[kind];
   const namedHint = hint ?? HINT[kind];
   const chipLabel = compactLabel ?? SHORT_LABEL[kind];
@@ -280,7 +318,7 @@ export function MediaUpload({
         : null;
 
   return (
-    <div className={cn("flex flex-col gap-2", compact && "w-max shrink-0")}>
+    <div ref={rootRef} className={cn("flex flex-col gap-2", compact && "w-max shrink-0")}>
       <span id={`${inputId}-label`} className={libraryLayout === "inline" || compact ? "sr-only" : "text-sm font-medium"}>
         {namedLabel}
       </span>

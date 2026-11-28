@@ -1,7 +1,7 @@
 "use client";
 
 import { Film, ImagePlus, LoaderCircle, Maximize2, Mic, Plus, Scissors, Star, Trash2, TriangleAlert } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { Button } from "@/components/ui/button";
 import { VoiceUploadAgreement } from "./voice-upload-agreement";
@@ -20,6 +20,7 @@ import {
 import { MIN_PICTURE_SIDE, pictureSizeProblem, readPictureSize, rescalePicture, SMALL_PICTURE_SIDE, type PictureSize } from "@/lib/characters/picture-size";
 import type { CharacterSummary } from "@/lib/characters/types";
 import { apiErrorMessage } from "@/lib/store/api-errors";
+import { pastedPictures } from "@/lib/uploads/pasted-pictures";
 import {
   useAddCharacterLookMutation,
   useAddCharacterMediaMutation,
@@ -112,7 +113,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
     }
   };
 
-  const handleFiles = (files: FileList | null) => {
+  const handleFiles = (files: FileList | readonly File[] | null) => {
     if (!files || files.length === 0) return;
     void run("upload", async () => {
       const items: CharacterMediaAdd[] = [];
@@ -259,8 +260,21 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
 
   const looks = character.looks;
 
+  /** A picture pasted anywhere in this panel is added to the library, like one picked with the button. */
+  const handlePaste = (event: ClipboardEvent<HTMLElement>) => {
+    const pasted = pastedPictures(event.clipboardData);
+    if (pasted.files.length === 0 && !pasted.unsupported) return;
+    event.preventDefault();
+    if (busy !== null) return;
+    if (pasted.files.length === 0) {
+      setError("That picture type can't be used. Paste a JPEG, PNG, or WebP.");
+      return;
+    }
+    handleFiles(pasted.files);
+  };
+
   return (
-    <section className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm">
+    <section onPaste={handlePaste} className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-5 shadow-sm">
       <div className="flex flex-col gap-1">
         <h2 className="text-sm font-semibold">Pictures, clips, and looks</h2>
         <p className="text-sm text-muted-foreground">

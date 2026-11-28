@@ -33,7 +33,7 @@ export function LyricsBriefCard({
   };
 }) {
   return (
-    <div className="rounded-xl border border-border bg-muted/30 p-3">
+    <div data-paste-scope className="rounded-xl border border-border bg-muted/30 p-3">
       <h3 className="text-sm font-medium">{label}</h3>
       <Textarea
         value={value}

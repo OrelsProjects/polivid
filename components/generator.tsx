@@ -1257,7 +1257,7 @@ export function Generator({
                   onChangeKeys={setReferenceKeys}
                   disabled={busy}
                   label="Pictures"
-                  hint={`Optional, up to ${MAX_DIRECTION_PICTURES}: a product, a place, an outfit. JPEG, PNG, or WebP · under 4 MB each`}
+                  hint={`Optional, up to ${MAX_DIRECTION_PICTURES}: a product, a place, an outfit. Pick them, or paste one anywhere on this form. JPEG, PNG, or WebP · under 4 MB each`}
                 />
               </div>
             ) : null}

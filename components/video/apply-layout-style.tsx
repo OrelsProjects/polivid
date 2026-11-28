@@ -77,7 +77,7 @@ export function ApplyLayoutStyle({ videoId, talkingHead }: { videoId: string; ta
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
+    <section data-paste-scope className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-sm">
       <div>
         <h2 className="text-sm font-semibold">Layout style</h2>
         <p className="mt-1 text-xs text-muted-foreground">Re-edits this video the way Shorts creators cut. Your take is reused, so nothing is filmed again.</p>

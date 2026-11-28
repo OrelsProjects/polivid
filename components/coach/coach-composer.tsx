@@ -225,7 +225,7 @@ export function CoachComposer({
               ? "Waiting for the upload to finish…"
               : busy
                 ? "The Coach is replying. You can keep typing."
-                : "Enter to send. ⌘ Enter for a new line."}
+                : "Enter to send. ⌘ Enter for a new line. Paste a picture to attach it."}
         </p>
       </div>
     </form>
