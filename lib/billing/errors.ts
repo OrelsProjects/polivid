@@ -12,6 +12,18 @@ export class InsufficientCreditsError extends Error {
   }
 }
 
+/**
+ * The account may not make anything. A kind of InsufficientCreditsError, so every place that already
+ * stops on missing credits stops on this too, with this message.
+ */
+export class CreationBlockedError extends InsufficientCreditsError {
+  constructor() {
+    super(0, 0);
+    this.message = "Creating videos is turned off for this account.";
+    this.name = "CreationBlockedError";
+  }
+}
+
 export const insufficientCreditsResponse = (error: InsufficientCreditsError) =>
   Response.json(
     {

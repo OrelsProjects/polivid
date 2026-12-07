@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
-import { refundCredits, reserveCredits } from "@/lib/billing/credits";
+import { assertCanCreate, refundCredits, reserveCredits } from "@/lib/billing/credits";
 import { db } from "@/lib/db";
 import { videoJobCredits } from "@/lib/billing/estimate";
 import { clipPreviewSlots } from "./clip-preview";
@@ -109,6 +109,7 @@ export const createQueuedVideoJob = async (userId: string, input: VideoJobInput)
   const id = randomUUID();
   const creditsHeld = input.creditsHeld ?? 0;
   return db.$transaction(async (tx) => {
+    await assertCanCreate(userId, tx);
     if (creditsHeld > 0) {
       await reserveCredits(
         userId,

@@ -1,7 +1,8 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { InsufficientCreditsError } from "./errors";
+import { canCreate } from "./access";
+import { CreationBlockedError, InsufficientCreditsError } from "./errors";
 import { isPaidSubscriptionStatus, nextRefillAt, splitRefund, splitSpend } from "./math";
 import { planById, type PlanId } from "./plans";
 
@@ -55,9 +56,17 @@ const toBalance = (user: {
   subscriptionId: user.subscriptionId,
 });
 
+/** Throws CreationBlockedError unless the account may create videos. */
+export const assertCanCreate = async (userId: string, tx?: Tx) => {
+  const user = await (tx ?? db).user.findUnique({ where: { id: userId }, select: { email: true, partnerId: true } });
+  if (!user) throw new Error("User not found.");
+  if (!canCreate(user)) throw new CreationBlockedError();
+};
+
 const applyRefill = async (tx: Tx, userId: string, now = new Date()) => {
   const user = await tx.user.findUnique({ where: { id: userId } });
   if (!user) throw new Error("User not found.");
+  if (!canCreate(user)) return user;
   const plan = planById(user.plan);
   if (plan.id === "free" || !isPaidSubscriptionStatus(user.subscriptionStatus)) return user;
   if (!user.creditsRefillAt || user.creditsRefillAt.getTime() > now.getTime()) return user;
@@ -97,6 +106,7 @@ const alreadyMoved = async (tx: Tx, idempotencyKey: string) =>
   });
 
 export const reserveCredits = async (userId: string, amount: number, move: CreditMove, tx?: Tx) => {
+  await assertCanCreate(userId, tx);
   if (amount <= 0) return { fromPlan: 0, fromBonus: 0 };
   return withTx(tx, async (client) => {
     if (await alreadyMoved(client, move.idempotencyKey)) {
@@ -288,6 +298,7 @@ export const setPlanCredits = async (
 };
 
 export const requireCredits = async (userId: string, amount = 1) => {
+  await assertCanCreate(userId);
   const balance = await getBalance(userId);
   if (balance.total < amount) throw new InsufficientCreditsError(amount, balance.total);
   return balance;
