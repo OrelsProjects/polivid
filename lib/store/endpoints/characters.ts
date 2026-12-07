@@ -91,10 +91,11 @@ export const charactersApi = api.injectEndpoints({
       },
     }),
     /** Resolves to an object URL for the sample. The caller revokes it. */
-    previewCharacterVoice: build.mutation<string, string>({
-      query: (id) => ({
+    previewCharacterVoice: build.mutation<string, { id: string; language: string }>({
+      query: ({ id, language }) => ({
         url: `characters/${id}/preview`,
         method: "POST",
+        body: { language },
         responseHandler: async (response) =>
           response.ok ? URL.createObjectURL(await response.blob()) : response.json(),
       }),

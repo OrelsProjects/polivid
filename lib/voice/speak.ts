@@ -14,9 +14,7 @@ import { getCharacter } from "@/lib/characters/store";
 
 const execFileAsync = promisify(execFile);
 
-export const PREVIEW_LINE = "This is your voice on a video. It will read the script the same way.";
-
-export const speakText = async (input: { text: string; voiceId: string; cloned: boolean }) => {
+export const speakText = async (input: { text: string; voiceId: string; cloned: boolean; language?: string | null }) => {
   const text = input.text.trim();
   if (!text) throw new Error("There is nothing to say.");
   const job = await createElevenSpeechAdapter().submit(
@@ -26,6 +24,7 @@ export const speakText = async (input: { text: string; voiceId: string; cloned: 
       text,
       voiceId: input.voiceId,
       settings: input.cloned ? { cloned: true } : undefined,
+      language: input.language ?? undefined,
     },
     randomUUID(),
   );

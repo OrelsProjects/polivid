@@ -2,18 +2,49 @@
 
 import { LoaderCircle, Pencil, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { NEW_CHARACTER_ID } from "@/components/characters/character-detail";
 import { HoverItem } from "@/components/motion/motion";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { CharacterSummary } from "@/lib/characters/types";
 import { apiErrorMessage } from "@/lib/store/api-errors";
+import { SAMPLE_LANGUAGES, sampleLanguage } from "@/lib/voice/languages";
 import {
   useDeleteCharacterMutation,
   useGetCharactersQuery,
   usePreviewCharacterVoiceMutation,
 } from "@/lib/store/endpoints/characters";
+
+const SAMPLE_LANGUAGE_KEY = "polivid-sample-language";
+const SAMPLE_LANGUAGE_EVENT = "polivid-sample-language";
+
+/** The last language a sample was played in, kept on this device so the next visit starts there. */
+const readSampleLanguage = () => {
+  try {
+    return sampleLanguage(localStorage.getItem(SAMPLE_LANGUAGE_KEY)).code;
+  } catch {
+    return SAMPLE_LANGUAGES[0].code;
+  }
+};
+
+const subscribeSampleLanguage = (onChange: () => void) => {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(SAMPLE_LANGUAGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(SAMPLE_LANGUAGE_EVENT, onChange);
+  };
+};
+
+const saveSampleLanguage = (code: string) => {
+  try {
+    localStorage.setItem(SAMPLE_LANGUAGE_KEY, code);
+  } catch {
+    // Storage can be off. English stays.
+  }
+  window.dispatchEvent(new Event(SAMPLE_LANGUAGE_EVENT));
+};
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
@@ -43,7 +74,8 @@ export function CharacterLibrary() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [sample, setSample] = useState<{ id: string; url: string } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
-  const previewId = previewing ? previewArg : null;
+  const language = useSyncExternalStore(subscribeSampleLanguage, readSampleLanguage, () => SAMPLE_LANGUAGES[0].code);
+  const previewId = previewing ? previewArg?.id : null;
   const deletingId = deleting ? deleteArg : null;
   const error = actionError ?? (loadError ? apiErrorMessage(loadError, "Couldn't load your characters.") : null);
 
@@ -56,7 +88,7 @@ export function CharacterLibrary() {
   const handlePreview = async (id: string) => {
     setActionError(null);
     try {
-      const url = await previewVoice(id).unwrap();
+      const url = await previewVoice({ id, language }).unwrap();
       setSample((current) => {
         if (current) URL.revokeObjectURL(current.url);
         return { id, url };
@@ -85,6 +117,21 @@ export function CharacterLibrary() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-sm font-semibold">Your characters</h2>
+        <label className="ml-auto flex items-center gap-2 text-sm text-muted-foreground">
+          Samples in
+          <select
+            value={language}
+            onChange={(event) => saveSampleLanguage(event.target.value)}
+            aria-label="Language of voice samples"
+            className="h-9 rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {SAMPLE_LANGUAGES.map((option) => (
+              <option key={option.code} value={option.code}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <Link href={`/characters/${NEW_CHARACTER_ID}`} className={buttonVariants()}>
           New character
         </Link>

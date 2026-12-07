@@ -1,6 +1,7 @@
 import { capabilityById } from "../capabilities";
 import { toneWav } from "../placeholder-media";
 import type { AdapterJob, MediaAdapter } from "./types";
+import { speechPlan, WIDE_SPEECH_MODEL } from "@/lib/voice/languages";
 
 const BASE = "https://api.elevenlabs.io";
 
@@ -66,9 +67,21 @@ export const resolveVoiceId = async (requested?: string) => {
   throw new Error("No ElevenLabs voices on this account.");
 };
 
-/** Cloned voices stay close to the recording. Other speech keeps the provider default. */
-export const speechRequestBody = (text: string, modelId: string, settings?: Record<string, unknown>) => {
+/**
+ * Cloned voices stay close to the recording. Other speech keeps the provider default. v3 is named
+ * the language and keeps its own voice settings, since it takes fewer of them.
+ */
+export const speechRequestBody = (
+  text: string,
+  modelId: string,
+  settings?: Record<string, unknown>,
+  languageCode?: string | null,
+) => {
   const body: Record<string, unknown> = { text, model_id: modelId };
+  if (modelId === WIDE_SPEECH_MODEL) {
+    if (languageCode) body.language_code = languageCode;
+    return body;
+  }
   if (settings?.cloned === true) {
     body.voice_settings = {
       stability: 0.42,
@@ -235,20 +248,21 @@ export const createElevenSpeechAdapter = (): MediaAdapter => ({
     const parts: Uint8Array[] = [];
     for (const [index, chunk] of chunks.entries()) {
       const path = `/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_128`;
-      const models = [request.modelId || "eleven_multilingual_v2", "eleven_multilingual_v2", "eleven_turbo_v2_5"];
+      const plan = speechPlan(chunk, request.modelId, request.language);
       let bytes = new Uint8Array();
       let lastError: Error | null = null;
-      for (const modelId of [...new Set(models)]) {
+      for (const modelId of plan.models) {
         try {
           const result = await postAudio(
             path,
-            speechRequestBody(chunk, modelId, request.settings),
+            speechRequestBody(chunk, modelId, request.settings, plan.languageCode),
             `${idempotencyKey}:${index}:${modelId}`,
           );
           bytes = result.bytes;
           if (bytes.byteLength > 0) break;
         } catch (error) {
           lastError = error instanceof Error ? error : new Error("ElevenLabs request failed.");
+          if (plan.languageCode) console.error(`ElevenLabs ${modelId} couldn't speak ${plan.languageCode}. Trying the next model.`, lastError.message);
         }
       }
       if (bytes.byteLength === 0) throw lastError ?? new Error("ElevenLabs returned no audio.");
@@ -378,12 +392,13 @@ export const parseSpeechAlignment = (value: unknown): SpeechAlignment | null => 
  * Speaks the text in one take and returns the audio with when each character of the text is said.
  * Throws when the service fails or the timings don't come back.
  */
-export const speakWithTimestamps = async (input: { text: string; voiceId: string; cloned: boolean }) => {
+export const speakWithTimestamps = async (input: { text: string; voiceId: string; cloned: boolean; language?: string | null }) => {
   const voiceId = await resolveVoiceId(input.voiceId);
+  const plan = speechPlan(input.text, undefined, input.language);
   const response = await fetch(`${BASE}/v1/text-to-speech/${encodeURIComponent(voiceId)}/with-timestamps?output_format=mp3_44100_128`, {
     method: "POST",
     headers: { "xi-api-key": key(), "Content-Type": "application/json" },
-    body: JSON.stringify(speechRequestBody(input.text, "eleven_multilingual_v2", input.cloned ? { cloned: true } : undefined)),
+    body: JSON.stringify(speechRequestBody(input.text, plan.models[0]!, input.cloned ? { cloned: true } : undefined, plan.languageCode)),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
