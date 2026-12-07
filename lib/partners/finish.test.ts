@@ -334,7 +334,7 @@ test("options also list the kinds, shapes, quality levels and skit looks a partn
   );
   assert.deepEqual(
     options.skitLooks.map((look) => look.id),
-    ["auto", "own", "retro-cartoon", "pixar", "claymation", "pixel-art"],
+    ["auto", "own", "retro-cartoon", "pixar", "claymation", "pixel-art", "ultra-realism"],
   );
   for (const look of options.skitLooks) assert.ok(PartnerVideoSchema.safeParse({ kind: "skit", characterId: CHARACTER, script: "Hello there.", look: look.id }).success, look.id);
 });

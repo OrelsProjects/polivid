@@ -304,7 +304,7 @@ Inputs:
 | prompt | yes | The script: a [note] for what the character does, then the words spoken over it. |
 | skitPlan | no | An agreed plan, one entry per beat in order. Leave it out to film each beat from its note. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
-| presetId | no | The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art: draw the character in that look first. |
+| presetId | no | The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art, ultra-realism: draw the character in that look first. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
 | visualDirection | no | Look and shot notes, at most 600 characters. |

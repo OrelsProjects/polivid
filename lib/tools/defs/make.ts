@@ -339,7 +339,7 @@ export const makeTools = [
         .enum(SKIT_LOOK_CHOICES)
         .optional()
         .describe(
-          "The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art: draw the character in that look first.",
+          "The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art, ultra-realism: draw the character in that look first.",
         ),
       format: formatField(),
       tier: tierField(),

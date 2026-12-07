@@ -227,8 +227,8 @@ export const skitCuts = (script: string, durations: readonly number[]) =>
 /** Seconds the finished skit runs: every shot, back to back. */
 export const skitSeconds = (beats: readonly SkitBeat[]) => beats.reduce((sum, beat) => sum + beat.seconds, 0);
 
-/** The drawn looks a skit offers. The first is the default for a character whose picture is a photo. */
-export const SKIT_LOOKS = ["retro-cartoon", "pixar", "claymation", "pixel-art"] as const;
+/** The drawn looks a skit offers. */
+export const SKIT_LOOKS = ["retro-cartoon", "pixar", "claymation", "pixel-art", "ultra-realism"] as const;
 export type SkitDrawnLook = (typeof SKIT_LOOKS)[number];
 /** Films the character exactly as their pictures look, photo or drawing. */
 export const SKIT_OWN_LOOK = "own";

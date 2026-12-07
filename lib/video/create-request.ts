@@ -253,7 +253,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   const skit = resolved?.mode.id === "skit";
   const skitLook = skit ? skitLookOf(parsed.data.presetId) : null;
   if (skit && !skitLook) {
-    throw new CreateVideoError("Pick a look for the skit: Auto, the character's own look, Retro cartoon, Rounded 3D, Claymation, or Pixel art.", 400);
+    throw new CreateVideoError("Pick a look for the skit: Auto, the character's own look, Retro cartoon, Rounded 3D, Claymation, Pixel art, or Ultra realism.", 400);
   }
   if (skit && (characterId === OFF_VOICE_ID || characterId === STUDIO_VOICE_ID)) {
     throw new CreateVideoError("Pick a character to act out this skit.", 400);

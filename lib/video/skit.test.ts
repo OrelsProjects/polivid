@@ -177,13 +177,14 @@ test("a note covers the sentences after it: the script Quill wrote films three a
   assert.ok(beats.every((beat) => beat.show !== ""));
 });
 
-test("a skit's look: unset or Auto is auto, own and the four drawn looks are kept, anything else is refused", () => {
+test("a skit's look: unset or Auto is auto, own and the drawn looks are kept, anything else is refused", () => {
   assert.equal(skitLookOf(undefined), "auto");
   assert.equal(skitLookOf(""), "auto");
   assert.equal(skitLookOf("auto"), "auto");
   assert.equal(skitLookOf("own"), "own");
   for (const look of SKIT_LOOKS) assert.equal(skitLookOf(look), look);
-  assert.equal(skitLookOf("ultra-realism"), null);
+  assert.equal(skitLookOf("ultra-realism"), "ultra-realism");
+  assert.equal(skitLookOf("photography"), null);
   assert.equal(DEFAULT_SKIT_LOOK, "retro-cartoon");
   assert.equal(skitMayDrawCharacter("own"), false);
   assert.equal(skitMayDrawCharacter("auto"), true);

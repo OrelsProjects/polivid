@@ -50,6 +50,7 @@ const SKIT_LOOK_LABELS: Record<SkitLook, { label: string; description: string }>
   pixar: { label: "Rounded 3D", description: "Drawn as a rounded 3D character." },
   claymation: { label: "Claymation", description: "Drawn as a clay figure." },
   "pixel-art": { label: "Pixel art", description: "Drawn as pixel art." },
+  "ultra-realism": { label: "Ultra realism", description: "Drawn photoreal." },
 };
 
 const TIERS = [
