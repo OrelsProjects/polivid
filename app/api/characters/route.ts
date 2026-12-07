@@ -1,6 +1,6 @@
 import { VOICE_CONSENT_ERROR } from "@/lib/voice/constants";
 import { auth } from "@/auth";
-import { readCharacterForm, sampleFiles } from "@/lib/characters/form";
+import { readCharacterForm, voiceFiles, voiceNeedsConsent } from "@/lib/characters/form";
 import { createCharacter, listCharacters } from "@/lib/characters/store";
 
 export const maxDuration = 60;
@@ -20,11 +20,11 @@ export async function POST(request: Request) {
   const form = await request.formData().catch(() => null);
   if (!form) return Response.json({ error: "Send the character as form data." }, { status: 400 });
   const parsed = readCharacterForm(form);
-  if (parsed.voiceMode === "recorded" && parsed.consent !== "yes") {
+  if (voiceNeedsConsent(parsed)) {
     return Response.json({ error: VOICE_CONSENT_ERROR }, { status: 400 });
   }
   try {
-    const files = parsed.voiceMode === "recorded" ? await sampleFiles(parsed.samples) : [];
+    const files = await voiceFiles(parsed);
     const character = await createCharacter(userId, { ...parsed, files });
     return Response.json({ character }, { status: 201 });
   } catch (error) {

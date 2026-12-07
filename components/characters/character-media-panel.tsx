@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { Button } from "@/components/ui/button";
 import { VoiceUploadAgreement } from "./voice-upload-agreement";
-import { clipDuration, extractSharpFrames, extractVoiceWav, VOICE_SAMPLE_RATE } from "@/lib/characters/clip-tools";
+import { clipDuration, extractSharpFrames, extractVoiceWav, MIN_VOICE_SAMPLE_SECONDS, wavSeconds } from "@/lib/characters/clip-tools";
 import { MAX_VOICE_FILES, MAX_VOICE_TOTAL_SECONDS } from "@/lib/voice/constants";
 import {
   MAX_CHARACTER_CLIPS,
@@ -42,14 +42,6 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 /** Where a voice recording comes from: one of the character's clips, or a file picked just for the voice. */
 type VoiceSource = { clip: CharacterMediaItem } | { file: File };
 type VoiceSample = { id: string; name: string; seconds: number; blob: Blob; url: string };
-
-/** A recording shorter than this can't be used, so a nearly full list takes no more. */
-const MIN_VOICE_SAMPLE_SECONDS = 3;
-/** Header bytes before the samples in the WAV that extractVoiceWav writes. */
-const WAV_HEADER_BYTES = 44;
-
-/** Seconds of 16-bit mono sound in a WAV made by extractVoiceWav. */
-const wavSeconds = (wav: Blob) => Math.max(0, wav.size - WAV_HEADER_BYTES) / (VOICE_SAMPLE_RATE * 2);
 
 const clock = (seconds: number) => {
   const whole = Math.round(seconds);

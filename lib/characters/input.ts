@@ -1,4 +1,4 @@
-import { SAMPLE_PROMPTS, cleanVoiceName, validateSamples } from "@/lib/voice/constants";
+import { MAX_SAMPLE_BYTES, MAX_VOICE_FILES, MIN_SAMPLE_BYTES, SAMPLE_PROMPTS, audioSampleType, cleanVoiceName, validateSamples } from "@/lib/voice/constants";
 import { MAX_CHARACTER_NAME, MAX_IMAGE_PROMPT, MAX_VOICE_DESCRIPTION, MIN_VOICE_DESCRIPTION, isVoiceMode, type VoiceMode } from "./constants";
 
 export interface CharacterFields {
@@ -33,6 +33,18 @@ export const parseCharacterFields = (input: {
     if (voiceDescription.length < MIN_VOICE_DESCRIPTION) throw new Error("Describe the voice in at least 20 characters.");
   }
   return { name, imageKey, imagePrompt, voiceMode, generatedVoiceId, voiceDescription };
+};
+
+/** Voice files the person uploaded: one to MAX_VOICE_FILES, each with enough sound and not too much. */
+export const uploadedSamplesProblem = (files: { size: number; type: string; name: string }[]) => {
+  if (files.length === 0) return "Add a video or recording of them talking.";
+  if (files.length > MAX_VOICE_FILES) return `Use at most ${MAX_VOICE_FILES} files.`;
+  for (const [index, file] of files.entries()) {
+    if (!audioSampleType(file.type, file.name)) return `File ${index + 1} isn't audio the voice service can read.`;
+    if (file.size < MIN_SAMPLE_BYTES) return `File ${index + 1} has too little speech. Use one where they talk.`;
+    if (file.size > MAX_SAMPLE_BYTES) return `File ${index + 1} is too long.`;
+  }
+  return null;
 };
 
 export const recordedSamplesProblem = (files: { size: number; type: string; name: string }[]) => {

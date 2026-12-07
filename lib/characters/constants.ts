@@ -4,7 +4,8 @@ export const MAX_IMAGE_PROMPT = 400;
 export const MAX_VOICE_DESCRIPTION = 400;
 /** The voice design service rejects shorter descriptions. */
 export const MIN_VOICE_DESCRIPTION = 20;
-export const VOICE_MODES = ["none", "recorded", "designed"] as const;
+/** recorded: the read-aloud parts. uploaded: audio or video files with them talking. Both are cloned. */
+export const VOICE_MODES = ["none", "recorded", "designed", "uploaded"] as const;
 export type VoiceMode = (typeof VOICE_MODES)[number];
 
 export const isVoiceMode = (value: unknown): value is VoiceMode =>

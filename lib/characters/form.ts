@@ -23,6 +23,24 @@ export const readCharacterForm = (form: FormData) => {
   };
 };
 
+/** Voice files the person uploaded, read as they are. The store checks how many and how big. */
+const uploadedFiles = async (samples: File[]) =>
+  Promise.all(
+    samples.map(async (sample) => ({ bytes: new Uint8Array(await sample.arrayBuffer()), type: sample.type, name: sample.name })),
+  );
+
+/** A cloned voice needs the uploader's confirmation that they may clone it. */
+export const voiceNeedsConsent = (parsed: ReturnType<typeof readCharacterForm>) =>
+  (parsed.voiceMode === "recorded" || parsed.voiceMode === "uploaded") && !parsed.keepVoice && parsed.consent !== "yes";
+
+/** The sound files the form's voice is built from: the recorded parts, uploaded files, or none. */
+export const voiceFiles = async (parsed: ReturnType<typeof readCharacterForm>) => {
+  if (parsed.keepVoice) return [];
+  if (parsed.voiceMode === "recorded") return sampleFiles(parsed.samples);
+  if (parsed.voiceMode === "uploaded") return uploadedFiles(parsed.samples);
+  return [];
+};
+
 export const sampleFiles = async (samples: File[]) => {
   if (samples.length !== SAMPLE_PROMPTS.length) {
     throw new Error(`Record all ${SAMPLE_PROMPTS.length} parts.`);

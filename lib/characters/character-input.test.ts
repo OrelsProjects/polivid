@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SAMPLE_PROMPTS } from "@/lib/voice/constants";
-import { parseCharacterFields, recordedSamplesProblem } from "./input";
+import { parseCharacterFields, recordedSamplesProblem, uploadedSamplesProblem } from "./input";
 
 test("a character needs a name and a picture", () => {
   assert.throws(() => parseCharacterFields({ name: "A", imageKey: "uploads/u/a.png" }), /name/);
@@ -43,4 +43,15 @@ test("recorded samples need every part", () => {
   const take = (index: number) => ({ size: 8_000, type: "audio/webm", name: `${index}.webm` });
   assert.match(recordedSamplesProblem([take(0), take(1), take(2)]) ?? "", /Record all/);
   assert.equal(recordedSamplesProblem(SAMPLE_PROMPTS.map((_, index) => take(index))), null);
+});
+
+test("uploaded voice files: one to five readable files with enough sound", () => {
+  const wav = (size: number, name = "clip.wav") => ({ size, type: "audio/wav", name });
+  assert.equal(uploadedSamplesProblem([wav(50_000)]), null);
+  assert.match(uploadedSamplesProblem([]) ?? "", /Add a video or recording/);
+  assert.match(uploadedSamplesProblem(Array.from({ length: 6 }, () => wav(50_000))) ?? "", /at most 5/);
+  assert.match(uploadedSamplesProblem([wav(100)]) ?? "", /too little speech/);
+  assert.match(uploadedSamplesProblem([wav(9_000_000)]) ?? "", /too long/);
+  assert.match(uploadedSamplesProblem([{ size: 50_000, type: "text/plain", name: "a.txt" }]) ?? "", /isn't audio/);
+  assert.equal(parseCharacterFields({ name: "Maya", imageKey: "k", voiceMode: "uploaded" }).voiceMode, "uploaded");
 });

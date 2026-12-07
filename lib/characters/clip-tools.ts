@@ -100,6 +100,12 @@ export const extractSharpFrames = async (url: string, count = 4) => {
 
 /** 16 kHz keeps two minutes of speech under the request size limit, and is plenty for cloning a voice. */
 export const VOICE_SAMPLE_RATE = 16_000;
+/** A recording shorter than this can't be used, so a nearly full list takes no more. */
+export const MIN_VOICE_SAMPLE_SECONDS = 3;
+/** Header bytes before the samples in the WAV that extractVoiceWav writes. */
+const WAV_HEADER_BYTES = 44;
+/** Seconds of 16-bit mono sound in a WAV made by extractVoiceWav. */
+export const wavSeconds = (wav: Blob) => Math.max(0, wav.size - WAV_HEADER_BYTES) / (VOICE_SAMPLE_RATE * 2);
 
 /**
  * The sound of a clip (by URL) or of a file the person picked (audio or video), as a mono WAV

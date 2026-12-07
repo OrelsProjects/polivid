@@ -1,6 +1,6 @@
 import { VOICE_CONSENT_ERROR } from "@/lib/voice/constants";
 import { auth } from "@/auth";
-import { readCharacterForm, sampleFiles } from "@/lib/characters/form";
+import { readCharacterForm, voiceFiles, voiceNeedsConsent } from "@/lib/characters/form";
 import { deleteCharacter, updateCharacter } from "@/lib/characters/store";
 
 export const maxDuration = 60;
@@ -13,11 +13,11 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
   const form = await request.formData().catch(() => null);
   if (!form) return Response.json({ error: "Send the character as form data." }, { status: 400 });
   const parsed = readCharacterForm(form);
-  if (parsed.voiceMode === "recorded" && !parsed.keepVoice && parsed.consent !== "yes") {
+  if (voiceNeedsConsent(parsed)) {
     return Response.json({ error: VOICE_CONSENT_ERROR }, { status: 400 });
   }
   try {
-    const files = parsed.voiceMode === "recorded" && !parsed.keepVoice ? await sampleFiles(parsed.samples) : [];
+    const files = await voiceFiles(parsed);
     const character = await updateCharacter(userId, id, { ...parsed, files });
     if (!character) return Response.json({ error: "That character was not found." }, { status: 404 });
     return Response.json({ character });

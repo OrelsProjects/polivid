@@ -4,7 +4,7 @@ import { addInstantVoice, deleteInstantVoice, saveDesignedVoice } from "@/lib/pr
 import { isImageKey, isOwnedUploadKey, uploadFileUrl } from "@/lib/storage/upload-key";
 import { audioSampleType, extensionForSample } from "@/lib/voice/constants";
 import { MAX_SAVED_CHARACTERS } from "./constants";
-import { parseCharacterFields, recordedSamplesProblem, type CharacterFields } from "./input";
+import { parseCharacterFields, recordedSamplesProblem, uploadedSamplesProblem, type CharacterFields } from "./input";
 import {
   isMediaKind,
   isMediaLabel,
@@ -154,6 +154,20 @@ const createProviderVoice = async (
     const providerVoiceId = await addInstantVoice({
       name: `PoliVid ${name} ${crypto.randomUUID().slice(0, 8)}`,
       description: "Recorded in PoliVid with the uploader confirming permission to clone and use the voice.",
+      files: samples,
+    });
+    return { providerVoiceId, voiceSource: "recorded", voiceDescription: null, sampleCount: samples.length };
+  }
+  if (fields.voiceMode === "uploaded") {
+    const problem = uploadedSamplesProblem(files.map((file) => ({ size: file.bytes.byteLength, type: file.type, name: file.name })));
+    if (problem) throw new Error(problem);
+    const samples = files.map((file, index) => {
+      const type = audioSampleType(file.type, file.name);
+      return { bytes: file.bytes, type, filename: `clip-${index + 1}.${extensionForSample(type)}` };
+    });
+    const providerVoiceId = await addInstantVoice({
+      name: `PoliVid ${name} ${crypto.randomUUID().slice(0, 8)}`,
+      description: "Created from uploaded recordings with the uploader confirming permission to clone and use the voice.",
       files: samples,
     });
     return { providerVoiceId, voiceSource: "recorded", voiceDescription: null, sampleCount: samples.length };

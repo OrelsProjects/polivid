@@ -3,7 +3,7 @@
 import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CharacterImageField } from "@/components/characters/character-image-field";
-import { CharacterVoiceField } from "@/components/characters/character-voice-field";
+import { CharacterVoiceField, type VoiceUpload } from "@/components/characters/character-voice-field";
 import { emptyTakes, type VoiceTake } from "@/components/voice/voice-recorder";
 import { Button } from "@/components/ui/button";
 import { MAX_CHARACTER_NAME, MIN_VOICE_DESCRIPTION, type VoiceMode } from "@/lib/characters/constants";
@@ -41,6 +41,8 @@ export function CharacterEditor({
   const [voiceDescription, setVoiceDescription] = useState(character?.voiceDescription ?? "");
   const [generatedVoiceId, setGeneratedVoiceId] = useState("");
   const [takes, setTakes] = useState<(VoiceTake | null)[]>(emptyTakes);
+  const [uploads, setUploads] = useState<VoiceUpload[]>([]);
+  const uploadsRef = useRef(uploads);
   const [draftScope, setDraftScope] = useState<string | null>(null);
   const [draftError, setDraftError] = useState<string | null>(null);
   const [agreementOpen, setAgreementOpen] = useState(false);
@@ -98,10 +100,15 @@ export function CharacterEditor({
   }, [takes]);
 
   useEffect(() => {
+    uploadsRef.current = uploads;
+  }, [uploads]);
+
+  useEffect(() => {
     return () => {
       for (const take of takesRef.current) {
         if (take) URL.revokeObjectURL(take.url);
       }
+      for (const upload of uploadsRef.current) URL.revokeObjectURL(upload.url);
     };
   }, []);
 
@@ -143,11 +150,12 @@ export function CharacterEditor({
     (voiceMode === "none" ||
       keepVoice ||
       (voiceMode === "recorded" && recordedReady) ||
+      (voiceMode === "uploaded" && uploads.length > 0) ||
       (voiceMode === "designed" && Boolean(generatedVoiceId) && voiceDescription.trim().length >= MIN_VOICE_DESCRIPTION));
 
   const handleSave = async (voiceApproved = false) => {
     if (saving || !canSave) return;
-    if (voiceMode === "recorded" && !keepVoice && !voiceApproved) {
+    if ((voiceMode === "recorded" || voiceMode === "uploaded") && !keepVoice && !voiceApproved) {
       setAgreementOpen(true);
       return;
     }
@@ -170,6 +178,12 @@ export function CharacterEditor({
           const type = take.blob.type || "audio/webm";
           const extension = type.includes("mp4") ? "m4a" : "webm";
           form.append("samples", new File([take.blob], `line-${index + 1}.${extension}`, { type }));
+        }
+      }
+      if (voiceMode === "uploaded" && !keepVoice) {
+        form.set("consent", "yes");
+        for (const [index, upload] of uploads.entries()) {
+          form.append("samples", new File([upload.blob], `clip-${index + 1}.wav`, { type: "audio/wav" }));
         }
       }
       if (voiceMode === "designed" && !keepVoice) {
@@ -269,6 +283,7 @@ export function CharacterEditor({
         voiceDescription={voiceDescription}
         generatedVoiceId={generatedVoiceId}
         takes={takes}
+        uploads={uploads}
         hasExistingVoice={Boolean(live?.hasVoice)}
         recordingsReady={draftReady}
         disabled={saving}
@@ -276,6 +291,7 @@ export function CharacterEditor({
         onVoiceDescription={setVoiceDescription}
         onGeneratedVoiceId={setGeneratedVoiceId}
         onTakesChange={updateTakes}
+        onUploadsChange={setUploads}
         onDiscardRecordings={discardRecordings}
       />
       {agreementOpen ? (
@@ -336,6 +352,8 @@ export function CharacterEditor({
               if (take) URL.revokeObjectURL(take.url);
             }
             updateTakes(emptyTakes());
+            for (const upload of uploadsRef.current) URL.revokeObjectURL(upload.url);
+            setUploads([]);
           }}
         />
       ) : (

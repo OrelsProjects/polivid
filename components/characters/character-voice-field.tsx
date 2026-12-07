@@ -2,8 +2,8 @@
 
 import { MIN_VOICE_DESCRIPTION } from "@/lib/characters/constants";
 
-import { LoaderCircle } from "lucide-react";
-import { useState } from "react";
+import { LoaderCircle, Trash2, Upload } from "lucide-react";
+import { useRef, useState } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { VoiceRecorder, type VoiceTake } from "@/components/voice/voice-recorder";
 import { Button } from "@/components/ui/button";
@@ -11,14 +11,27 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_VOICE_DESCRIPTION, type VoiceMode } from "@/lib/characters/constants";
 import { apiErrorMessage } from "@/lib/store/api-errors";
 import { useDesignVoicesMutation, type VoicePreview } from "@/lib/store/endpoints/characters";
-import { SAMPLE_PROMPTS } from "@/lib/voice/constants";
+import { extractVoiceWav, MIN_VOICE_SAMPLE_SECONDS, wavSeconds } from "@/lib/characters/clip-tools";
+import { MAX_VOICE_FILES, MAX_VOICE_TOTAL_SECONDS, SAMPLE_PROMPTS } from "@/lib/voice/constants";
 import { cn } from "@/lib/utils";
+
+/** The speech taken out of a video or audio file the person uploaded, as a WAV. */
+export type VoiceUpload = { id: string; name: string; seconds: number; blob: Blob; url: string };
+
+const UPLOAD_ACCEPT =
+  "video/mp4,video/quicktime,video/webm,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/aac,audio/ogg,audio/webm";
+
+const clock = (seconds: number) => {
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};
 
 export function CharacterVoiceField({
   voiceMode,
   voiceDescription,
   generatedVoiceId,
   takes,
+  uploads,
   hasExistingVoice,
   recordingsReady = true,
   disabled = false,
@@ -26,12 +39,14 @@ export function CharacterVoiceField({
   onVoiceDescription,
   onGeneratedVoiceId,
   onTakesChange,
+  onUploadsChange,
   onDiscardRecordings,
 }: {
   voiceMode: VoiceMode;
   voiceDescription: string;
   generatedVoiceId: string;
   takes: (VoiceTake | null)[];
+  uploads: VoiceUpload[];
   hasExistingVoice: boolean;
   recordingsReady?: boolean;
   disabled?: boolean;
@@ -39,11 +54,53 @@ export function CharacterVoiceField({
   onVoiceDescription: (value: string) => void;
   onGeneratedVoiceId: (id: string) => void;
   onTakesChange: (takes: (VoiceTake | null)[]) => void;
+  onUploadsChange: (uploads: VoiceUpload[]) => void;
   onDiscardRecordings?: () => void;
 }) {
   const [previews, setPreviews] = useState<VoicePreview[]>([]);
   const [designVoices, { isLoading: busy }] = useDesignVoicesMutation();
   const [error, setError] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const uploadSeconds = uploads.reduce((sum, item) => sum + item.seconds, 0);
+  const uploadsFull = uploads.length >= MAX_VOICE_FILES || MAX_VOICE_TOTAL_SECONDS - uploadSeconds < MIN_VOICE_SAMPLE_SECONDS;
+
+  /** Takes the speech out of each picked file in the browser, within the file and length limits. */
+  const handleUploadFiles = async (files: FileList | null) => {
+    const picked = Array.from(files ?? []);
+    if (uploadInput.current) uploadInput.current.value = "";
+    if (picked.length === 0 || reading) return;
+    setReading(true);
+    setError(null);
+    const problems: string[] = [];
+    let next = uploads;
+    for (const file of picked) {
+      if (!file.type.startsWith("video/") && !file.type.startsWith("audio/")) {
+        problems.push(`${file.name}: pick an MP4 or an audio file.`);
+        continue;
+      }
+      const remaining = MAX_VOICE_TOTAL_SECONDS - next.reduce((sum, item) => sum + item.seconds, 0);
+      if (next.length >= MAX_VOICE_FILES || remaining < MIN_VOICE_SAMPLE_SECONDS) {
+        problems.push(`${file.name} wasn't added: the limit is ${MAX_VOICE_FILES} files and ${MAX_VOICE_TOTAL_SECONDS / 60} minutes in total.`);
+        continue;
+      }
+      try {
+        const blob = await extractVoiceWav(file, remaining);
+        next = [...next, { id: crypto.randomUUID(), name: file.name, seconds: wavSeconds(blob), blob, url: URL.createObjectURL(blob) }];
+        onUploadsChange(next);
+      } catch (cause) {
+        problems.push(`${file.name}: ${cause instanceof Error ? cause.message : "couldn't read its sound."}`);
+      }
+    }
+    setReading(false);
+    if (problems.length > 0) setError(problems.join(" "));
+  };
+
+  const removeUpload = (id: string) => {
+    const item = uploads.find((upload) => upload.id === id);
+    if (item) URL.revokeObjectURL(item.url);
+    onUploadsChange(uploads.filter((upload) => upload.id !== id));
+  };
   const singCount = SAMPLE_PROMPTS.filter((prompt) => prompt.kind === "sing").length;
   const speakCount = SAMPLE_PROMPTS.length - singCount;
 
@@ -83,6 +140,7 @@ export function CharacterVoiceField({
           [
             ["recorded", "Record"],
             ["designed", "Describe"],
+            ["uploaded", "Upload"],
             ["none", "None"],
           ] as const
         ).map(([id, label]) => (
@@ -95,7 +153,7 @@ export function CharacterVoiceField({
               "flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-sm",
               voiceMode === id ? "bg-card font-medium shadow-sm" : "text-muted-foreground",
             )}
-            disabled={disabled}
+            disabled={disabled || reading}
             onClick={() => handleTab(id)}
           >
             {label}
@@ -174,6 +232,71 @@ export function CharacterVoiceField({
                 </li>
               ))}
             </ul>
+          ) : null}
+        </div>
+      ) : null}
+      {voiceMode === "uploaded" ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-muted-foreground">
+            {hasExistingVoice ? "Uploading replaces this character's current voice. " : ""}
+            Upload an MP4 or audio file with only them talking, no music. Up to {MAX_VOICE_FILES} files; one to two minutes
+            of clear speech in total works best. The sound is taken out in your browser.
+          </p>
+          <input
+            ref={uploadInput}
+            type="file"
+            multiple
+            accept={UPLOAD_ACCEPT}
+            className="hidden"
+            onChange={(event) => {
+              void handleUploadFiles(event.target.files);
+            }}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled || reading || uploadsFull}
+            onClick={() => uploadInput.current?.click()}
+          >
+            {reading ? (
+              <>
+                <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden />
+                Taking out the sound…
+              </>
+            ) : (
+              <>
+                <Upload aria-hidden data-icon="inline-start" />
+                {uploads.length > 0 ? "Add another file" : "Upload MP4 or audio"}
+              </>
+            )}
+          </Button>
+          {uploads.length > 0 ? (
+            <>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {clock(uploadSeconds)} of {clock(MAX_VOICE_TOTAL_SECONDS)} · {uploads.length}/{MAX_VOICE_FILES} files
+              </span>
+              <ul className="flex flex-col gap-2">
+                {uploads.map((upload) => (
+                  <li key={upload.id} className="flex flex-col gap-1.5 rounded-xl border border-border bg-background p-3">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-sm">{upload.name}</span>
+                      <span className="text-xs text-muted-foreground tabular-nums">{clock(upload.seconds)}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${upload.name}`}
+                        disabled={disabled || reading}
+                        onClick={() => removeUpload(upload.id)}
+                      >
+                        <Trash2 aria-hidden />
+                      </Button>
+                    </div>
+                    <AudioPlayer src={upload.url} title={`Voice sample: ${upload.name}`} />
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : null}
         </div>
       ) : null}
