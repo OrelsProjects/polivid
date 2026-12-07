@@ -6,6 +6,7 @@ import { MediaUpload } from "@/components/media-upload";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { MAX_IMAGE_PROMPT } from "@/lib/characters/constants";
+import { MAX_CHARACTER_IMAGES } from "@/lib/characters/media";
 import { uploadFileUrl } from "@/lib/storage/upload-key";
 import { apiErrorMessage } from "@/lib/store/api-errors";
 import { useGenerateCharacterImageMutation } from "@/lib/store/endpoints/characters";
@@ -15,15 +16,20 @@ type ImageTab = "upload" | "generate";
 
 export function CharacterImageField({
   imageKey,
+  extraImageKeys,
   imagePrompt,
   disabled = false,
   onImageKey,
+  onExtraImageKeys,
   onImagePrompt,
 }: {
   imageKey: string;
+  /** More pictures of them, saved to the character's picture library. */
+  extraImageKeys: string[];
   imagePrompt: string;
   disabled?: boolean;
   onImageKey: (key: string) => void;
+  onExtraImageKeys: (keys: string[]) => void;
   onImagePrompt: (prompt: string) => void;
 }) {
   const [tab, setTab] = useState<ImageTab>(imagePrompt && !imageKey ? "generate" : "upload");
@@ -73,11 +79,16 @@ export function CharacterImageField({
       {tab === "upload" ? (
         <MediaUpload
           kind="image"
-          mediaKey={imageKey || null}
-          onChange={(key) => onImageKey(key ?? "")}
+          multiple
+          max={MAX_CHARACTER_IMAGES}
+          mediaKeys={imageKey ? [imageKey, ...extraImageKeys] : extraImageKeys}
+          onChangeKeys={(keys) => {
+            onImageKey(keys[0] ?? "");
+            onExtraImageKeys(keys.slice(1));
+          }}
           disabled={disabled}
-          label="Character picture"
-          hint="A clear photo or illustration of this person."
+          label="Character pictures"
+          hint="Pick several at once. The first is the main picture; more angles keep the face the same in every shot."
         />
       ) : (
         <div className="flex flex-col gap-3">

@@ -1,5 +1,7 @@
 import "server-only";
+import { isImageKey, isOwnedUploadKey } from "@/lib/storage/upload-key";
 import { MAX_SAMPLE_BYTES, SAMPLE_PROMPTS, audioSampleType } from "@/lib/voice/constants";
+import { MAX_CHARACTER_IMAGES } from "./media";
 
 const asString = (value: FormDataEntryValue | null) => (typeof value === "string" ? value : "");
 
@@ -19,8 +21,22 @@ export const readCharacterForm = (form: FormData) => {
     ...(form.has("personality") ? { personality: asString(form.get("personality")) } : {}),
     ...(form.has("speakingStyle") ? { speakingStyle: asString(form.get("speakingStyle")) } : {}),
     ...(form.get("pictureConsent") === "yes" ? { pictureConsent: "yes" } : {}),
+    /** More pictures of them, beyond the main one, for the character's picture library. */
+    extraImageKeys: form
+      .getAll("extraImageKeys")
+      .filter((entry): entry is string => typeof entry === "string")
+      .map((key) => key.trim())
+      .filter(Boolean),
     samples,
   };
+};
+
+/** Throws unless every extra picture is the person's own upload and they fit in the library with the main one. */
+export const checkExtraImageKeys = (userId: string, keys: string[]) => {
+  if (keys.length > MAX_CHARACTER_IMAGES - 1) throw new Error(`A character holds up to ${MAX_CHARACTER_IMAGES} pictures.`);
+  for (const key of keys) {
+    if (!isOwnedUploadKey(userId, key) || !isImageKey(key)) throw new Error("Use pictures from your own uploads.");
+  }
 };
 
 /** Voice files the person uploaded, read as they are. The store checks how many and how big. */

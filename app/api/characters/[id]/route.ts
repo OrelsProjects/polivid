@@ -1,6 +1,7 @@
 import { VOICE_CONSENT_ERROR } from "@/lib/voice/constants";
 import { auth } from "@/auth";
-import { readCharacterForm, voiceFiles, voiceNeedsConsent } from "@/lib/characters/form";
+import { checkExtraImageKeys, readCharacterForm, voiceFiles, voiceNeedsConsent } from "@/lib/characters/form";
+import { addCharacterMedia } from "@/lib/characters/library";
 import { deleteCharacter, updateCharacter } from "@/lib/characters/store";
 
 export const maxDuration = 60;
@@ -17,9 +18,13 @@ export async function PATCH(request: Request, context: { params: Promise<{ id: s
     return Response.json({ error: VOICE_CONSENT_ERROR }, { status: 400 });
   }
   try {
+    checkExtraImageKeys(userId, parsed.extraImageKeys);
     const files = await voiceFiles(parsed);
-    const character = await updateCharacter(userId, id, { ...parsed, files });
-    if (!character) return Response.json({ error: "That character was not found." }, { status: 404 });
+    const updated = await updateCharacter(userId, id, { ...parsed, files });
+    if (!updated) return Response.json({ error: "That character was not found." }, { status: 404 });
+    const character = parsed.extraImageKeys.length
+      ? await addCharacterMedia(userId, updated.id, parsed.extraImageKeys.map((key) => ({ key, label: "other" })))
+      : updated;
     return Response.json({ character });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Couldn't update that character.";

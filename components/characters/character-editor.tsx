@@ -36,6 +36,7 @@ export function CharacterEditor({
 }) {
   const [name, setName] = useState(character?.name ?? "");
   const [imageKey, setImageKey] = useState(character?.imageKey ?? "");
+  const [extraImageKeys, setExtraImageKeys] = useState<string[]>([]);
   const [imagePrompt, setImagePrompt] = useState(character?.imagePrompt ?? "");
   const [voiceMode, setVoiceMode] = useState<VoiceMode>(startingMode(character));
   const [voiceDescription, setVoiceDescription] = useState(character?.voiceDescription ?? "");
@@ -165,6 +166,7 @@ export function CharacterEditor({
       form.set("name", name.trim());
       form.set("imageKey", imageKey);
       form.set("imagePrompt", imagePrompt);
+      for (const key of extraImageKeys) form.append("extraImageKeys", key);
       form.set("description", description);
       form.set("personality", personality);
       form.set("speakingStyle", speakingStyle);
@@ -198,6 +200,7 @@ export function CharacterEditor({
       } catch {
         // The character is already saved. Leaving the draft behind is recoverable.
       }
+      setExtraImageKeys([]);
       onSaved(saved);
     } catch (cause) {
       setError(apiErrorMessage(cause, "Couldn't save that character."));
@@ -224,9 +227,11 @@ export function CharacterEditor({
       </label>
       <CharacterImageField
         imageKey={imageKey}
+        extraImageKeys={extraImageKeys}
         imagePrompt={imagePrompt}
         disabled={saving}
         onImageKey={setImageKey}
+        onExtraImageKeys={setExtraImageKeys}
         onImagePrompt={setImagePrompt}
       />
       <label className="flex flex-col gap-1.5 text-sm">
