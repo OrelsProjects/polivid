@@ -277,8 +277,11 @@ export const skitCharacterPrompt = (look: GenerationPreset) =>
  */
 export type SkitSpeech = "reference" | "aloud" | "mouthed";
 
-export const skitSpeechFor = (model: { referenceAudio?: boolean; audio: boolean } | null | undefined): SkitSpeech =>
-  model?.referenceAudio ? "reference" : model?.audio ? "aloud" : "mouthed";
+export const skitSpeechFor = (
+  model: { referenceAudio?: boolean; audio: boolean; noFrameWithReferences?: boolean } | null | undefined,
+): SkitSpeech =>
+  // A model that drops references when a shot starts on a frame never hears the line, so it reads it.
+  model?.referenceAudio && !model.noFrameWithReferences ? "reference" : model?.audio ? "aloud" : "mouthed";
 
 /** Video models add lines, voices and mouths unless the count is stated outright. */
 const ONE_VOICE = "Exactly one spoken line in this shot, nothing else spoken. Only the character's lips move. No offscreen voices.";

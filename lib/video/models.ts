@@ -110,6 +110,8 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     referenceImages: true,
     inputs: ["text", "image", "video", "audio"],
     referenceAudio: true,
+    // Alibaba refuses input_references alongside frame_images.
+    noFrameWithReferences: true,
   },
   {
     id: "wan-27",
@@ -126,6 +128,8 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     audio: true,
     referenceImages: true,
     inputs: ["text", "image"],
+    // Alibaba refuses input_references alongside frame_images.
+    noFrameWithReferences: true,
   },
   {
     id: "happyhorse",
@@ -142,6 +146,8 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     audio: false,
     referenceImages: true,
     inputs: ["text", "image"],
+    // Alibaba refuses input_references alongside frame_images.
+    noFrameWithReferences: true,
   },
   {
     id: "hailuo",

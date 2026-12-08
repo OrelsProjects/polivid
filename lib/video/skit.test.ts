@@ -263,7 +263,9 @@ test("a skit speaks by what its model can do", () => {
   assert.equal(skitSpeechFor({ audio: false }), "mouthed");
   assert.equal(skitSpeechFor(generationModelBySlug("google/gemini-omni-1.2-flash")), "aloud");
   assert.equal(skitSpeechFor(generationModelBySlug("bytedance/seedance-2.5")), "reference");
-  assert.equal(skitSpeechFor(generationModelBySlug("alibaba/wan-3.0")), "reference");
+  // Wan takes audio, but not alongside the start frame each shot needs, so it reads the line.
+  assert.equal(skitSpeechFor(generationModelBySlug("alibaba/wan-3.0")), "aloud");
+  assert.equal(skitSpeechFor({ audio: true, referenceAudio: true, noFrameWithReferences: true }), "aloud");
 });
 
 test("a skit from the connector passes the request schema with only a placeholder length and its plan", () => {
