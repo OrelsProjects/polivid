@@ -1,4 +1,5 @@
 import type { CharacterSummary, StarterSummary } from "@/lib/characters/types";
+import { voiceSampleFileName } from "@/lib/characters/clip-tools";
 import { api } from "../api";
 
 export type VoicePreview = { generatedVoiceId: string; audioBase64: string };
@@ -152,7 +153,9 @@ export const charactersApi = api.injectEndpoints({
       query: ({ id, samples, consent }) => {
         const body = new FormData();
         body.set("consent", consent ? "yes" : "no");
-        samples.forEach((sample, index) => body.append("samples", new File([sample], `clip-${index + 1}.wav`, { type: "audio/wav" })));
+        samples.forEach((sample, index) =>
+          body.append("samples", new File([sample], voiceSampleFileName(sample, index), { type: sample.type || "audio/wav" })),
+        );
         return { url: `characters/${id}/voice-from-clip`, method: "POST", body };
       },
       transformResponse: characterOf,

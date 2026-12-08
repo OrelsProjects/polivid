@@ -538,7 +538,20 @@ export function Generator({
   };
   const needsUpgrade = creditBalance !== null && estimatedCredits > creditBalance && !demo;
 
-  const generate = async (text = prompt) => {
+  const submitDisabled =
+    !promptReady ||
+    busy ||
+    !lengthValid ||
+    uploadMissing ||
+    needsPresenter ||
+    needsVoice ||
+    needsSwapCharacter ||
+    Boolean(swapProblem) ||
+    needsUpgrade ||
+    (songFirst && !approvedTake);
+
+  /** `withoutPlan` films a skit straight from its script, one shot per beat, with no plan to check first. */
+  const generate = async (text = prompt, options: { withoutPlan?: boolean } = {}) => {
     const value = text.trim();
     if (busy || !lengthValid || !promptReady) return;
     if (!videoMode?.promptOptional && !value) return;
@@ -546,7 +559,7 @@ export function Generator({
     if (needsPresenter || needsVoice || needsSwapCharacter || swapProblem) return;
     if (songFirst && !approvedTake) return;
 
-    if (skitMode && !activeSkitPlan) {
+    if (skitMode && !activeSkitPlan && !options.withoutPlan) {
       try {
         const plan = await planSkitShots({
           prompt: value,
@@ -1797,21 +1810,32 @@ export function Generator({
                     ? "Plan the shots first. Nothing is filmed until you press Film it."
                     : "You'll go to My videos while it generates. Come back here to start another."}
           </p>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {skitMode && !activeSkitPlan ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={submitDisabled}
+                onClick={() => {
+                  void generate(prompt, { withoutPlan: true });
+                }}
+                className="h-11 rounded-xl px-5"
+              >
+                {submitting ? (
+                  <>
+                    <LoaderCircle className="animate-spin" data-icon="inline-start" />
+                    Generating…
+                  </>
+                ) : (
+                  "Create without plan"
+                )}
+              </Button>
+            ) : null}
           <Button
             type="submit"
             size="lg"
-            disabled={
-              !promptReady ||
-              busy ||
-              !lengthValid ||
-              uploadMissing ||
-              needsPresenter ||
-              needsVoice ||
-              needsSwapCharacter ||
-              Boolean(swapProblem) ||
-              needsUpgrade ||
-              (songFirst && !approvedTake)
-            }
+            disabled={submitDisabled}
             className="h-11 rounded-xl px-5"
           >
             {planning || planningSkit ? (
@@ -1831,6 +1855,7 @@ export function Generator({
               </>
             )}
           </Button>
+          </div>
         </div>
       </form>
 

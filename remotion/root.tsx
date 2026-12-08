@@ -15,7 +15,7 @@ const TimelineVideo = (props: Record<string, unknown>) => {
     props.assetUrls && typeof props.assetUrls === "object" && !Array.isArray(props.assetUrls)
       ? (props.assetUrls as Record<string, string>)
       : {};
-  return <TimelineComposition timeline={timeline} assetUrls={assetUrls} />;
+  return <TimelineComposition timeline={timeline} assetUrls={assetUrls} transparent={props.transparent === true} />;
 };
 
 export const RemotionRoot = () => (

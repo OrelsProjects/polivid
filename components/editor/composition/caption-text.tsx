@@ -4,6 +4,15 @@ import type { TextItem } from "@/lib/editor/schema";
 
 type CaptionLike = Pick<TextItem, "text" | "words" | "durationInFrames" | "style" | "highlight">;
 
+/** A letter is about this wide, in ems, in the bold caption fonts. */
+const LETTER_EM = 0.62;
+
+/**
+ * Room on each side of a word drawn larger than the rest, so it doesn't grow into its neighbours
+ * and swallow the spaces. Scaling doesn't move the words around it; this margin does.
+ */
+export const grownMargin = (text: string, scale: number) => Number((Math.max(0, scale - 1) / 2 * [...text].length * LETTER_EM).toFixed(3));
+
 /**
  * The words of a text clip at `frame` (from the clip's start). Plain text draws as one run, with a
  * highlighted word in its own color. A word-by-word style draws each word, so the one being said
@@ -47,7 +56,9 @@ export function CaptionText({ item, frame }: { item: CaptionLike; frame: number 
                 ...(isActive && activeWord?.background
                   ? { background: activeWord.background, borderRadius: "0.18em", padding: "0 0.14em", margin: "0 -0.14em" }
                   : {}),
-                ...(isActive && activeWord?.scale && activeWord.scale !== 1 ? { transform: `scale(${activeWord.scale})` } : {}),
+                ...(isActive && activeWord?.scale && activeWord.scale !== 1
+                  ? { transform: `scale(${activeWord.scale})`, margin: `0 ${grownMargin(word.text, activeWord.scale)}em` }
+                  : {}),
                 ...(upcoming && upcomingOpacity !== undefined ? { opacity: upcomingOpacity } : {}),
               }}
             >

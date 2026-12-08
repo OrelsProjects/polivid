@@ -98,21 +98,44 @@ export const extractSharpFrames = async (url: string, count = 4) => {
   return frames;
 };
 
-/** 16 kHz keeps two minutes of speech under the request size limit, and is plenty for cloning a voice. */
-export const VOICE_SAMPLE_RATE = 16_000;
+/**
+ * Sound taken out of a video is sent at 24 kHz: it keeps everything up to 12 kHz, the breath and
+ * sibilance that make a voice sound like the person, at half the bytes of 48 kHz.
+ */
+export const VOICE_SAMPLE_RATE = 24_000;
+/** Compressed audio files go to the voice service exactly as they were picked, at their own quality. */
+const PASS_THROUGH_TYPES = new Set(["audio/mpeg", "audio/mp3", "audio/mp4", "audio/x-m4a", "audio/aac", "audio/webm"]);
+const EXTENSIONS: Record<string, string> = {
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/aac": "m4a",
+  "audio/webm": "webm",
+  "audio/wav": "wav",
+};
+/** The file name a voice sample is sent under, so the server reads its type right. */
+export const voiceSampleFileName = (blob: Blob, index: number) =>
+  `clip-${index + 1}.${EXTENSIONS[blob.type.split(";")[0]!.trim().toLowerCase()] ?? "wav"}`;
 /** A recording shorter than this can't be used, so a nearly full list takes no more. */
 export const MIN_VOICE_SAMPLE_SECONDS = 3;
 /** Header bytes before the samples in the WAV that extractVoiceWav writes. */
 const WAV_HEADER_BYTES = 44;
-/** Seconds of 16-bit mono sound in a WAV made by extractVoiceWav. */
-export const wavSeconds = (wav: Blob) => Math.max(0, wav.size - WAV_HEADER_BYTES) / (VOICE_SAMPLE_RATE * 2);
 
 /**
  * The sound of a clip (by URL) or of a file the person picked (audio or video), as a mono WAV
  * for building a voice. Decoding in the browser means MP3, M4A, WAV, MP4, MOV, and WebM all take the same path.
  * Throws when there is no sound.
  */
-export const extractVoiceWav = async (source: string | Blob, maxSeconds = 30) => {
+/**
+ * A recording to build a voice from, within what is left of the seconds and bytes. A compressed
+ * audio file that fits is kept exactly as it is. Anything else, or one that doesn't fit, becomes a
+ * 24 kHz mono WAV of its sound, trimmed to fit.
+ */
+export const voiceSampleFrom = async (
+  source: string | Blob,
+  limits: { maxSeconds: number; maxBytes: number; passThrough?: boolean },
+): Promise<{ blob: Blob; seconds: number }> => {
   let data: ArrayBuffer;
   if (typeof source === "string") {
     const response = await fetch(source);
@@ -131,8 +154,20 @@ export const extractVoiceWav = async (source: string | Blob, maxSeconds = 30) =>
   } finally {
     void context.close();
   }
-  const seconds = Math.min(decoded.duration, maxSeconds, MAX_VOICE_UPLOAD_SECONDS);
-  if (seconds < 3) throw new Error("That recording is too short. Use at least 10 seconds of them talking.");
+  if (decoded.duration < 3) throw new Error("That recording is too short. Use at least 10 seconds of them talking.");
+  if (
+    limits.passThrough !== false &&
+    source instanceof Blob &&
+    PASS_THROUGH_TYPES.has(source.type.split(";")[0]!.trim().toLowerCase()) &&
+    decoded.duration <= Math.min(limits.maxSeconds, MAX_VOICE_UPLOAD_SECONDS) &&
+    source.size <= limits.maxBytes
+  ) {
+    if (loudShare(decoded.getChannelData(0)) < 0.05) throw new Error("That recording is almost silent. Use one where they talk.");
+    return { blob: source, seconds: decoded.duration };
+  }
+  const byteSeconds = (limits.maxBytes - WAV_HEADER_BYTES) / (VOICE_SAMPLE_RATE * 2);
+  const seconds = Math.min(decoded.duration, limits.maxSeconds, MAX_VOICE_UPLOAD_SECONDS, byteSeconds);
+  if (seconds < MIN_VOICE_SAMPLE_SECONDS) throw new Error("There's no room left for this one. Remove a recording first.");
   const offline = new OfflineAudioContext(1, Math.ceil(seconds * VOICE_SAMPLE_RATE), VOICE_SAMPLE_RATE);
   const player = offline.createBufferSource();
   player.buffer = decoded;
@@ -141,5 +176,5 @@ export const extractVoiceWav = async (source: string | Blob, maxSeconds = 30) =>
   const rendered = await offline.startRendering();
   const samples = rendered.getChannelData(0);
   if (loudShare(samples) < 0.05) throw new Error("That recording is almost silent. Use one where they talk.");
-  return new Blob([encodeWav(samples, VOICE_SAMPLE_RATE) as BlobPart], { type: "audio/wav" });
+  return { blob: new Blob([encodeWav(samples, VOICE_SAMPLE_RATE) as BlobPart], { type: "audio/wav" }), seconds };
 };

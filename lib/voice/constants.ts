@@ -8,11 +8,13 @@ export const MAX_SAMPLE_SECONDS = 30;
 export const MAX_VOICE_UPLOAD_SECONDS = 150;
 /** A voice can be built from this many recordings at once. */
 export const MAX_VOICE_FILES = 5;
-/**
- * Seconds of sound the browser sends across all recordings. At 16 kHz mono WAV that is about 3.8 MB,
- * under the 4.5 MB a Vercel function accepts in one request.
- */
+/** Seconds of sound the browser sends across all recordings. */
 export const MAX_VOICE_TOTAL_SECONDS = 120;
+/**
+ * Bytes the browser sends across all recordings in one request: under the 4.5 MB a Vercel function
+ * accepts, with room for the rest of the form. Recordings are trimmed to fit.
+ */
+export const MAX_VOICE_REQUEST_BYTES = 4_000_000;
 export const VOICE_CONSENT_LABEL =
   "This is my voice, or I have the speaker's permission or other valid authorization to clone and use it.";
 export const VOICE_CONSENT_ERROR = "Confirm you have permission to clone and use this voice.";

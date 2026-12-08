@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { Button } from "@/components/ui/button";
 import { VoiceUploadAgreement } from "./voice-upload-agreement";
-import { clipDuration, extractSharpFrames, extractVoiceWav, MIN_VOICE_SAMPLE_SECONDS, wavSeconds } from "@/lib/characters/clip-tools";
-import { MAX_VOICE_FILES, MAX_VOICE_TOTAL_SECONDS } from "@/lib/voice/constants";
+import { clipDuration, extractSharpFrames, MIN_VOICE_SAMPLE_SECONDS, VOICE_SAMPLE_RATE, voiceSampleFrom } from "@/lib/characters/clip-tools";
+import { MAX_VOICE_FILES, MAX_VOICE_REQUEST_BYTES, MAX_VOICE_TOTAL_SECONDS } from "@/lib/voice/constants";
 import {
   MAX_CHARACTER_CLIPS,
   MAX_CHARACTER_IMAGES,
@@ -183,15 +183,19 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
         if (request !== sampleRequest.current) return;
         const current = samplesRef.current;
         const remaining = MAX_VOICE_TOTAL_SECONDS - current.reduce((sum, sample) => sum + sample.seconds, 0);
+        const roomBytes = MAX_VOICE_REQUEST_BYTES - current.reduce((sum, sample) => sum + sample.blob.size, 0);
         if (current.length >= MAX_VOICE_FILES || remaining < MIN_VOICE_SAMPLE_SECONDS) {
           skipped += 1;
           continue;
         }
         const name = "clip" in source ? source.clip.caption ?? "Clip" : source.file.name;
         try {
-          const blob = await extractVoiceWav("clip" in source ? source.clip.url : source.file, remaining);
+          const { blob, seconds } = await voiceSampleFrom("clip" in source ? source.clip.url : source.file, {
+            maxSeconds: remaining,
+            maxBytes: roomBytes,
+          });
           if (request !== sampleRequest.current) return;
-          const sample = { id: crypto.randomUUID(), name, seconds: wavSeconds(blob), blob, url: URL.createObjectURL(blob) };
+          const sample = { id: crypto.randomUUID(), name, seconds, blob, url: URL.createObjectURL(blob) };
           samplesRef.current = [...samplesRef.current, sample];
           setVoiceSamples(samplesRef.current);
         } catch (cause) {
@@ -248,7 +252,11 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
   };
 
   const voiceSeconds = voiceSamples.reduce((sum, sample) => sum + sample.seconds, 0);
-  const voiceFull = voiceSamples.length >= MAX_VOICE_FILES || MAX_VOICE_TOTAL_SECONDS - voiceSeconds < MIN_VOICE_SAMPLE_SECONDS;
+  const voiceBytes = voiceSamples.reduce((sum, sample) => sum + sample.blob.size, 0);
+  const voiceFull =
+    voiceSamples.length >= MAX_VOICE_FILES ||
+    MAX_VOICE_TOTAL_SECONDS - voiceSeconds < MIN_VOICE_SAMPLE_SECONDS ||
+    MAX_VOICE_REQUEST_BYTES - voiceBytes < MIN_VOICE_SAMPLE_SECONDS * VOICE_SAMPLE_RATE * 2;
 
   const looks = character.looks;
 

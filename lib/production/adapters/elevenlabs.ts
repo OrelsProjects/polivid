@@ -97,11 +97,16 @@ export const addInstantVoice = async (input: {
   name: string;
   description: string;
   files: { bytes: Uint8Array; filename: string; type: string }[];
+  /**
+   * Runs ElevenLabs' audio isolation over the samples first. Off by default: on clean speech it
+   * changes the voice, and the same recording then clones differently each time.
+   */
+  removeBackgroundNoise?: boolean;
 }) => {
   const form = new FormData();
   form.set("name", input.name);
   form.set("description", input.description);
-  form.set("remove_background_noise", "true");
+  form.set("remove_background_noise", input.removeBackgroundNoise ? "true" : "false");
   for (const file of input.files) {
     form.append("files", new Blob([file.bytes as BlobPart], { type: file.type }), file.filename);
   }

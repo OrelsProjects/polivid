@@ -9,7 +9,8 @@ import { getCharacter } from "@/lib/characters/store";
 import { db } from "@/lib/db";
 import { restyleCaptionsInPlace } from "@/lib/editor/caption-presets";
 import { createProjectFromTimelineForUser } from "@/lib/editor/projects";
-import { renderEditProject } from "@/lib/editor/render";
+import { overlayPlan } from "@/lib/editor/overlay";
+import { renderEditProject, renderOverVideo } from "@/lib/editor/render";
 import type { Focus } from "@/lib/editor/schema";
 import { generateImage } from "@/lib/images/generate";
 import { probeFile } from "@/lib/production/review/ffmpeg";
@@ -237,7 +238,15 @@ export const composeLayout = async (userId: string, jobId: string, input: JobInp
   const timeline = settings.captionPreset && input.showText !== false ? restyleCaptionsInPlace(laidOut, settings.captionPreset) : laidOut;
 
   if (!(await markVideoJobProgress(jobId, "render", RENDER_FROM))) return;
-  await withRenderSlot(() => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
+  // A video with things drawn over it renders only the drawn layer and lays it on the video. Anything
+  // that moves or reframes the video, or has no video under it, is drawn in full.
+  const fast = overlayPlan(timeline);
+  const video = fast?.videoId === sourceId ? await readVideoMedia(footageKey(sourceId)) : null;
+  await withRenderSlot(() =>
+    fast && video
+      ? renderOverVideo(userId, jobId, fast, video, { from: RENDER_FROM, to: RENDER_TO })
+      : renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }),
+  );
   if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
 
   const title = source.title || titleFromPrompt(script);

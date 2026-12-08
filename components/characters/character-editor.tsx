@@ -4,6 +4,7 @@ import { LoaderCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { CharacterImageField } from "@/components/characters/character-image-field";
 import { CharacterVoiceField, type VoiceUpload } from "@/components/characters/character-voice-field";
+import { voiceSampleFileName } from "@/lib/characters/clip-tools";
 import { emptyTakes, type VoiceTake } from "@/components/voice/voice-recorder";
 import { Button } from "@/components/ui/button";
 import { MAX_CHARACTER_NAME, MIN_VOICE_DESCRIPTION, type VoiceMode } from "@/lib/characters/constants";
@@ -185,7 +186,7 @@ export function CharacterEditor({
       if (voiceMode === "uploaded" && !keepVoice) {
         form.set("consent", "yes");
         for (const [index, upload] of uploads.entries()) {
-          form.append("samples", new File([upload.blob], `clip-${index + 1}.wav`, { type: "audio/wav" }));
+          form.append("samples", new File([upload.blob], voiceSampleFileName(upload.blob, index), { type: upload.blob.type || "audio/wav" }));
         }
       }
       if (voiceMode === "designed" && !keepVoice) {

@@ -7,9 +7,11 @@ import { useTimelineFonts } from "./use-fonts";
 export interface TimelineCompositionProps {
   timeline: Timeline;
   assetUrls: Record<string, string>;
+  /** Draws on a see-through background, for a layer laid over a video afterwards. */
+  transparent?: boolean;
 }
 
-export function TimelineComposition({ timeline, assetUrls }: TimelineCompositionProps) {
+export function TimelineComposition({ timeline, assetUrls, transparent = false }: TimelineCompositionProps) {
   useTimelineFonts(
     timeline.tracks.flatMap((track) =>
       track.items.flatMap((item) =>
@@ -18,7 +20,7 @@ export function TimelineComposition({ timeline, assetUrls }: TimelineComposition
     ),
   );
   return (
-    <AbsoluteFill style={{ background: "#0C1222" }}>
+    <AbsoluteFill style={{ background: transparent ? "transparent" : "#0C1222" }}>
       {timeline.tracks.map((track) => {
         if (track.hidden) return null;
         return track.items.map((item) => {

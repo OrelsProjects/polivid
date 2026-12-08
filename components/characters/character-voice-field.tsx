@@ -11,11 +11,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { MAX_VOICE_DESCRIPTION, type VoiceMode } from "@/lib/characters/constants";
 import { apiErrorMessage } from "@/lib/store/api-errors";
 import { useDesignVoicesMutation, type VoicePreview } from "@/lib/store/endpoints/characters";
-import { extractVoiceWav, MIN_VOICE_SAMPLE_SECONDS, wavSeconds } from "@/lib/characters/clip-tools";
-import { MAX_VOICE_FILES, MAX_VOICE_TOTAL_SECONDS, SAMPLE_PROMPTS } from "@/lib/voice/constants";
+import { MIN_VOICE_SAMPLE_SECONDS, VOICE_SAMPLE_RATE, voiceSampleFrom } from "@/lib/characters/clip-tools";
+import { MAX_VOICE_FILES, MAX_VOICE_REQUEST_BYTES, MAX_VOICE_TOTAL_SECONDS, SAMPLE_PROMPTS } from "@/lib/voice/constants";
 import { cn } from "@/lib/utils";
 
-/** The speech taken out of a video or audio file the person uploaded, as a WAV. */
+/** A voice recording the person uploaded: an audio file as it was, or the sound of a video. */
 export type VoiceUpload = { id: string; name: string; seconds: number; blob: Blob; url: string };
 
 const UPLOAD_ACCEPT =
@@ -63,7 +63,11 @@ export function CharacterVoiceField({
   const [reading, setReading] = useState(false);
   const uploadInput = useRef<HTMLInputElement>(null);
   const uploadSeconds = uploads.reduce((sum, item) => sum + item.seconds, 0);
-  const uploadsFull = uploads.length >= MAX_VOICE_FILES || MAX_VOICE_TOTAL_SECONDS - uploadSeconds < MIN_VOICE_SAMPLE_SECONDS;
+  const uploadBytes = uploads.reduce((sum, item) => sum + item.blob.size, 0);
+  const uploadsFull =
+    uploads.length >= MAX_VOICE_FILES ||
+    MAX_VOICE_TOTAL_SECONDS - uploadSeconds < MIN_VOICE_SAMPLE_SECONDS ||
+    MAX_VOICE_REQUEST_BYTES - uploadBytes < MIN_VOICE_SAMPLE_SECONDS * VOICE_SAMPLE_RATE * 2;
 
   /** Takes the speech out of each picked file in the browser, within the file and length limits. */
   const handleUploadFiles = async (files: FileList | null) => {
@@ -80,13 +84,14 @@ export function CharacterVoiceField({
         continue;
       }
       const remaining = MAX_VOICE_TOTAL_SECONDS - next.reduce((sum, item) => sum + item.seconds, 0);
+      const roomBytes = MAX_VOICE_REQUEST_BYTES - next.reduce((sum, item) => sum + item.blob.size, 0);
       if (next.length >= MAX_VOICE_FILES || remaining < MIN_VOICE_SAMPLE_SECONDS) {
         problems.push(`${file.name} wasn't added: the limit is ${MAX_VOICE_FILES} files and ${MAX_VOICE_TOTAL_SECONDS / 60} minutes in total.`);
         continue;
       }
       try {
-        const blob = await extractVoiceWav(file, remaining);
-        next = [...next, { id: crypto.randomUUID(), name: file.name, seconds: wavSeconds(blob), blob, url: URL.createObjectURL(blob) }];
+        const { blob, seconds } = await voiceSampleFrom(file, { maxSeconds: remaining, maxBytes: roomBytes });
+        next = [...next, { id: crypto.randomUUID(), name: file.name, seconds, blob, url: URL.createObjectURL(blob) }];
         onUploadsChange(next);
       } catch (cause) {
         problems.push(`${file.name}: ${cause instanceof Error ? cause.message : "couldn't read its sound."}`);
@@ -240,7 +245,7 @@ export function CharacterVoiceField({
           <p className="text-sm text-muted-foreground">
             {hasExistingVoice ? "Uploading replaces this character's current voice. " : ""}
             Upload an MP4 or audio file with only them talking, no music. Up to {MAX_VOICE_FILES} files; one to two minutes
-            of clear speech in total works best. The sound is taken out in your browser.
+            of clear speech in total works best. Audio files are sent as they are; a video&apos;s sound is taken out in your browser.
           </p>
           <input
             ref={uploadInput}

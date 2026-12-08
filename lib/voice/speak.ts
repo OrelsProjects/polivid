@@ -11,12 +11,16 @@ import { probeFile } from "@/lib/production/review/ffmpeg";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "./constants";
 import { fitNarrationArgs, mixAudioArgs, pausedNarrationArgs, replaceAudioArgs } from "./narration-filter";
 import { getCharacter } from "@/lib/characters/store";
+import { pointHebrew } from "./niqqud";
+import { timesWithoutNiqqud } from "./niqqud-text";
 
 const execFileAsync = promisify(execFile);
 
 export const speakText = async (input: { text: string; voiceId: string; cloned: boolean; language?: string | null }) => {
-  const text = input.text.trim();
-  if (!text) throw new Error("There is nothing to say.");
+  const written = input.text.trim();
+  if (!written) throw new Error("There is nothing to say.");
+  // Hebrew is read with vowels, so the voice doesn't have to guess how each word sounds.
+  const text = await pointHebrew(written);
   const job = await createElevenSpeechAdapter().submit(
     {
       modelId: "eleven_multilingual_v2",
@@ -150,8 +154,11 @@ export const speakSkitVoice = async (userId: string, characterId: string | undef
   if (!voice) return null;
   const { text, ranges } = skitVoiceText(lines);
   try {
-    const take = await speakWithTimestamps({ text, voiceId: voice.providerVoiceId, cloned: voice.cloned });
-    const cuts = beatCutTimes(text, ranges, take.alignment, await audioSeconds(take.audio));
+    const pointed = await pointHebrew(text);
+    const take = await speakWithTimestamps({ text: pointed, voiceId: voice.providerVoiceId, cloned: voice.cloned });
+    // The cuts are found in the written script, so the vowels are taken back out of the timings.
+    const alignment = pointed === text ? take.alignment : timesWithoutNiqqud(take.alignment);
+    const cuts = beatCutTimes(text, ranges, alignment, await audioSeconds(take.audio));
     if (cuts) {
       const audio = lines.some((line) => line.after > 0)
         ? await runVoiceFfmpeg(take.audio, 0, "held.mp3", (input, output) => heldVoiceArgs(input, output, cuts, lines))

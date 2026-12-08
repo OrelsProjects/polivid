@@ -1,4 +1,5 @@
 import "server-only";
+import { pointHebrew } from "@/lib/voice/niqqud";
 import { FPS } from "@/lib/video/schema";
 import { getAdapters, type AdapterJob, type AdapterRequest, type AdapterRef } from "../adapters";
 import { readProductionBytes, saveProductionBytes } from "../assets";
@@ -216,14 +217,16 @@ export const executeStep = async (userId: string, productionId: string, step: { 
     const savedVoice = production?.characterId
       ? await resolveNarrationVoice(production.userId, production.characterId)
       : null;
+    // Hebrew is read with vowels, so the voice doesn't have to guess how each word sounds.
+    const spokenText = await pointHebrew(segment?.text ?? "");
     const result = await runAdapter({
       productionId,
       stepId: step.id,
       adapter: adapters.speech,
       request: {
         modelId: "eleven_multilingual_v2",
-        prompt: segment?.text ?? "",
-        text: segment?.text ?? "",
+        prompt: spokenText,
+        text: spokenText,
         voiceId: savedVoice?.providerVoiceId ?? segment?.voiceId ?? "maya-en",
         durationSec: segment?.durationSec,
         settings: savedVoice?.cloned ? { cloned: true } : undefined,
