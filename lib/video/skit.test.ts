@@ -251,6 +251,7 @@ test("a planned shot films the plan's words, with the line spoken the way the mo
   assert.match(synced, /AUDIO: the line, and only this sound effect at 1\.8s: a soft thud/, "its own sound is kept");
   assert.doesNotMatch(aloud, /reference audio/);
   assert.match(synced, /Only the character's lips move/);
+  assert.match(aloud, /speaks this line on camera, starting within the first half second: their mouth forms every word as it is heard.*Never a voice-over/, "the voice stays on the lips, not laid over the acting");
 
   const mouthed = skitShotPrompt({ beat, pictures: 1, planned, speech: "mouthed" });
   assert.match(mouthed, /says this line as they act, as DELIVERY describes: "Hello\."/);

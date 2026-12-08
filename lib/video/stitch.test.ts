@@ -148,6 +148,10 @@ test("a line is found ending at the first pause from its planned end, so a pause
   assert.equal(lineEndsAt(gaps, 2.1), 3.2, "the pause at 1.1s is mid-line");
   assert.equal(lineEndsAt(gaps, 3.5), 3.2, "already in the pause after the line");
   assert.equal(lineEndsAt(speechGaps("silence_start: 1.1\nsilence_end: 1.5\n"), 2.1), null, "no pause after it: the line runs to the end");
+  // Shot 3 of a real skit: quiet while the action played, the line from 2.77s to 4.5s.
+  const late = speechGaps("silence_start: 0\nsilence_end: 2.77\nsilence_start: 4.5\n");
+  assert.equal(lineEndsAt(late, 1.36), 4.5, "the quiet before the line starts is not its end");
+  assert.equal(lineEndsAt(speechGaps("silence_start: 0\n"), 1), null, "no speech at all");
 });
 
 test("a shot is kept on screen until the model has finished saying its line, never past the clip", async () => {
@@ -169,6 +173,9 @@ test("a shot is kept on screen until the model has finished saying its line, nev
     assert.equal(await shownToFinishLine(await clip("long.mp4", 9), 2.5, 5), 5, "a line still going at the end keeps the whole clip");
     const silent = await lavfiClip(dir, "silent.mp4", 2, true);
     assert.equal(await shownToFinishLine(silent, 1.5, 2), 1.5);
+    assert.equal(await shownToFinishLine(slow, 1.5, 5, 4.2), 4.5, "a transcript's last word sets the end");
+    assert.equal(await shownToFinishLine(slow, 1.5, 5, 4.9), 5, "never past the clip");
+    assert.equal(await shownToFinishLine(slow, 2.5, 5, 1.2), 2.5, "a line done early keeps its planned length");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

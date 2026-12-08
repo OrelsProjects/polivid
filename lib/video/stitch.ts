@@ -270,25 +270,56 @@ export const speechGaps = (log: string) => {
   return gaps;
 };
 
+/** Where speech starts: after the silence the clip opens on, if it opens on one. */
+export const speechStartsAt = (gaps: readonly [number, number | null][]) => {
+  const opening = gaps[0];
+  return opening && opening[0] <= 0.05 ? (opening[1] ?? null) : 0;
+};
+
 /**
  * Where the clip's spoken line ends: the first pause still going at `notBefore`, or starting after it, so a
- * line that runs past its planned end is kept whole and one already done ends where it did. Null when
- * there's no pause before the clip ends.
+ * line that runs past its planned end is kept whole and one already done ends where it did. `notBefore`
+ * counts from where speech starts, so the quiet while the action opens is never taken for the line's end.
+ * Null when there's no pause before the clip ends, or no speech at all.
  */
-export const lineEndsAt = (gaps: readonly [number, number | null][], notBefore: number) =>
-  gaps.find(([start, end]) => start >= notBefore || end === null || end > notBefore)?.[0] ?? null;
+export const lineEndsAt = (gaps: readonly [number, number | null][], notBefore: number) => {
+  const starts = speechStartsAt(gaps);
+  if (starts === null) return null;
+  const after = starts + notBefore;
+  return gaps.find(([start, end]) => start >= starts && (start >= after || end === null || end > after))?.[0] ?? null;
+};
 
 /**
  * How long to show a shot whose model said the line itself: at least `planned`, and long enough to
- * finish the line plus a short breath, never longer than the clip. Falls back to `planned` when the
- * sound can't be read.
+ * finish the line plus a short breath, never longer than the clip. `spokenEnd` is when the last word
+ * ends, from a transcript; without one the line's end is found from the pauses in the sound. Falls back
+ * to `planned` when the sound can't be read.
  */
-export const shownToFinishLine = async (clip: Uint8Array, planned: number, filmed: number) => {
+export const shownToFinishLine = async (clip: Uint8Array, planned: number, filmed: number, spokenEnd?: number | null) => {
+  const keep = (kept: number) => Math.min(filmed, Math.max(planned, Math.round(kept * 100) / 100));
+  if (typeof spokenEnd === "number" && Number.isFinite(spokenEnd) && spokenEnd > 0) return keep(spokenEnd + 0.3);
   const gaps = await silences(clip, -35, 0.35).catch(() => null);
   if (!gaps) return planned;
   const end = lineEndsAt(gaps, Math.max(0, planned - 0.4));
-  const kept = end === null ? filmed : end + 0.25;
-  return Math.min(filmed, Math.max(planned, Math.round(kept * 100) / 100));
+  return keep(end === null ? filmed : end + 0.25);
+};
+
+/** A clip's sound as a small mono MP3, for speech-to-text. Null when the clip has no sound. */
+export const clipSpeechMp3 = async (clip: Uint8Array) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-speech-"));
+  try {
+    const input = path.join(dir, "clip.mp4");
+    const output = path.join(dir, "speech.mp3");
+    await writeFile(input, clip);
+    const probe = await probeFile(input).catch(() => null);
+    if (!probe?.hasAudio) return null;
+    await execFileAsync("ffmpeg", ["-loglevel", "error", "-y", "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", output], {
+      timeout: 60_000,
+    });
+    return new Uint8Array(await readFile(output));
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
 };
 
 /**

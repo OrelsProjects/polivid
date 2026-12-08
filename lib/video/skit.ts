@@ -297,6 +297,12 @@ export const skitSpeechFor = (
 
 /** Video models add lines, voices and mouths unless the count is stated outright. */
 const ONE_VOICE = "Exactly one spoken line in this shot, nothing else spoken. Only the character's lips move. No offscreen voices.";
+/**
+ * A model that makes the sound itself can lay the line over the picture as narration while the face only
+ * acts, most often when the beat gives the face a lot to do. Saying who speaks, and when, keeps it on the lips.
+ */
+const ON_CAMERA =
+  "The character speaks this line on camera, starting within the first half second: their mouth forms every word as it is heard, while the action and expressions play out. Never a voice-over or narration.";
 const FACE_VISIBLE = "Keep their face visible and turned toward the camera for most of the shot.";
 /** Busy hands are where video models add a third arm. */
 const BODY = "The character has exactly two hands, each doing at most one thing at a time. No extra hands, arms or limbs, no fused or deformed hands.";
@@ -314,6 +320,7 @@ const speakingLines = (speech: SkitSpeech, say: string, planned: { sound: string
     speech === "reference"
       ? "The reference audio is the character saying this line: speak it in that voice, with its words and timing, lip-synced from the first frame."
       : "",
+    ON_CAMERA,
     ONE_VOICE,
     FACE_VISIBLE,
     sound

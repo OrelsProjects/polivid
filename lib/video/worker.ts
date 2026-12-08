@@ -34,7 +34,8 @@ import { mediaSeconds, talkingHeadAudioKey, talkingHeadAudioUrl, talkingHeadSpee
 import { AUTO_PRESET_ID, withVisualStyle } from "./presets";
 import { filmSecondsFor } from "./shot-plan";
 import { isStitchedMode, planSegments, readStitchPlan, segmentMediaKey } from "./segments";
-import { assembleSongVideo, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, shownToFinishLine, sliceSong, stitchClips } from "./stitch";
+import { assembleSongVideo, clipSpeechMp3, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, shownToFinishLine, sliceSong, stitchClips } from "./stitch";
+import { hasScribe, transcribeWords } from "@/lib/ai/scribe";
 import { elevenSoundEffect } from "@/lib/production/adapters/elevenlabs";
 import { continuationPrompt, usesSmoothTransitions } from "./transitions";
 import { skitBeats, skitPlanHasSound, spokenShotSeconds, skitSpeechFor, skitVoiceLines, type SkitSpeech } from "./skit";
@@ -464,6 +465,24 @@ const voicing = (input: { mode?: string; skitPlan?: { sound: string }[] }) => ({
 /** How a skit's character speaks on camera with this job's model, or null for any other video. */
 const skitSpeechOf = (input: { mode?: string; model: string }): SkitSpeech | null =>
   input.mode === "skit" ? skitSpeechFor(generationModelBySlug(input.model)) : null;
+
+/**
+ * When the last word spoken in a clip ends, read from a transcript. Null when speech-to-text isn't set up,
+ * the clip has no speech, or the transcript fails: the line's end is then found from the clip's pauses.
+ */
+const lastWordEndsAt = async (jobId: string, index: number, clip: Uint8Array) => {
+  if (!hasScribe()) return null;
+  try {
+    const audio = await clipSpeechMp3(clip);
+    if (!audio) return null;
+    const { text, words } = await transcribeWords(audio);
+    console.log("Skit shot said", { jobId, index, text });
+    return words.at(-1)?.end ?? null;
+  } catch (error) {
+    console.error("Could not transcribe a skit shot. Finding its line's end from the pauses.", { jobId, index, error });
+    return null;
+  }
+};
 
 /** Whether the model says a skit's line itself, inside the clip, rather than mouthing it under a laid-on voice. */
 const speaksInClip = (speech: SkitSpeech | null) => speech === "aloud" || speech === "reference";
@@ -1391,7 +1410,7 @@ const filmSegments = async (
         // line is done. Any other shot is told how much of it is used.
         const shot =
           showFor && speaksInClip(skitSpeechOf(input))
-            ? `${beats[index] ?? prepared.prompt}\nTIMING: say the line at a natural, unhurried pace. There is time for all of it and the action.`
+            ? `${beats[index] ?? prepared.prompt}\nTIMING: the character starts saying the line within the first half second, on camera, at a natural, unhurried pace. There is time for all of it and the action.`
             : shownFor(beats[index] ?? prepared.prompt, showFor ? shown[index] : undefined, segments[index]!);
         return index > 0 && lastFrame ? continuationPrompt(shot) : shot;
       })(),
@@ -1404,7 +1423,7 @@ const filmSegments = async (
     clipBytes.push(keepsClipSound(input) ? clip.bytes : await muteClip(clip.bytes));
     // The model speaks at its own pace, so the shot is cut where its line ends, not where the reading did.
     if (showFor && speaksInClip(skitSpeechOf(input))) {
-      shown[index] = await shownToFinishLine(clip.bytes, shown[index]!, segments[index]!);
+      shown[index] = await shownToFinishLine(clip.bytes, shown[index]!, segments[index]!, await lastWordEndsAt(jobId, index, clip.bytes));
     }
     // With smooth transitions off, each clip is its own shot and starts fresh, so it can cut to a new
     // scene.
