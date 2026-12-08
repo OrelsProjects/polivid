@@ -49,7 +49,7 @@ export type ShotPlan = {
 
 /** A skit's plan: each beat's line, the full shot filmed for it, its length and its sound. */
 export type SkitPlan = {
-  shots: { say: string; shot: string; seconds: number; sound: string; hold: number }[];
+  shots: { say: string; shot: string; seconds: number; sound: string; soundAt?: number; hold: number }[];
   seconds: number;
   credits: number;
 };

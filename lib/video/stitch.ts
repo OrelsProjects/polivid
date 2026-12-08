@@ -265,7 +265,7 @@ export const muteClip = async (clip: Uint8Array) => {
  * The video with its own sound replaced by these sounds, each starting at its time. Everything
  * else is silent. With no sounds the video comes back silent.
  */
-export const layAudioAt = async (video: Uint8Array, sounds: readonly { bytes: Uint8Array; atSec: number }[]) => {
+export const layAudioAt = async (video: Uint8Array, sounds: readonly { bytes: Uint8Array; atSec: number; gainDb?: number }[]) => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-sfx-"));
   try {
     const input = path.join(dir, "video.mp4");
@@ -283,13 +283,39 @@ export const layAudioAt = async (video: Uint8Array, sounds: readonly { bytes: Ui
     const silence = `anullsrc=channel_layout=stereo:sample_rate=44100:d=${duration}`;
     const delayed = sounds.map((sound, index) => {
       const ms = Math.max(0, Math.round(sound.atSec * 1000));
-      return `[${index + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[s${index}]`;
+      return `[${index + 1}:a]aresample=44100,aformat=channel_layouts=stereo,volume=${(sound.gainDb ?? 0).toFixed(1)}dB,adelay=${ms}|${ms}[s${index}]`;
     });
     const mix = `[bed]${sounds.map((_, index) => `[s${index}]`).join("")}amix=inputs=${sounds.length + 1}:duration=first:normalize=0[a]`;
     const filter = [`${silence}[bed]`, ...delayed, mix].join(";");
     await execFileAsync(
       "ffmpeg",
       ["-y", "-i", input, ...files.flatMap((file) => ["-i", file]), "-filter_complex", filter, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-t", duration, output],
+      { timeout: TIMEOUT_MS },
+    );
+    return new Uint8Array(await readFile(output));
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+};
+
+/** Social platforms play at about -14 LUFS; a quieter video sounds weak next to its neighbours in the feed. */
+export const SOCIAL_LUFS = -14;
+
+/**
+ * The video at a set loudness (integrated LUFS, true peak at most -1 dBTP), picture untouched. A video
+ * with no sound comes back as it is.
+ */
+export const normalizeLoudness = async (video: Uint8Array, lufs = SOCIAL_LUFS) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-loud-"));
+  try {
+    const input = path.join(dir, "video.mp4");
+    const output = path.join(dir, "loud.mp4");
+    await writeFile(input, video);
+    const probe = await probeFile(input).catch(() => null);
+    if (!probe?.hasAudio) return video;
+    await execFileAsync(
+      "ffmpeg",
+      ["-y", "-i", input, "-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", `loudnorm=I=${lufs}:TP=-1:LRA=11`, "-ar", "48000", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", output],
       { timeout: TIMEOUT_MS },
     );
     return new Uint8Array(await readFile(output));

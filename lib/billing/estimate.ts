@@ -130,9 +130,8 @@ export const videoJobCredits = (input: VideoCreditEstimateInput) => {
   // Planned shots, and a skit's beats: each one is filmed at least as long as the model allows.
   if ((input.mode === "prompt" || input.mode === "skit") && input.cuts && input.cuts.length > 0) {
     const character = input.mode === "skit" && input.drawsCharacter ? STILL_IMAGE_USD.final : 0;
-    // A skit whose model says the lines aloud has that speech split out and changed into the character's voice.
-    const revoice =
-      input.mode === "skit" && model.audio && !model.referenceAudio ? 2 * VOICE_CHANGE_USD_PER_SECOND * Math.max(0, input.length) : 0;
+    // A skit whose model speaks the lines inside the clip has that speech split out and changed into the character's voice.
+    const revoice = input.mode === "skit" && model.audio ? 2 * VOICE_CHANGE_USD_PER_SECOND * Math.max(0, input.length) : 0;
     return jobCreditsFromUsd(usd * filmedSecondsForCuts(input.length, model.durations, input.cuts) + character + revoice);
   }
   const seconds = isStitchedMode(input.mode)

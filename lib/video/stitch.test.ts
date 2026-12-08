@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 import { probeFile } from "@/lib/production/review/ffmpeg";
-import { lastFrameDataUrl, assembleSongVideo, layAudioAt, stitchClips } from "./stitch";
+import { lastFrameDataUrl, assembleSongVideo, layAudioAt, normalizeLoudness, stitchClips } from "./stitch";
 
 const execFileAsync = promisify(execFile);
 
@@ -114,6 +114,29 @@ test("sound effects replace a clip's own sound and start at their times", async 
     // Silent until the effect at 1s, silent again after it: the clip's own tone is gone.
     assert.match(stderr, /silence_end: 1\.0/);
     assert.match(stderr, /silence_start: 1\.5/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a quiet video is brought up to social loudness, and a silent one is left alone", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-loud-test-"));
+  try {
+    const quietFile = path.join(dir, "quiet.mp4");
+    await execFileAsync("ffmpeg", [
+      "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=4",
+      "-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-af", "volume=-30dB", "-pix_fmt", "yuv420p", quietFile,
+    ]);
+    const loud = await normalizeLoudness(new Uint8Array(await readFile(quietFile)));
+    const loudFile = path.join(dir, "loud.mp4");
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(loudFile, loud);
+    const { stderr } = await execFileAsync("ffmpeg", ["-i", loudFile, "-af", "ebur128", "-f", "null", "-"]);
+    const integrated = Number(/I:\s+(-?[\d.]+) LUFS\s+Threshold/.exec(stderr.split("Summary:").pop() ?? "")?.[1]);
+    assert.ok(Math.abs(integrated - -14) <= 1.5, `${integrated} LUFS is about -14`);
+
+    const silent = await lavfiClip(dir, "silent.mp4", 2, true);
+    assert.equal(await normalizeLoudness(silent), silent);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

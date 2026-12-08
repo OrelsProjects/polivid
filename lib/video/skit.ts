@@ -190,6 +190,8 @@ export interface SkitPlanShot {
   hold?: number;
   /** The one sound effect this shot keeps, or empty: the shot is silent under the voice. */
   sound: string;
+  /** Seconds into the shot the sound effect happens, so it lands on its frame. */
+  soundAt?: number;
 }
 
 export const MAX_SKIT_SHOT = 1200;
@@ -265,15 +267,12 @@ export const skitCharacterPrompt = (look: GenerationPreset) =>
   ].join("\n");
 
 /**
- * What one shot films. The character is whoever the reference pictures show, kept exactly as they
- * look there, in their art style. A drawn look names its style too, so the scene matches the
- * character. Nothing else is added: no setting, no mood.
- */
-/**
- * How a skit's character speaks their line on camera, by what the video model can do:
- * - reference: the model takes the line's audio and lip-syncs to it.
- * - aloud: the model says the line itself; its speech is then changed into the character's voice,
- *   keeping its timing, so the mouth still matches.
+ * How a skit's character speaks their line on camera, by what the video model can do. The voice is
+ * always made inside the clip when the model makes sound, so lips, voice and sounds come out together:
+ * - reference: the model says the line itself, hearing the character's own reading of it as a guide
+ *   for voice and timing.
+ * - aloud: the model says the line itself from the words alone.
+ * Either way the speech is then changed into the character's voice, keeping its timing.
  * - mouthed: the model makes no sound, so the character mouths the line and the voice is laid on.
  */
 export type SkitSpeech = "reference" | "aloud" | "mouthed";
@@ -281,48 +280,63 @@ export type SkitSpeech = "reference" | "aloud" | "mouthed";
 export const skitSpeechFor = (model: { referenceAudio?: boolean; audio: boolean } | null | undefined): SkitSpeech =>
   model?.referenceAudio ? "reference" : model?.audio ? "aloud" : "mouthed";
 
-const FACE_VISIBLE = "Keep their face visible and turned toward the camera for most of the shot. Nobody else talks.";
+/** Video models add lines, voices and mouths unless the count is stated outright. */
+const ONE_VOICE = "Exactly one spoken line in this shot, nothing else spoken. Only the character's lips move. No offscreen voices.";
+const FACE_VISIBLE = "Keep their face visible and turned toward the camera for most of the shot.";
+/** Busy hands are where video models add a third arm. */
+const BODY = "The character has exactly two hands, each doing at most one thing at a time. No extra hands, arms or limbs, no fused or deformed hands.";
 
-const speakingLines = (speech: SkitSpeech, say: string, sound: string) => {
-  if (speech === "reference") {
-    return [
-      "The reference audio is the character saying their line. Lip-sync precisely to it from the first frame: every mouth shape matches the words, and the mouth closes when the voice pauses.",
-      FACE_VISIBLE,
-    ];
-  }
-  if (speech === "mouthed") return [`The character says this line as they act: "${say}"`, FACE_VISIBLE];
+/** When in the shot its sound effect happens, in words for the model. */
+const soundMoment = (soundAt?: number) =>
+  typeof soundAt === "number" && Number.isFinite(soundAt) ? `at ${Math.max(0, soundAt).toFixed(1)}s` : "at the moment it happens";
+
+const speakingLines = (speech: SkitSpeech, say: string, planned: { sound: string; soundAt?: number } | null) => {
+  const delivery = planned ? ", as DELIVERY describes" : "";
+  if (speech === "mouthed") return [`DIALOGUE: The character says this line as they act${delivery}: "${say}"`, ONE_VOICE, FACE_VISIBLE];
+  const sound = planned?.sound.trim() ?? "";
   return [
-    `The character says this line out loud, word for word, and nothing else: "${say}"`,
+    `DIALOGUE: The character says this line out loud, word for word, and nothing else${delivery}: "${say}"`,
+    speech === "reference"
+      ? "The reference audio is the character saying this line: speak it in that voice, with its words and timing, lip-synced from the first frame."
+      : "",
+    ONE_VOICE,
     FACE_VISIBLE,
     sound
-      ? `Sound: the line, and only this sound effect at the moment it happens: ${sound}. No music, no other voices.`
-      : "Sound: only the line. No music, no other voices or sounds.",
+      ? `AUDIO: the line, and only this sound effect ${soundMoment(planned?.soundAt)}: ${sound}. No music, no other voices.`
+      : "AUDIO: only the line. No music, no other voices or sounds.",
   ];
 };
 
+/**
+ * What one shot films, in labelled sections: video models follow a sectioned brief more closely than
+ * a paragraph. The character is whoever the reference pictures show, kept exactly as they look there,
+ * in their art style. A drawn look names its style too, so the scene matches the character. Nothing
+ * else is added: no setting, no mood.
+ */
 export const skitShotPrompt = (input: {
   beat: SkitBeat;
   pictures: number;
   direction?: string;
   look?: GenerationPreset | null;
   /** The shot as the skit's plan wrote it, in place of the beat's note. */
-  planned?: { shot: string; sound: string } | null;
+  planned?: { shot: string; sound: string; soundAt?: number } | null;
   /** How the line is spoken, from what the model can do. Aloud when not given. */
   speech?: SkitSpeech;
 }) => {
   const label = input.pictures > 1 ? `Images 1-${input.pictures} show` : "Image 1 shows";
   const planned = input.planned?.shot.trim() ? input.planned : null;
   return [
-    "One continuous shot. Film only this beat.",
+    "One continuous shot. Film only this beat. The action is already underway on the first frame: no empty opening frame.",
     planned
-      ? `Action: ${planned.shot.trim()}`
+      ? planned.shot.trim()
       : input.beat.show
-        ? `Action: ${input.beat.show}`
-        : "Action: the character acts out their line as they say it.",
-    ...speakingLines(input.speech ?? "aloud", input.beat.say, input.planned?.sound.trim() ?? ""),
-    input.direction?.trim() ? `Direction: ${input.direction.trim()}` : "",
-    input.look ? `Art style, for the character and the whole scene: ${input.look.promptFragment}` : "",
+        ? `ACTION: ${input.beat.show}`
+        : "ACTION: the character acts out their line as they say it.",
+    ...speakingLines(input.speech ?? "aloud", input.beat.say, planned),
+    input.direction?.trim() ? `DIRECTION: ${input.direction.trim()}` : "",
+    input.look ? `STYLE, for the character and the whole scene: ${input.look.promptFragment}` : "",
     input.pictures > 0 ? `${label} the character. Keep their exact look and art style.` : "",
+    BODY,
     NO_ON_SCREEN_TEXT,
   ]
     .filter(Boolean)

@@ -74,6 +74,7 @@ export const CreateVideoSchema = z.object({
         shot: z.string().trim().min(1).max(MAX_SKIT_SHOT),
         seconds: z.number().int().min(1).max(MAX_VIDEO_LENGTH),
         sound: z.string().trim().max(MAX_SKIT_SOUND).optional().default(""),
+        soundAt: z.number().min(0).max(MAX_VIDEO_LENGTH).optional(),
         hold: z.number().min(0).max(MAX_SKIT_HOLD).optional().default(0),
       }),
     )

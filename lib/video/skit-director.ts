@@ -14,6 +14,7 @@ const PlanSchema = z.object({
       shot: z.string(),
       hold: z.number(),
       sound: z.string(),
+      soundAt: z.number(),
     }),
   ),
 });
@@ -29,14 +30,23 @@ const instructions = (input: { target: number | null }) =>
     "",
     "For every beat, in order, write:",
     "",
-    "shot: one vivid shot description for the video model, 40 to 90 words, in present tense.",
-    "- The writer's note for the beat is the heart of the shot. Keep everything it asks for and expand it into something filmable: what the character does from the first frame to the last, where it happens and the props it needs (only what the note and line imply), the framing and how the camera moves, and the comic timing: the build, the payoff, the reaction.",
+    "shot: the shot for the video model, in present tense, as these labelled lines, each on its own line and in this order. Video models follow labelled sections more closely than a paragraph, and they fill anything left open with something random, so leave nothing about position, movement or camera open:",
+    "SCENE: one short line saying where this happens and what is there, only what the notes and lines imply. Write the same SCENE line, word for word, in every shot, unless a note moves the character somewhere new.",
+    "FIRST FRAME: exactly where the character is and how: position in the place, pose, which way they face, what each hand holds. From the second shot on, this is word for word the END of the shot before.",
+    "ACTION: what happens from the first frame to the last, as one clear action written from start position to end position. Name every point of contact (hand on the laptop lid, fingers round the scroll). Give movement weight: a push off the chair, a step, a stop. Each hand does at most one thing at a time.",
+    "END: where the character is and how on the last frame: position, pose, facing, what each hand holds. The next shot starts here.",
+    "CAMERA: shot size (wide, medium, close-up), whether the camera is locked off or handheld, and at most one named move (slow push-in, pan to follow, pull back). No zooms or speed ramps unless the note asks. Not every shot moves.",
+    "DELIVERY: how the line is said, in a few words, from the note and the line (smug and slow, rushed and panicked, deadpan).",
+    "",
+    "- The writer's note for the beat is the heart of the shot. Keep everything it asks for and expand it into something filmable, with the props it needs (only what the note and line imply), and comic timing: the build, the payoff, the reaction. Reactions land half a beat late, and the last shot holds on its gag.",
+    "- Show feelings through what the body does (a held breath, a slow blink, a frozen grin), not mood words.",
     "- The character says the beat's line during the shot, so keep their face visible and turned toward the camera for most of it: they talk while they act. Never have them face away, hide their mouth or leave the frame while the line is heard.",
     "- A beat with no note: give the character one simple physical action that goes with the line as they say it.",
     "- One thing leads to the next. Each shot opens exactly where the one before ended: same place, same pose, same props in hand. If the character moves somewhere new, show the move in the shot (they push back from the desk, stand up, walk to the shelf). Never jump to a new place or pose without it, unless the writer's note asks for a cut.",
     "- Big, clear, physical comedy reads best: exaggerated reactions, things going wrong, small victories.",
-    "- Call the character by the name the writer uses, or 'the character'. Never describe their face, body, clothes, colours or art style: their pictures set that.",
+    "- Call the character by the name the writer uses, or 'the character'. Never describe their face, body, clothes, colours or art style: their pictures set that. Don't invent a lighting setup, film stock or colour grade: the look sets those.",
     "- Nobody but the character talks. No on-screen text, captions, letters, numbers or logos. No real people or brands.",
+    "- Keep each shot under 150 words.",
     "",
     "- The shot lasts only as long as its line takes to say (given for each beat), so the action must fit in that time: one clear action for a short line, a small build and payoff for a longer one. Start the action in the first second.",
     "",
@@ -45,7 +55,8 @@ const instructions = (input: { target: number | null }) =>
       ? `The writer wants the whole skit to run about ${input.target} seconds. The lines take the time given for each beat; if that falls short, add holds where a reaction or a payoff earns the time. Never shorten a line.`
       : "",
     "",
-    "sound: one short sound effect, only when a distinct physical event in the shot makes a sound that helps the joke land: a whoosh, a bonk, a door slam, a splash, applause. It may be added at the start of the shot, so it should suit its opening moment. Leave it empty otherwise. Most shots have none. Never music, never speech or voices.",
+    "sound: one short sound effect, only when a distinct physical event in the shot makes a sound that helps the joke land: a whoosh, a bonk, a door slam, a splash, applause. Leave it empty otherwise. Most shots have none. Never music, never speech or voices. One movement makes one sound; a plain cut gets none.",
+    "soundAt: seconds into the shot when that event happens, the frame of contact or the fastest moment of the move, never earlier. It must fall inside the shot's time. 0 when there is no sound.",
     "",
     "Follow the writer's direction for the look and the pace. Fast paced means quick, snappy action and no holds. Slow or cinematic means calmer camera moves and longer reactions.",
     "Return exactly one shot per beat, in the same order.",
@@ -57,6 +68,10 @@ const sayingSeconds = (say: string) => Math.max(1, Math.ceil(countWords(say) / W
 /** The length a shot is filmed and priced at: its line, the script's pause after it, and its hold. */
 const plannedSeconds = (beat: SkitBeat, hold: number, durations: readonly number[]) =>
   filmSecondsFor(Math.ceil(countWords(beat.say) / WORDS_PER_SECOND + beat.pause + hold), durations);
+
+/** Seconds into a shot its sound happens, to a tenth, inside the shot; a missing or negative value is the start. */
+const soundAtOf = (value: number, shotSeconds: number) =>
+  Number.isFinite(value) ? Math.min(Math.max(0, shotSeconds - 0.3), Math.max(0, Math.round(value * 10) / 10)) : 0;
 
 const holdOf = (value: number) => (Number.isFinite(value) ? Math.min(MAX_SKIT_HOLD, Math.max(0, Math.round(value * 2) / 2)) : 0);
 
@@ -78,7 +93,7 @@ export const planSkit = async (input: {
   if (!hasOpenRouterKey()) {
     // No planner available: film each beat as written, as long as its words take.
     return beats.map((beat) => ({
-      shot: beat.show || `The character acts out this line, without saying it: "${beat.say}"`,
+      shot: beat.show ? `ACTION: ${beat.show}` : "ACTION: the character acts out their line as they say it.",
       seconds: plannedSeconds(beat, 0, input.durations),
       hold: 0,
       sound: "",
@@ -113,12 +128,14 @@ export const planSkit = async (input: {
   return beats.map((beat, index) => {
     const planned = output.shots[index]!;
     const hold = holdOf(planned.hold);
+    // The voice sets the real length when it's read; this is what the shot is priced at.
+    const seconds = plannedSeconds(beat, hold, input.durations);
     return {
       shot: planned.shot.trim().slice(0, MAX_SKIT_SHOT) || beat.show || beat.say,
-      // The voice sets the real length when it's read; this is what the shot is priced at.
-      seconds: plannedSeconds(beat, hold, input.durations),
+      seconds,
       hold,
       sound: planned.sound.trim().slice(0, MAX_SKIT_SOUND),
+      ...(planned.sound.trim() ? { soundAt: soundAtOf(planned.soundAt, seconds) } : {}),
     };
   });
 };

@@ -487,7 +487,16 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
       ...(smoothTransitionsApply(resolved?.mode.id) && typeof parsed.data.smoothTransitions === "boolean"
         ? { smoothTransitions: parsed.data.smoothTransitions }
         : {}),
-      ...(skitPlan ? { skitPlan: skitPlan.map((shot) => ({ shot: shot.shot, sound: shot.sound, hold: shot.hold })) } : {}),
+      ...(skitPlan
+        ? {
+            skitPlan: skitPlan.map((shot) => ({
+              shot: shot.shot,
+              sound: shot.sound,
+              hold: shot.hold,
+              ...(typeof shot.soundAt === "number" ? { soundAt: shot.soundAt } : {}),
+            })),
+          }
+        : {}),
       creditsHeld: credits,
     });
     kickVideoJob(userId, job.id);

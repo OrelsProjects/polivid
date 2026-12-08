@@ -81,17 +81,20 @@ test("a long script is joined down to the most beats a skit films", () => {
 
 test("a shot films the note, or says and acts out the line, and keeps the character's own look", () => {
   const acted = skitShotPrompt({ beat: { say: "I never saw it coming.", show: "", pause: 0, seconds: 3 }, pictures: 3 });
-  assert.match(acted, /Action: the character acts out their line as they say it\./);
-  assert.match(acted, /says this line out loud, word for word, and nothing else: "I never saw it coming\."/);
+  assert.match(acted, /^One continuous shot\. Film only this beat\. The action is already underway on the first frame/);
+  assert.match(acted, /ACTION: the character acts out their line as they say it\./);
+  assert.match(acted, /DIALOGUE: The character says this line out loud, word for word, and nothing else: "I never saw it coming\."/);
+  assert.match(acted, /Exactly one spoken line in this shot, nothing else spoken\. Only the character's lips move\. No offscreen voices\./);
+  assert.match(acted, /exactly two hands/);
   assert.match(acted, /face visible and turned toward the camera/);
   assert.match(acted, /Images 1-3 show the character\. Keep their exact look and art style\./);
   assert.ok(acted.includes(NO_ON_SCREEN_TEXT));
 
   const noted = skitShotPrompt({ beat: { say: "Oops.", show: "Quill slips on papers", pause: 0, seconds: 3 }, pictures: 1, direction: "Bouncy energy." });
-  assert.match(noted, /Action: Quill slips on papers/);
+  assert.match(noted, /ACTION: Quill slips on papers/);
   assert.match(noted, /Image 1 shows the character/);
-  assert.match(noted, /Direction: Bouncy energy\./);
-  assert.match(noted, /Action: Quill slips on papers\nThe character says this line out loud, word for word, and nothing else: "Oops\."\n/, "a noted beat films the note, and the line is said in it");
+  assert.match(noted, /DIRECTION: Bouncy energy\./);
+  assert.match(noted, /ACTION: Quill slips on papers\nDIALOGUE: The character says this line out loud, word for word, and nothing else: "Oops\."\n/, "a noted beat films the note, and the line is said in it");
   // Nothing is added that the writer didn't give: no look, setting, mood, or style.
   assert.doesNotMatch(acted, /cartoon|realistic|cinematic|funny|comic|studio|office|lighting/i);
 });
@@ -200,9 +203,9 @@ test("a drawn skit draws the character once in the look, keeping who they are, a
   assert.match(drawing, /Pixel art/);
   assert.match(drawing, /instantly recognisable as the same character/);
   const shot = skitShotPrompt({ beat: { say: "Hi.", show: "waves", pause: 0, seconds: 3 }, pictures: 1, look });
-  assert.match(shot, /Art style, for the character and the whole scene: Pixel art/);
+  assert.match(shot, /STYLE, for the character and the whole scene: Pixel art/);
   assert.match(shot, /Image 1 shows the character/);
-  assert.doesNotMatch(skitShotPrompt({ beat: { say: "Hi.", show: "waves", pause: 0, seconds: 3 }, pictures: 2 }), /Art style/);
+  assert.doesNotMatch(skitShotPrompt({ beat: { say: "Hi.", show: "waves", pause: 0, seconds: 3 }, pictures: 2 }), /STYLE/);
 });
 
 test("drawing the character adds one picture to a skit's price, and the Create page offers only the drawn looks", () => {
@@ -231,22 +234,27 @@ test("an approved plan must cover every beat at lengths the model films", () => 
 
 test("a planned shot films the plan's words, with the line spoken the way the model can", () => {
   const beat = { say: "Hello.", show: "waves", pause: 0, seconds: 3 };
-  const planned = { shot: "Quill bows so low he tips over.", sound: "a soft thud" };
+  const shot = "SCENE: a bare stage.\nFIRST FRAME: Quill stands centre stage.\nACTION: Quill bows so low he tips over.\nEND: Quill lies flat.\nCAMERA: wide, locked off.\nDELIVERY: proud, then muffled.";
+  const planned = { shot, sound: "a soft thud", soundAt: 1.8 };
   const aloud = skitShotPrompt({ beat, pictures: 1, planned, speech: "aloud" });
-  assert.match(aloud, /Action: Quill bows so low he tips over\./);
-  assert.doesNotMatch(aloud, /Action: waves/);
-  assert.match(aloud, /says this line out loud, word for word, and nothing else: "Hello\."/);
-  assert.match(aloud, /Sound: the line, and only this sound effect at the moment it happens: a soft thud\. No music, no other voices\./);
-  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: "Quill bows.", sound: "" } }), /Sound: only the line\./);
+  assert.ok(aloud.includes(shot), "the plan's sections go in as written");
+  assert.doesNotMatch(aloud, /ACTION: waves/);
+  assert.match(aloud, /says this line out loud, word for word, and nothing else, as DELIVERY describes: "Hello\."/);
+  assert.match(aloud, /AUDIO: the line, and only this sound effect at 1\.8s: a soft thud\. No music, no other voices\./);
+  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { ...planned, soundAt: undefined } }), /only this sound effect at the moment it happens: a soft thud/);
+  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: "Quill bows.", sound: "" } }), /AUDIO: only the line\./);
 
   const synced = skitShotPrompt({ beat, pictures: 1, planned, speech: "reference" });
-  assert.match(synced, /reference audio is the character saying their line\. Lip-sync precisely/);
-  assert.doesNotMatch(synced, /Sound:|"Hello\."/, "the model hears the line rather than reading it, and its sound is not used");
+  assert.match(synced, /says this line out loud, word for word, and nothing else, as DELIVERY describes: "Hello\."/, "the model speaks the line inside the clip");
+  assert.match(synced, /The reference audio is the character saying this line: speak it in that voice, with its words and timing, lip-synced/);
+  assert.match(synced, /AUDIO: the line, and only this sound effect at 1\.8s: a soft thud/, "its own sound is kept");
+  assert.doesNotMatch(aloud, /reference audio/);
+  assert.match(synced, /Only the character's lips move/);
 
   const mouthed = skitShotPrompt({ beat, pictures: 1, planned, speech: "mouthed" });
-  assert.match(mouthed, /says this line as they act: "Hello\."/);
-  assert.doesNotMatch(mouthed, /Sound:/);
-  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: " ", sound: "" } }), /Action: waves/, "an empty planned shot falls back to the note");
+  assert.match(mouthed, /says this line as they act, as DELIVERY describes: "Hello\."/);
+  assert.doesNotMatch(mouthed, /AUDIO:/);
+  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: " ", sound: "" } }), /ACTION: waves/, "an empty planned shot falls back to the note");
 });
 
 test("a skit speaks by what its model can do", () => {

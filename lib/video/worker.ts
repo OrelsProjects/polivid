@@ -34,7 +34,7 @@ import { mediaSeconds, talkingHeadAudioKey, talkingHeadAudioUrl, talkingHeadSpee
 import { AUTO_PRESET_ID, withVisualStyle } from "./presets";
 import { filmSecondsFor } from "./shot-plan";
 import { isStitchedMode, planSegments, readStitchPlan, segmentMediaKey } from "./segments";
-import { assembleSongVideo, lastFrameDataUrl, layAudioAt, muteClip, sliceSong, stitchClips } from "./stitch";
+import { assembleSongVideo, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, sliceSong, stitchClips } from "./stitch";
 import { elevenSoundEffect } from "@/lib/production/adapters/elevenlabs";
 import { continuationPrompt, usesSmoothTransitions } from "./transitions";
 import { skitBeats, skitPlanHasSound, skitSpeechFor, skitVoiceLines, type SkitSpeech } from "./skit";
@@ -447,19 +447,32 @@ const voicing = (input: { mode?: string; skitPlan?: { sound: string }[] }) => ({
 const skitSpeechOf = (input: { mode?: string; model: string }): SkitSpeech | null =>
   input.mode === "skit" ? skitSpeechFor(generationModelBySlug(input.model)) : null;
 
-/**
- * Whether this clip keeps its own sound. A skit keeps it only where the model says the line aloud, to
- * be re-voiced. Otherwise a skit's clip is muted: video models invent speech even when told not to.
- */
+/** Whether the model says a skit's line itself, inside the clip, rather than mouthing it under a laid-on voice. */
+const speaksInClip = (speech: SkitSpeech | null) => speech === "aloud" || speech === "reference";
+
+/** Whether this clip keeps its own sound. A skit keeps it where the model speaks the line inside the clip. */
 const keepsClipSound = (input: { mode?: string; model: string }) => {
   const speech = skitSpeechOf(input);
-  return speech === null || speech === "aloud";
+  return speech === null || speaksInClip(speech);
 };
 
 /** Each shot's start on the finished skit, in seconds. */
 const shotStarts = (shown: readonly number[]) => shown.map((_, index) => shown.slice(0, index).reduce((sum, part) => sum + part, 0));
 
-/** The plan's sound effects, made by ElevenLabs, each placed early in its shot. A sound that fails is left out. */
+/** The finished skit at the loudness social feeds play at. If that fails, the mix is kept as it is. */
+const atSocialLoudness = async (jobId: string, video: Uint8Array) => {
+  try {
+    return await normalizeLoudness(video);
+  } catch (error) {
+    console.error("Could not set the skit's loudness; keeping its mix.", { jobId, error });
+    return video;
+  }
+};
+
+/** How far a skit's sound effects are turned down, so they sit under the voice rather than on it. */
+const SFX_GAIN_DB = -10;
+
+/** The plan's sound effects, made by ElevenLabs, each placed on its moment in its shot. A sound that fails is left out. */
 const skitSoundEffects = async (jobId: string, input: JobInput, shown: number[]) => {
   const starts = shotStarts(shown);
   const sounds = await Promise.all(
@@ -468,7 +481,10 @@ const skitSoundEffects = async (jobId: string, input: JobInput, shown: number[])
       if (!prompt || shown[index] === undefined) return null;
       try {
         const bytes = await elevenSoundEffect(prompt, Math.min(2, Math.max(0.5, shown[index]!)), `${jobId}-sfx-${index}`);
-        return { bytes, atSec: starts[index]! + Math.min(0.3, shown[index]! / 4) };
+        // On its frame, from the plan; older plans have no time, so a little into the shot.
+        const at = typeof shot.soundAt === "number" ? shot.soundAt : Math.min(0.3, shown[index]! / 4);
+        // Effects sit well under the voice: generated ones come in near full scale.
+        return { bytes, atSec: starts[index]! + Math.min(Math.max(0, at), Math.max(0, shown[index]! - 0.2)), gainDb: SFX_GAIN_DB };
       } catch (error) {
         console.error(`Sound effect ${index + 1} left out.`, error);
         return null;
@@ -480,15 +496,15 @@ const skitSoundEffects = async (jobId: string, input: JobInput, shown: number[])
 
 /**
  * A skit's finished picture and the voice to lay over it.
- * - Said aloud by the model: its speech is changed into the character's voice, keeping its timing, so
- *   the mouth matches. The video comes back already voiced (voice null), with the model's own sound
- *   effects kept under it.
- * - Lip-synced to the voice, or mouthed: the clips are silent; the plan's sound effects are laid in and
- *   the character's voice read goes over them.
+ * - Spoken by the model inside the clip: its speech is changed into the character's voice, keeping its
+ *   timing, so the mouth matches. The video comes back already voiced (voice null), with the model's
+ *   own sound effects kept under it.
+ * - Mouthed, by a model that makes no sound: the clips are silent; the plan's sound effects are laid in
+ *   and the character's voice read goes over them.
  * If the spoken take can't be re-voiced (no speech found, or the service fails), the read voice is used.
  */
 const skitFootage = async (userId: string, jobId: string, input: JobInput, stitched: Uint8Array, speech: Uint8Array, shown: number[]) => {
-  if (skitSpeechOf(input) === "aloud") {
+  if (speaksInClip(skitSpeechOf(input))) {
     const voice = await resolveCharacterVoice(userId, input.characterId).catch(() => null);
     const revoiced = voice
       ? await revoiceVideo(stitched, voice.providerVoiceId).catch((error) => {
@@ -1350,7 +1366,12 @@ const filmSegments = async (
       duration: segments[index]!,
       // A clip that runs on from the last one is told so, and starts on that clip's last frame.
       prompt: (() => {
-        const shot = shownFor(beats[index] ?? prepared.prompt, showFor ? shown[index] : undefined, segments[index]!);
+        const timed = shownFor(beats[index] ?? prepared.prompt, showFor ? shown[index] : undefined, segments[index]!);
+        // A model that says the line itself is told when to be done, so the line isn't cut off.
+        const shot =
+          showFor && speaksInClip(skitSpeechOf(input))
+            ? `${timed}\nTIMING: the line is said in full by ${Math.max(0.5, shown[index]! - 0.3).toFixed(1)}s.`
+            : timed;
         return index > 0 && lastFrame ? continuationPrompt(shot) : shot;
       })(),
       startFrame: index === 0 ? prepared.imageDataUrl : lastFrame,
@@ -1358,7 +1379,7 @@ const filmSegments = async (
         ? { lineAudio: await lineAudioReference(jobId, index, speech, shotStarts(shown)[index] ?? 0, segments[index]!) }
         : {}),
     });
-    // A skit keeps a clip's sound only where the model said the line aloud, to re-voice it.
+    // A skit keeps a clip's sound where the model spoke the line inside it, to re-voice it.
     clipBytes.push(keepsClipSound(input) ? clip.bytes : await muteClip(clip.bytes));
     // With smooth transitions off, each clip is its own shot and starts fresh, so it can cut to a new
     // scene.
@@ -1377,9 +1398,7 @@ const filmSegments = async (
   const duration = shown.reduce((sum, part) => sum + part, 0);
   const skit = input.mode === "skit" && speech ? await skitFootage(userId, jobId, input, stitched, speech, shown) : null;
   const voiced = skit
-    ? skit.voice
-      ? await storeVoiced(jobId, skit.video, skit.voice, duration, voicing(input))
-      : skit.video
+    ? await atSocialLoudness(jobId, skit.voice ? await storeVoiced(jobId, skit.video, skit.voice, duration, voicing(input)) : skit.video)
     : speech
       ? await storeVoiced(jobId, stitched, speech, duration, voicing(input))
       : stitched;
@@ -1419,7 +1438,7 @@ const filmOneSegment = async (input: {
       ? [...(referencesForShot(input.prepared, input.index) ?? []), ...input.lineAudio]
       : referencesForShot(input.prepared, input.index),
     // A skit's model makes sound only when it says the line aloud.
-    ...(input.input.mode === "skit" ? { generateAudio: skitSpeechOf(input.input) === "aloud" } : {}),
+    ...(input.input.mode === "skit" ? { generateAudio: speaksInClip(skitSpeechOf(input.input)) } : {}),
   };
   const shouldContinue = () => isStillRunning(input.userId, input.jobId);
   const open = await db.providerJob.findFirst({

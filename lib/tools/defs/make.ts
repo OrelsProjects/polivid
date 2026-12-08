@@ -321,6 +321,7 @@ export const makeTools = [
             shot: z.string().trim().min(1).max(MAX_SKIT_SHOT).describe("The full shot the video model films for this beat."),
             seconds: z.number().int().min(1).max(30).describe("The plan's estimate of how long the shot runs, used for the price. The voice sets the real length."),
             sound: z.string().trim().max(MAX_SKIT_SOUND).optional().default("").describe("One sound effect for this shot, or empty for none."),
+            soundAt: z.number().min(0).max(90).optional().describe("Seconds into the shot the sound effect happens, from plan_shots."),
             hold: z
               .number()
               .min(0)
