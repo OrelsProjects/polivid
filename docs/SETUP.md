@@ -12,7 +12,7 @@ When both files define a key, `.env.local` wins, **even if its value is empty**.
 | `AUTH_RESEND_KEY` (or `RESEND_API_KEY`), `AUTH_EMAIL_FROM` | Email sign-in links | Resend (step 4) |
 | `OPENROUTER_API_KEY` | Real videos from web sources | OpenRouter (step 5). Without it, demo mode |
 | `POLIVID_MODEL` | Optional | Any OpenRouter model slug. Default `anthropic/claude-opus-5.5` |
-| `GEMINI_API_KEY` | Optional | Gemini Omni 1.1 Flash video (step 5). Without it, Omni is hidden |
+| `GEMINI_API_KEY` | Optional | Gemini Omni 1.2 Flash video (step 5). Without it, Omni is hidden |
 | `PRODUCTION_PROVIDERS` | Optional | `mock` (default) or `live` for the Productions tool |
 | `PLANNER_PROVIDER` | Optional | `openai` (default) or `claude` |
 | `ELEVENLABS_API_KEY`, `SYNC_API_KEY` | Optional | Speech/music/sfx and lip sync in live Productions |
@@ -143,7 +143,7 @@ Clicking "Email me a sign-in link" sends a one-time link that's valid for 24 hou
 
 1. Create a key at [openrouter.ai/keys](https://openrouter.ai/keys) and put it in `OPENROUTER_API_KEY`.
 2. Optionally set `POLIVID_MODEL` to a different slug (for example `anthropic/claude-sonnet-5.5` to cut cost). Check quality on a few real topics before switching.
-3. Optionally add Google's Gemini Omni 1.1 Flash. It is not on OpenRouter, so it calls the Gemini API directly. Create a key on a paid-tier project at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and put it in `GEMINI_API_KEY`. Omni films 3–10 second clips in 16:9 or 9:16, about $0.10 a second at 720p.
+3. Optionally add Google's Gemini Omni 1.2 Flash. It is not on OpenRouter, so it calls the Gemini API directly. Create a key on a paid-tier project at [aistudio.google.com/apikey](https://aistudio.google.com/apikey) and put it in `GEMINI_API_KEY`. Omni films 3–15 second clips in 16:9 or 9:16, about $0.07 a second at 720p.
 
 To test generation without the app, database or sign-in, run `npm run try -- "Why sleep matters for memory"`. It prints the facts, their sources, the scene plan and the number-check result.
 

@@ -32,7 +32,7 @@ export const createGoogleOmniAdapter = (): MediaAdapter => ({
   estimate: (request) => (request.durationSec ?? 8) * (capabilityById("video-omni")?.pricing.usd ?? 0.12),
   submit: async (request) => {
     const id = await submitGeminiVideo({
-      model: "gemini-omni-1.1-flash",
+      model: "gemini-omni-1.2-flash",
       prompt: request.prompt,
       duration: request.durationSec ?? 8,
       resolution: request.resolution ?? "720p",

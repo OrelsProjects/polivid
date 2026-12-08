@@ -225,8 +225,8 @@ test("full-sequence extension outputs do not duplicate existing footage", () => 
 test("resumed jobs poll instead of resubmitting", async () => {
   resetMockAdapters();
   const adapters = mockAdapterSet();
-  const first = await adapters.video.submit({ modelId: "gemini-omni-1.1-flash", prompt: "walk" }, "same-key");
-  const second = await adapters.video.submit({ modelId: "gemini-omni-1.1-flash", prompt: "walk" }, "same-key");
+  const first = await adapters.video.submit({ modelId: "gemini-omni-1.2-flash", prompt: "walk" }, "same-key");
+  const second = await adapters.video.submit({ modelId: "gemini-omni-1.2-flash", prompt: "walk" }, "same-key");
   assert.equal(first.providerJobId, second.providerJobId);
   assert.equal(decideSubmit({ status: "in_progress", providerJobId: first.providerJobId }), "poll");
   assert.equal(decideSubmit({ status: "submitting", providerJobId: null }), "submit");

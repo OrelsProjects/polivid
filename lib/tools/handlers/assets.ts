@@ -1,7 +1,7 @@
 import "server-only";
 import { characterForAgent } from "./characters";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
-import { getPickableCharacter } from "@/lib/characters/store";
+import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
 import { createCharacterFromInput } from "@/lib/characters/create-request";
 import { generateCharacterImage } from "@/lib/characters/generate-image";
 import { spendCharacterCredit } from "@/lib/characters/spend";
@@ -70,6 +70,8 @@ export const composeSongHandler: ToolHandler = async (input, ctx) => {
   try {
     const character = characterId ? await getPickableCharacter(ctx.userId, characterId) : null;
     if (characterId && !character) return { error: "Pick a character from your library." };
+    const consentProblem = character ? characterConsentProblem(character) : null;
+    if (consentProblem) return { error: consentProblem };
     const hasSinger = ctx.attachedReferenceKeys.length > 0 || Boolean(character?.imageKey && model.referenceImages);
     const style = text(row.style).replace(/\s+/g, " ");
     const { draft, credits } = await createSongDraft(ctx.userId, {

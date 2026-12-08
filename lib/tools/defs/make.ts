@@ -301,7 +301,7 @@ export const makeTools = [
     whenToUse: [
       "Their character should act a script out, full body: props, places, pratfalls, a funny or cartoon skit, not a talking head.",
       "Each [note in brackets] says what the character does, and steers every sentence up to the next note. Notes are never read. Write one note per beat, then the line spoken over it.",
-      "Every beat is filmed on Kling from the character's pictures. The character's voice reads the script in one take, and each shot runs while its line is heard, so the voice sets the length.",
+      "Every beat is filmed from the character's pictures, on Kling unless model picks another footage model. The character's voice reads the script in one take, and each shot runs while its line is heard, so the voice sets the length.",
       "Pass characterId. It must be a saved character with a picture and a voice.",
       "Skits are drawn by default: a photo character is drawn as a retro cartoon, and a character that's already drawn keeps its look. presetId picks another look, or own for the pictures as they are.",
       "4 to 8 beats is a good skit. Every beat is filmed, so beats are the cost.",
@@ -343,6 +343,7 @@ export const makeTools = [
         ),
       format: formatField(),
       tier: tierField(),
+      model: modelField(),
       visualDirection: visualDirectionField(),
     }),
     approvalDetail: videoApprovalDetail("skit"),

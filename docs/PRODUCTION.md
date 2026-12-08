@@ -12,7 +12,7 @@ The Productions tool turns an idea, outline, or script into a planned and assemb
 | Frontier | `anthropic/claude-fable-5.1` | — |
 | Storyboard images | `openai/gpt-image-2.5-flare` | `google/gemini-nano-banana-2.1` |
 | Final reference images | `openai/gpt-image-2.5-sunburst` | same alternate |
-| Video | Google `gemini-omni-1.1-flash` | OpenRouter Wan 3.0, Hailuo 3, Seedance 2.5 |
+| Video | Google `gemini-omni-1.2-flash` | OpenRouter Wan 3.0, Hailuo 3, Seedance 2.5 |
 | Speech | ElevenLabs `eleven_v4` Text to Dialogue | — |
 | Music | ElevenLabs `music_v2_5` | — |
 | Ambience / SFX | `eleven_text_to_sound_v2` | — |

@@ -14,7 +14,7 @@ import {
 const API = "https://generativelanguage.googleapis.com/v1beta";
 
 export interface GeminiVideoRequest {
-  /** Stored slug, e.g. google/gemini-omni-1.1-flash. */
+  /** Stored slug, e.g. google/gemini-omni-1.2-flash. */
   model: string;
   prompt: string;
   duration: number;

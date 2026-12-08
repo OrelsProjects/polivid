@@ -112,9 +112,9 @@ export const CAPABILITIES: readonly ModelCapability[] = [
   {
     id: "video-omni",
     provider: "google",
-    modelId: "gemini-omni-1.1-flash",
+    modelId: "gemini-omni-1.2-flash",
     route: "google",
-    apiPath: "https://generativelanguage.googleapis.com/v1beta/models/gemini-omni-1.1-flash:generateContent",
+    apiPath: "https://generativelanguage.googleapis.com/v1beta/models/gemini-omni-1.2-flash:generateContent",
     task: "video",
     inputs: ["prompt", "first_frame", "interaction_context", "style_ref", "subject_ref"],
     referenceRoles: ["first_frame", "style_ref", "subject_ref"],
@@ -128,7 +128,7 @@ export const CAPABILITIES: readonly ModelCapability[] = [
     standaloneAudioRefs: false,
     usesReferenceVideoAudio: false,
     output: { mime: "video/mp4", notes: "Default production video; conversational continuation" },
-    pricing: { unit: "second", usd: 0.12 },
+    pricing: { unit: "second", usd: 0.07 },
     access: "GEMINI_API_KEY",
     verifiedAt: VERIFIED,
     constraints: [

@@ -216,15 +216,15 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     id: "omni",
     vendor: "Google",
     provider: "google",
-    slug: "google/gemini-omni-1.1-flash",
-    name: "Omni 1.1 Flash",
-    summary: "Gemini Omni, up to 10s",
+    slug: "google/gemini-omni-1.2-flash",
+    name: "Omni 1.2 Flash",
+    summary: "Gemini Omni, up to 15s",
     detail:
-      "Google's Gemini Omni films the prompt at 720p, about $0.10 a second. Portrait or landscape only. A 2 second request becomes 3 seconds.",
-    durations: seconds(3, 10),
+      "Google's Gemini Omni films the prompt at 720p, about $0.07 a second. Portrait or landscape only. A 2 second request becomes 3 seconds.",
+    durations: seconds(3, 15),
     resolutions: ["360p", "720p", "1080p", "4k"],
     aspectRatios: ["16:9", "9:16"],
-    pricePerSecond: { "720p": 0.1 },
+    pricePerSecond: { "720p": 0.07 },
     audio: true,
     referenceImages: true,
     inputs: ["text", "image"],
@@ -399,8 +399,15 @@ export const clipResolution = (resolutions: readonly string[]) => {
 export const generationModelById = (id: string) =>
   GENERATION_MODELS.find((model) => model.id === id) ?? null;
 
-export const generationModelBySlug = (slug: string) =>
-  GENERATION_MODELS.find((model) => model.slug === slug) ?? null;
+/** Slugs that were replaced, so jobs saved before the change still resolve and can be retried. */
+const RETIRED_SLUGS: Record<string, string> = {
+  "google/gemini-omni-1.1-flash": "google/gemini-omni-1.2-flash",
+};
+
+export const generationModelBySlug = (slug: string) => {
+  const current = RETIRED_SLUGS[slug] ?? slug;
+  return GENERATION_MODELS.find((model) => model.slug === current) ?? null;
+};
 
 export const supportsReferenceImages = (model: GenerationModel) => model.referenceImages;
 

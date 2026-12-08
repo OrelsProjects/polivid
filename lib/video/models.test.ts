@@ -5,6 +5,7 @@ import {
   clipResolution,
   GENERATION_MODELS,
   generationModelById,
+  generationModelBySlug,
   isVideoProvider,
   supportsReferenceImages,
 } from "./models";
@@ -22,12 +23,17 @@ test("every generation model names a known provider", () => {
   }
 });
 
-test("Gemini Omni goes to Google and snaps to 3–10 second portrait or landscape clips", () => {
+test("Gemini Omni goes to Google and snaps to 3–15 second portrait or landscape clips", () => {
   const omni = generationModelById("omni");
   assert.ok(omni);
   assert.equal(omni.provider, "google");
   assert.equal(clipDuration(2, omni.durations), 3);
-  assert.equal(clipDuration(30, omni.durations), 10);
+  assert.equal(clipDuration(30, omni.durations), 15);
   assert.equal(clipResolution(omni.resolutions), "720p");
   assert.deepEqual([...omni.aspectRatios].sort(), ["16:9", "9:16"]);
+});
+
+test("a job saved on Omni 1.1 resolves to Omni 1.2", () => {
+  assert.equal(generationModelBySlug("google/gemini-omni-1.1-flash")?.slug, "google/gemini-omni-1.2-flash");
+  assert.equal(generationModelBySlug("google/gemini-omni-1.2-flash")?.id, "omni");
 });

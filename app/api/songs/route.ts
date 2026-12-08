@@ -2,7 +2,7 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { InsufficientCreditsError } from "@/lib/billing/errors";
-import { getPickableCharacter } from "@/lib/characters/store";
+import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
 import { ndjsonResponse } from "@/lib/http/ndjson";
 import { createSongDraft, listSongDrafts, songCharacterId, songDraftFits, type SongDraft } from "@/lib/music/song-draft";
 import type { SongTakeStreamEvent } from "@/lib/music/song-take";
@@ -76,6 +76,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Couldn't make the song. Try again." }, { status: 500 });
   }
   if (characterId && !character) return Response.json({ error: "Pick a character from your library." }, { status: 400 });
+  const consentProblem = character ? characterConsentProblem(character) : null;
+  if (consentProblem) return Response.json({ error: consentProblem }, { status: 400 });
   const hasSinger = parsed.data.hasSinger || Boolean(character?.imageKey && model.referenceImages);
 
   return ndjsonResponse(async (send) => {

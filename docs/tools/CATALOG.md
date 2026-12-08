@@ -285,7 +285,7 @@ Spends credits. Long-running. Needs approval at 200 credits or more.
 Use when:
 - Their character should act a script out, full body: props, places, pratfalls, a funny or cartoon skit, not a talking head.
 - Each [note in brackets] says what the character does, and steers every sentence up to the next note. Notes are never read. Write one note per beat, then the line spoken over it.
-- Every beat is filmed on Kling from the character's pictures. The character's voice reads the script in one take, and each shot runs while its line is heard, so the voice sets the length.
+- Every beat is filmed from the character's pictures, on Kling unless model picks another footage model. The character's voice reads the script in one take, and each shot runs while its line is heard, so the voice sets the length.
 - Pass characterId. It must be a saved character with a picture and a voice.
 - Skits are drawn by default: a photo character is drawn as a retro cartoon, and a character that's already drawn keeps its look. presetId picks another look, or own for the pictures as they are.
 - 4 to 8 beats is a good skit. Every beat is filmed, so beats are the cost.
@@ -307,6 +307,7 @@ Inputs:
 | presetId | no | The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art, ultra-realism: draw the character in that look first. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
+| model | no | Footage model id from list_models. Overrides the model the tier would pick. Check its clip lengths, reference-picture support, and price in list_models first. |
 | visualDirection | no | Look and shot notes, at most 600 characters. |
 
 Examples:
@@ -1019,6 +1020,7 @@ Long-running.
 
 Use when:
 - They asked to keep a person for later videos.
+- Ask first whether the person pictured is them or agreed to appear. Only then pass pictureConsent true.
 - imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. designed uses a generatedVoiceId from design_voice.
 - Then add more pictures, clips, and looks with character_add_media and character_add_look.
 
@@ -1032,6 +1034,7 @@ Inputs:
 | --- | --- | --- |
 | name | yes | Name they will recognize. |
 | imageKey | yes | Upload key of the character's picture. |
+| pictureConsent | yes | Required. true only after the person told you, in this conversation, that they are the one pictured or that the person shown agreed to appear. Ask them; never assume it. |
 | imagePrompt | no | The prompt that made the picture, if you have it. |
 | voiceMode | no | none keeps them silent. designed needs generatedVoiceId. Defaults to none. |
 | generatedVoiceId | no | Id from design_voice. Required when voiceMode is designed. |
