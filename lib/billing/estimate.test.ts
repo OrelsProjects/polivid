@@ -42,17 +42,21 @@ test("stitched modes price the filmed segment seconds", () => {
 });
 
 test("lyrics prices one song plus the filmed clips", () => {
-  const picture = videoJobCredits({ mode: "prompt", modelId: "wan", resolution: "720p", length: 14 });
-  const song = videoJobCredits({ mode: "lyrics", modelId: "wan", resolution: "720p", length: 14 });
+  const picture = videoJobCredits({ mode: "prompt", modelId: "wan-27", resolution: "720p", length: 14 });
+  const song = videoJobCredits({ mode: "lyrics", modelId: "wan-27", resolution: "720p", length: 14 });
+  // Wan 2.7 can't hear the song, so the singer is filmed by a pricier model that can.
   const singer = videoJobCredits({
     mode: "lyrics",
-    modelId: "wan",
+    modelId: "wan-27",
     resolution: "720p",
     length: 14,
     referenceCount: 1,
   });
   assert.ok(song > picture);
   assert.ok(singer > song);
+  // Wan 3.0 hears the song and films the singer itself, at its own price.
+  const wanSong = videoJobCredits({ mode: "lyrics", modelId: "wan", resolution: "720p", length: 14 });
+  assert.ok(videoJobCredits({ mode: "lyrics", modelId: "wan", resolution: "720p", length: 14, referenceCount: 1 }) <= wanSong);
 });
 
 test("a cut every second costs more than one long shot", () => {

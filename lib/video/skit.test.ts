@@ -255,6 +255,7 @@ test("a skit speaks by what its model can do", () => {
   assert.equal(skitSpeechFor({ audio: false }), "mouthed");
   assert.equal(skitSpeechFor(generationModelBySlug("google/gemini-omni-1.2-flash")), "aloud");
   assert.equal(skitSpeechFor(generationModelBySlug("bytedance/seedance-2.5")), "reference");
+  assert.equal(skitSpeechFor(generationModelBySlug("alibaba/wan-3.0")), "reference");
 });
 
 test("a skit from the connector passes the request schema with only a placeholder length and its plan", () => {

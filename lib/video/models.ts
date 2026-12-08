@@ -109,6 +109,7 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     audio: true,
     referenceImages: true,
     inputs: ["text", "image", "video", "audio"],
+    referenceAudio: true,
   },
   {
     id: "wan-27",
