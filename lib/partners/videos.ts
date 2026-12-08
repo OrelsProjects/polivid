@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { publicAppUrl, signAssetToken } from "@/lib/editor/asset-token";
 import { creditsForToolInput } from "@/lib/tools/tool-credits";
 import { videoJobCredits } from "@/lib/billing/estimate";
-import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
+import { getPickableCharacter } from "@/lib/characters/store";
 import { CreateVideoError, queueVideoFromInput } from "@/lib/video/create-request";
 import { resolveModeTier } from "@/lib/video/modes";
 import { skitCharacterProblem, skitCuts, skitLookOf, skitMayDrawCharacter } from "@/lib/video/skit";
@@ -91,8 +91,6 @@ const checkSkitCharacter = async (userId: string, input: PartnerVideoInput) => {
   if (input.kind !== "skit") return;
   const character = await getPickableCharacter(userId, input.characterId);
   if (!character) throw new PartnerError("not_found", "That character wasn't found, or has no picture yet.");
-  const consentProblem = characterConsentProblem(character);
-  if (consentProblem) throw new PartnerError("invalid", consentProblem);
   const problem = skitCharacterProblem(character);
   if (problem) throw new PartnerError("invalid", problem);
 };

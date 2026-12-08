@@ -134,7 +134,6 @@ export const assetTools = [
     summary: "Save a character from a picture and an optional designed voice. Does not spend credits.",
     whenToUse: [
       "They asked to keep a person for later videos.",
-      "Ask first whether the person pictured is them or agreed to appear. Only then pass pictureConsent true.",
       "imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. designed uses a generatedVoiceId from design_voice.",
       "Then add more pictures, clips, and looks with character_add_media and character_add_look.",
     ],
@@ -145,11 +144,6 @@ export const assetTools = [
     inputSchema: z.object({
       name: z.string().trim().min(2).max(MAX_CHARACTER_NAME).describe("Name they will recognize."),
       imageKey: picture("Upload key of the character's picture."),
-      pictureConsent: z
-        .literal(true)
-        .describe(
-          "Required. true only after the person told you, in this conversation, that they are the one pictured or that the person shown agreed to appear. Ask them; never assume it.",
-        ),
       imagePrompt: z.string().trim().max(MAX_IMAGE_PROMPT).optional().describe("The prompt that made the picture, if you have it."),
       voiceMode: z.enum(["none", "designed"]).optional().describe("none keeps them silent. designed needs generatedVoiceId. Defaults to none."),
       generatedVoiceId: z.string().trim().min(1).optional().describe("Id from design_voice. Required when voiceMode is designed."),

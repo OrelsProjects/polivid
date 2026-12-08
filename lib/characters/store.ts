@@ -24,15 +24,6 @@ export interface ProfileInput {
   pictureConsent?: unknown;
 }
 
-/** Every character needs it: the person shown is the owner, or agreed to appear. */
-export const CHARACTER_CONSENT_ERROR =
-  "Confirm the person in the pictures is you, or agreed to appear in your videos. Tick the consent box on the character.";
-
-const consentGiven = (value: unknown) => value === true || value === "yes";
-
-/** Null when the character may be used, else what's missing. */
-export const characterConsentProblem = (row: { consentAt: Date | null }) => (row.consentAt ? null : CHARACTER_CONSENT_ERROR);
-
 const textOrNull = (value: unknown, max: number) => {
   if (typeof value !== "string") return undefined;
   const trimmed = value.trim().slice(0, max);
@@ -48,7 +39,7 @@ export const profileData = (input: ProfileInput) => {
   if (personality !== undefined) data.personality = personality;
   const speakingStyle = textOrNull(input.speakingStyle, MAX_SPEAKING_STYLE);
   if (speakingStyle !== undefined) data.speakingStyle = speakingStyle;
-  if (consentGiven(input.pictureConsent)) data.consentAt = new Date();
+  if (input.pictureConsent === true || input.pictureConsent === "yes") data.consentAt = new Date();
   if (input.pictureConsent === false) data.consentAt = null;
   return data;
 };
@@ -233,7 +224,6 @@ export const createCharacter = async (
     files?: { bytes: Uint8Array; type: string; name: string }[];
   } & ProfileInput,
 ) => {
-  if (!consentGiven(input.pictureConsent)) throw new Error(CHARACTER_CONSENT_ERROR);
   const fields = parseCharacterFields({ ...input, requireImage: true });
   const imageKey = ownedImageKey(userId, fields.imageKey);
   const count = await db.character.count({ where: { userId } });

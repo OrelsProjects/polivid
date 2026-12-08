@@ -34,6 +34,7 @@ import {
   skitLookOf,
   skitLookPreset,
   skitShotPrompt,
+  skitSpeechFor,
   type SkitDrawnLook,
 } from "./skit";
 import { isDrawnPicture } from "./skit-look";
@@ -337,6 +338,7 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
             direction: input.visualDirection,
             look: lookPreset,
             planned: plan?.[index] ?? null,
+            speech: skitSpeechFor(model),
           }),
         );
   const spokenBeats =

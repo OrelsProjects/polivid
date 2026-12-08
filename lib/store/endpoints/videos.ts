@@ -29,6 +29,8 @@ export type ShotPlanBody = {
   format?: "9:16" | "1:1" | "16:9";
   visualDirection?: string;
   presetId?: string;
+  /** Footage model id. Leave it out to use the tier's model. */
+  model?: string;
 };
 export type ShotPlan = {
   cuts: { seconds: number; camera: string; filmSec: number; images?: number[] }[];

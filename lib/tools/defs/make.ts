@@ -301,7 +301,7 @@ export const makeTools = [
     whenToUse: [
       "Their character should act a script out, full body: props, places, pratfalls, a funny or cartoon skit, not a talking head.",
       "Each [note in brackets] says what the character does, and steers every sentence up to the next note. Notes are never read. Write one note per beat, then the line spoken over it.",
-      "Every beat is filmed from the character's pictures, on Kling unless model picks another footage model. The character's voice reads the script in one take, and each shot runs while its line is heard, so the voice sets the length.",
+      "Every beat is filmed from the character's pictures, on Kling unless model picks another footage model. The character says each line on camera in their own voice, mouth matched to the words, and each shot runs while its line is heard, so the voice sets the length.",
       "Pass characterId. It must be a saved character with a picture and a voice.",
       "Skits are drawn by default: a photo character is drawn as a retro cartoon, and a character that's already drawn keeps its look. presetId picks another look, or own for the pictures as they are.",
       "4 to 8 beats is a good skit. Every beat is filmed, so beats are the cost.",
@@ -320,7 +320,7 @@ export const makeTools = [
           z.object({
             shot: z.string().trim().min(1).max(MAX_SKIT_SHOT).describe("The full shot the video model films for this beat."),
             seconds: z.number().int().min(1).max(30).describe("The plan's estimate of how long the shot runs, used for the price. The voice sets the real length."),
-            sound: z.string().trim().max(MAX_SKIT_SOUND).optional().default("").describe("One sound effect for this shot, or empty for silence under the voice."),
+            sound: z.string().trim().max(MAX_SKIT_SOUND).optional().default("").describe("One sound effect for this shot, or empty for none."),
             hold: z
               .number()
               .min(0)

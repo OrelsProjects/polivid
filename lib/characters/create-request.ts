@@ -7,7 +7,6 @@ import { createCharacter } from "./store";
 const Schema = z.object({
   name: z.string().trim().min(2).max(MAX_CHARACTER_NAME),
   imageKey: z.string().trim().min(1),
-  pictureConsent: z.literal(true, { error: () => "Confirm the person in the picture is them, or agreed to appear." }),
   imagePrompt: z.string().trim().max(MAX_IMAGE_PROMPT).optional().default(""),
   voiceMode: z.enum(["none", "designed"]).optional().default("none"),
   generatedVoiceId: z.string().trim().optional().default(""),

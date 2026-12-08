@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { requireCredits } from "@/lib/billing/credits";
-import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
+import { getPickableCharacter } from "@/lib/characters/store";
 import { mergeCharacterPictures } from "@/lib/characters/reference";
 import { characterNote, pickReferenceKeys } from "@/lib/characters/media";
 import { mediaView } from "@/lib/characters/store";
@@ -39,8 +39,6 @@ export const resolveProductionCharacter = async (userId: string, choice: string,
   }
   const character = await getPickableCharacter(userId, choice);
   if (!character) throw new Error("Pick a character that has a picture.");
-  const consentProblem = characterConsentProblem(character);
-  if (consentProblem) throw new Error(consentProblem);
   const look = lookId ? character.looks.find((item) => item.id === lookId) : null;
   if (lookId && !look) throw new Error("That look isn't on this character.");
   return {

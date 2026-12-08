@@ -5,7 +5,7 @@ import { improveNarration } from "@/lib/ai/improve";
 import { polishPresetFragment } from "@/lib/ai/polish-preset";
 import { MAX_IMAGE_PROMPT } from "@/lib/characters/constants";
 import { spendCharacterCredit } from "@/lib/characters/spend";
-import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
+import { getPickableCharacter } from "@/lib/characters/store";
 import { STORYBOARD_FRAME_CREDITS, MAX_STORYBOARD_SCENES, MIN_STORYBOARD_SCENES } from "@/lib/coach/storyboard";
 import { generateImage } from "@/lib/images/generate";
 import { PlanShotsError, planShotsFromInput } from "@/lib/video/plan-shots";
@@ -75,8 +75,6 @@ export const makeStoryboardHandler: ToolHandler = async (input, ctx) => {
     requestedCharacter !== STUDIO_VOICE_ID
   ) {
     const character = await getPickableCharacter(ctx.userId, requestedCharacter).catch(() => null);
-    const consentProblem = character ? characterConsentProblem(character) : null;
-    if (consentProblem) return { error: consentProblem };
     if (character) {
       const lookId = text(row.characterLookId);
       const look = lookId ? character.looks.find((item) => item.id === lookId) : null;

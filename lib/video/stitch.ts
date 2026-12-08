@@ -260,3 +260,40 @@ export const muteClip = async (clip: Uint8Array) => {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
 };
+
+/**
+ * The video with its own sound replaced by these sounds, each starting at its time. Everything
+ * else is silent. With no sounds the video comes back silent.
+ */
+export const layAudioAt = async (video: Uint8Array, sounds: readonly { bytes: Uint8Array; atSec: number }[]) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-sfx-"));
+  try {
+    const input = path.join(dir, "video.mp4");
+    const output = path.join(dir, "with-sound.mp4");
+    await writeFile(input, video);
+    const probe = await probeFile(input);
+    const duration = Math.max(0.1, probe.durationSec).toFixed(3);
+    const files = await Promise.all(
+      sounds.map(async (sound, index) => {
+        const file = path.join(dir, `sound-${index}.mp3`);
+        await writeFile(file, sound.bytes);
+        return file;
+      }),
+    );
+    const silence = `anullsrc=channel_layout=stereo:sample_rate=44100:d=${duration}`;
+    const delayed = sounds.map((sound, index) => {
+      const ms = Math.max(0, Math.round(sound.atSec * 1000));
+      return `[${index + 1}:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[s${index}]`;
+    });
+    const mix = `[bed]${sounds.map((_, index) => `[s${index}]`).join("")}amix=inputs=${sounds.length + 1}:duration=first:normalize=0[a]`;
+    const filter = [`${silence}[bed]`, ...delayed, mix].join(";");
+    await execFileAsync(
+      "ffmpeg",
+      ["-y", "-i", input, ...files.flatMap((file) => ["-i", file]), "-filter_complex", filter, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-t", duration, output],
+      { timeout: TIMEOUT_MS },
+    );
+    return new Uint8Array(await readFile(output));
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+};

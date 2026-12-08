@@ -21,6 +21,7 @@ import {
   skitPlanProblem,
   skitSeconds,
   skitShotPrompt,
+  skitSpeechFor,
 } from "./skit";
 import { CREATE_TOOLS } from "./tool-catalog";
 import { CreateVideoSchema } from "./create-schema";
@@ -78,9 +79,11 @@ test("a long script is joined down to the most beats a skit films", () => {
   assert.deepEqual(skitBeats("[only a note]", KLING), []);
 });
 
-test("a shot films the note, or acts out the line, and keeps the character's own look", () => {
+test("a shot films the note, or says and acts out the line, and keeps the character's own look", () => {
   const acted = skitShotPrompt({ beat: { say: "I never saw it coming.", show: "", pause: 0, seconds: 3 }, pictures: 3 });
-  assert.match(acted, /acts out this line, without saying it: "I never saw it coming\."/);
+  assert.match(acted, /Action: the character acts out their line as they say it\./);
+  assert.match(acted, /says this line out loud, word for word, and nothing else: "I never saw it coming\."/);
+  assert.match(acted, /face visible and turned toward the camera/);
   assert.match(acted, /Images 1-3 show the character\. Keep their exact look and art style\./);
   assert.ok(acted.includes(NO_ON_SCREEN_TEXT));
 
@@ -88,7 +91,7 @@ test("a shot films the note, or acts out the line, and keeps the character's own
   assert.match(noted, /Action: Quill slips on papers/);
   assert.match(noted, /Image 1 shows the character/);
   assert.match(noted, /Direction: Bouncy energy\./);
-  assert.doesNotMatch(noted, /Oops/, "a noted beat films the note, not the words");
+  assert.match(noted, /Action: Quill slips on papers\nThe character says this line out loud, word for word, and nothing else: "Oops\."\n/, "a noted beat films the note, and the line is said in it");
   // Nothing is added that the writer didn't give: no look, setting, mood, or style.
   assert.doesNotMatch(acted, /cartoon|realistic|cinematic|funny|comic|studio|office|lighting/i);
 });
@@ -118,7 +121,8 @@ test("a skit is priced by its shots at the tier's model", () => {
   const length = cuts.reduce((sum, cut) => sum + cut.seconds, 0);
   const credits = videoJobCredits({ mode: "skit", tier: "pro", modelSlug: pro.model!.slug, resolution: pro.resolution, length, cuts });
   const usd = pro.model!.pricePerSecond[pro.resolution]!;
-  assert.equal(credits, videoJobCredits({ mode: "prompt", modelSlug: pro.model!.slug, resolution: pro.resolution, length, cuts }));
+  // The same shots as a prompt video, plus re-voicing the lines the model says aloud.
+  assert.ok(credits > videoJobCredits({ mode: "prompt", modelSlug: pro.model!.slug, resolution: pro.resolution, length, cuts }));
   assert.ok(credits >= Math.round(usd * length * 100), `${credits} credits covers ${length}s of filming`);
   const low = resolveModeTier("skit", "low")!;
   const ultra = resolveModeTier("skit", "ultra")!;
@@ -225,15 +229,32 @@ test("an approved plan must cover every beat at lengths the model films", () => 
   assert.equal(skitPlanHasSound([{ sound: " " }]), false);
 });
 
-test("a planned shot films the plan's words, keeps nobody talking, and asks for its one sound only", () => {
+test("a planned shot films the plan's words, with the line spoken the way the model can", () => {
   const beat = { say: "Hello.", show: "waves", pause: 0, seconds: 3 };
-  const withSound = skitShotPrompt({ beat, pictures: 1, planned: { shot: "Quill bows so low he tips over.", sound: "a soft thud" } });
-  assert.match(withSound, /Action: Quill bows so low he tips over\./);
-  assert.doesNotMatch(withSound, /Action: waves/);
-  assert.match(withSound, /Nobody talks on camera/);
-  assert.match(withSound, /Sound: only this sound effect, at the moment it happens: a soft thud\. No music, no speech/);
-  assert.doesNotMatch(skitShotPrompt({ beat, pictures: 1, planned: { shot: "Quill bows.", sound: "" } }), /Sound:/);
+  const planned = { shot: "Quill bows so low he tips over.", sound: "a soft thud" };
+  const aloud = skitShotPrompt({ beat, pictures: 1, planned, speech: "aloud" });
+  assert.match(aloud, /Action: Quill bows so low he tips over\./);
+  assert.doesNotMatch(aloud, /Action: waves/);
+  assert.match(aloud, /says this line out loud, word for word, and nothing else: "Hello\."/);
+  assert.match(aloud, /Sound: the line, and only this sound effect at the moment it happens: a soft thud\. No music, no other voices\./);
+  assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: "Quill bows.", sound: "" } }), /Sound: only the line\./);
+
+  const synced = skitShotPrompt({ beat, pictures: 1, planned, speech: "reference" });
+  assert.match(synced, /reference audio is the character saying their line\. Lip-sync precisely/);
+  assert.doesNotMatch(synced, /Sound:|"Hello\."/, "the model hears the line rather than reading it, and its sound is not used");
+
+  const mouthed = skitShotPrompt({ beat, pictures: 1, planned, speech: "mouthed" });
+  assert.match(mouthed, /says this line as they act: "Hello\."/);
+  assert.doesNotMatch(mouthed, /Sound:/);
   assert.match(skitShotPrompt({ beat, pictures: 1, planned: { shot: " ", sound: "" } }), /Action: waves/, "an empty planned shot falls back to the note");
+});
+
+test("a skit speaks by what its model can do", () => {
+  assert.equal(skitSpeechFor({ audio: true, referenceAudio: true }), "reference");
+  assert.equal(skitSpeechFor({ audio: true }), "aloud");
+  assert.equal(skitSpeechFor({ audio: false }), "mouthed");
+  assert.equal(skitSpeechFor(generationModelBySlug("google/gemini-omni-1.2-flash")), "aloud");
+  assert.equal(skitSpeechFor(generationModelBySlug("bytedance/seedance-2.5")), "reference");
 });
 
 test("a skit from the connector passes the request schema with only a placeholder length and its plan", () => {

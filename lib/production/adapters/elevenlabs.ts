@@ -328,6 +328,13 @@ export const sfxGenerationBody = (request: { prompt: string; durationSec?: numbe
   model_id: "eleven_text_to_sound_v2" as const,
 });
 
+/** One sound effect from ElevenLabs. Throws rather than falling back to a placeholder tone. */
+export const elevenSoundEffect = async (prompt: string, durationSec: number, idempotencyKey: string) => {
+  const { bytes } = await postAudio("/v1/sound-generation", sfxGenerationBody({ prompt, durationSec }), idempotencyKey);
+  if (bytes.byteLength === 0) throw new Error("ElevenLabs returned no sound.");
+  return bytes;
+};
+
 export const createElevenSfxAdapter = (): MediaAdapter => ({
   id: "eleven-sfx",
   estimate: (request) => (request.durationSec ?? 2) * (capabilityById("sfx-eleven")?.pricing.usd ?? 0.01),

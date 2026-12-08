@@ -567,6 +567,8 @@ export function Generator({
           format,
           visualDirection,
           presetId,
+          // The plan is priced and timed for the model that will film it.
+          ...(usesVideoModel ? { model: selectedModel } : {}),
           ...(skitAutoLength ? {} : { length: activeLength }),
         }).unwrap();
         setSkitPlan({ key: skitPlanKey, plan });
@@ -592,6 +594,7 @@ export function Generator({
           format,
           referenceCount: referenceKeys.length,
           songReady: Boolean(approvedTake),
+          ...(usesVideoModel ? { model: selectedModel } : {}),
           ...(songFirst
             ? {}
             : {
@@ -1429,7 +1432,7 @@ export function Generator({
             </label>
             <span className="text-xs text-muted-foreground">
               {skitMode && skitAutoLength
-                ? "The voice sets the length: it reads the script in one take, and each shot runs while its line is heard. Pauses in the script add time."
+                ? "The voice sets the length: the character says each line on camera, in their own voice, and each shot runs while its line is heard. Pauses in the script add time."
                 : skitMode
                   ? `The voice sets the length. The plan adds pauses after lines to reach about ${activeLength} seconds.`
                 : customLength !== "" && !isVideoLength(Number(customLength))

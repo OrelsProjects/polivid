@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 import { probeFile } from "@/lib/production/review/ffmpeg";
-import { lastFrameDataUrl, assembleSongVideo, stitchClips } from "./stitch";
+import { lastFrameDataUrl, assembleSongVideo, layAudioAt, stitchClips } from "./stitch";
 
 const execFileAsync = promisify(execFile);
 
@@ -92,6 +92,28 @@ test("the last frame becomes a png data URL", async () => {
     const dataUrl = await lastFrameDataUrl(clip);
     assert.ok(dataUrl.startsWith("data:image/png;base64,"));
     assert.ok(dataUrl.length > 100);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("sound effects replace a clip's own sound and start at their times", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-sfx-test-"));
+  try {
+    const clip = await lavfiClip(dir, "talking.mp4", 4, false);
+    const beepFile = path.join(dir, "beep.mp3");
+    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "sine=frequency=880:duration=0.5", beepFile]);
+    const beep = new Uint8Array(await readFile(beepFile));
+    const out = await layAudioAt(clip, [{ bytes: beep, atSec: 1 }]);
+    const file = path.join(dir, "out.mp4");
+    const { writeFile } = await import("node:fs/promises");
+    await writeFile(file, out);
+    const probe = await probeFile(file);
+    assert.ok(Math.abs(probe.durationSec - 4) < 0.2);
+    const { stderr } = await execFileAsync("ffmpeg", ["-i", file, "-af", "silencedetect=n=-50dB:d=0.3", "-f", "null", "-"]);
+    // Silent until the effect at 1s, silent again after it: the clip's own tone is gone.
+    assert.match(stderr, /silence_end: 1\.0/);
+    assert.match(stderr, /silence_start: 1\.5/);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

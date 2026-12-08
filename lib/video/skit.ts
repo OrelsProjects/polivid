@@ -269,6 +269,37 @@ export const skitCharacterPrompt = (look: GenerationPreset) =>
  * look there, in their art style. A drawn look names its style too, so the scene matches the
  * character. Nothing else is added: no setting, no mood.
  */
+/**
+ * How a skit's character speaks their line on camera, by what the video model can do:
+ * - reference: the model takes the line's audio and lip-syncs to it.
+ * - aloud: the model says the line itself; its speech is then changed into the character's voice,
+ *   keeping its timing, so the mouth still matches.
+ * - mouthed: the model makes no sound, so the character mouths the line and the voice is laid on.
+ */
+export type SkitSpeech = "reference" | "aloud" | "mouthed";
+
+export const skitSpeechFor = (model: { referenceAudio?: boolean; audio: boolean } | null | undefined): SkitSpeech =>
+  model?.referenceAudio ? "reference" : model?.audio ? "aloud" : "mouthed";
+
+const FACE_VISIBLE = "Keep their face visible and turned toward the camera for most of the shot. Nobody else talks.";
+
+const speakingLines = (speech: SkitSpeech, say: string, sound: string) => {
+  if (speech === "reference") {
+    return [
+      "The reference audio is the character saying their line. Lip-sync precisely to it from the first frame: every mouth shape matches the words, and the mouth closes when the voice pauses.",
+      FACE_VISIBLE,
+    ];
+  }
+  if (speech === "mouthed") return [`The character says this line as they act: "${say}"`, FACE_VISIBLE];
+  return [
+    `The character says this line out loud, word for word, and nothing else: "${say}"`,
+    FACE_VISIBLE,
+    sound
+      ? `Sound: the line, and only this sound effect at the moment it happens: ${sound}. No music, no other voices.`
+      : "Sound: only the line. No music, no other voices or sounds.",
+  ];
+};
+
 export const skitShotPrompt = (input: {
   beat: SkitBeat;
   pictures: number;
@@ -276,6 +307,8 @@ export const skitShotPrompt = (input: {
   look?: GenerationPreset | null;
   /** The shot as the skit's plan wrote it, in place of the beat's note. */
   planned?: { shot: string; sound: string } | null;
+  /** How the line is spoken, from what the model can do. Aloud when not given. */
+  speech?: SkitSpeech;
 }) => {
   const label = input.pictures > 1 ? `Images 1-${input.pictures} show` : "Image 1 shows";
   const planned = input.planned?.shot.trim() ? input.planned : null;
@@ -285,11 +318,8 @@ export const skitShotPrompt = (input: {
       ? `Action: ${planned.shot.trim()}`
       : input.beat.show
         ? `Action: ${input.beat.show}`
-        : `Action: the character acts out this line, without saying it: "${input.beat.say}"`,
-    planned ? "Nobody talks on camera: the line is heard as a voiceover added later." : "",
-    planned?.sound.trim()
-      ? `Sound: only this sound effect, at the moment it happens: ${planned.sound.trim()}. No music, no speech, no other sounds.`
-      : "",
+        : "Action: the character acts out their line as they say it.",
+    ...speakingLines(input.speech ?? "aloud", input.beat.say, input.planned?.sound.trim() ?? ""),
     input.direction?.trim() ? `Direction: ${input.direction.trim()}` : "",
     input.look ? `Art style, for the character and the whole scene: ${input.look.promptFragment}` : "",
     input.pictures > 0 ? `${label} the character. Keep their exact look and art style.` : "",

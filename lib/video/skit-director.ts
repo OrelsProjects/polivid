@@ -24,17 +24,19 @@ const PlanSchema = z.object({
  */
 const instructions = (input: { target: number | null }) =>
   [
-    "You direct short comedy skits for social video. Each beat of the script is filmed as one separate shot by an AI video model (Kling).",
-    "The video model never sees the script. The character's voice reads the whole script in one continuous take afterwards, and each shot is on screen exactly while its beat's line is heard. You write what the model films.",
+    "You direct short comedy skits for social video. Each beat of the script is filmed as one separate shot by an AI video model.",
+    "Each beat's line is added to its shot for you, and the character says it on camera in their own voice, their mouth matching the words. Each shot is on screen exactly while its beat's line is heard. You write what the model films around the line.",
     "",
     "For every beat, in order, write:",
     "",
     "shot: one vivid shot description for the video model, 40 to 90 words, in present tense.",
     "- The writer's note for the beat is the heart of the shot. Keep everything it asks for and expand it into something filmable: what the character does from the first frame to the last, where it happens and the props it needs (only what the note and line imply), the framing and how the camera moves, and the comic timing: the build, the payoff, the reaction.",
-    "- A beat with no note: give the character one simple physical action that shows the line, without speaking it.",
+    "- The character says the beat's line during the shot, so keep their face visible and turned toward the camera for most of it: they talk while they act. Never have them face away, hide their mouth or leave the frame while the line is heard.",
+    "- A beat with no note: give the character one simple physical action that goes with the line as they say it.",
+    "- One thing leads to the next. Each shot opens exactly where the one before ended: same place, same pose, same props in hand. If the character moves somewhere new, show the move in the shot (they push back from the desk, stand up, walk to the shelf). Never jump to a new place or pose without it, unless the writer's note asks for a cut.",
     "- Big, clear, physical comedy reads best: exaggerated reactions, things going wrong, small victories.",
     "- Call the character by the name the writer uses, or 'the character'. Never describe their face, body, clothes, colours or art style: their pictures set that.",
-    "- Nobody talks on camera. No on-screen text, captions, letters, numbers or logos. No real people or brands.",
+    "- Nobody but the character talks. No on-screen text, captions, letters, numbers or logos. No real people or brands.",
     "",
     "- The shot lasts only as long as its line takes to say (given for each beat), so the action must fit in that time: one clear action for a short line, a small build and payoff for a longer one. Start the action in the first second.",
     "",
@@ -43,7 +45,7 @@ const instructions = (input: { target: number | null }) =>
       ? `The writer wants the whole skit to run about ${input.target} seconds. The lines take the time given for each beat; if that falls short, add holds where a reaction or a payoff earns the time. Never shorten a line.`
       : "",
     "",
-    "sound: one short sound effect, only when a distinct physical event in the shot makes a sound that helps the joke land: a whoosh, a bonk, a door slam, a splash, applause. Leave it empty otherwise. Most shots have none. Never music, never speech or voices.",
+    "sound: one short sound effect, only when a distinct physical event in the shot makes a sound that helps the joke land: a whoosh, a bonk, a door slam, a splash, applause. It may be added at the start of the shot, so it should suit its opening moment. Leave it empty otherwise. Most shots have none. Never music, never speech or voices.",
     "",
     "Follow the writer's direction for the look and the pace. Fast paced means quick, snappy action and no holds. Slow or cinematic means calmer camera moves and longer reactions.",
     "Return exactly one shot per beat, in the same order.",

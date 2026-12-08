@@ -56,7 +56,7 @@ import {
   type SwapOrientation,
 } from "@/lib/video/swap";
 import { LOOP_MODEL, maxLengthForMedia, STILLS_MODEL } from "@/lib/video/stills";
-import { characterConsentProblem, getPickableCharacter } from "@/lib/characters/store";
+import { getPickableCharacter } from "@/lib/characters/store";
 import { mentionsName } from "@/lib/characters/slash";
 import {
   characterNote,
@@ -272,8 +272,6 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   if (characterId !== OFF_VOICE_ID && characterId !== STUDIO_VOICE_ID) {
     const character = await getPickableCharacter(userId, characterId);
     if (!character) throw new CreateVideoError("Pick a character that has a picture.", 400);
-    const consentProblem = characterConsentProblem(character);
-    if (consentProblem) throw new CreateVideoError(consentProblem, 400);
     const skitProblem = skit ? skitCharacterProblem(character) : null;
     if (skitProblem) throw new CreateVideoError(skitProblem, 400);
     const media = character.media.map(mediaView);
@@ -613,8 +611,6 @@ interface SwapPicture {
 const savedCharacterPicture = async (userId: string, characterId: string, characterLookId: string | undefined): Promise<SwapPicture> => {
   const character = await getPickableCharacter(userId, characterId);
   if (!character) throw new CreateVideoError("Pick a character that has a picture.", 400);
-  const consentProblem = characterConsentProblem(character);
-  if (consentProblem) throw new CreateVideoError(consentProblem, 400);
   const look = characterLookId ? character.looks.find((item) => item.id === characterLookId) : null;
   if (characterLookId && !look) throw new CreateVideoError(`That look isn't on ${character.name}.`, 400);
   const [key] = pickReferenceKeys({ mainKey: character.imageKey, media: character.media.map(mediaView), lookId: look?.id, max: 1 });
