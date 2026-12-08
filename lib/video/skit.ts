@@ -277,6 +277,18 @@ export const skitCharacterPrompt = (look: GenerationPreset) =>
  */
 export type SkitSpeech = "reference" | "aloud" | "mouthed";
 
+/** An unhurried speaking pace, for a model that says the line itself at its own speed. */
+export const SPOKEN_WORDS_PER_SECOND = 2;
+/** Time around the line for the shot's action to play out. */
+export const SPOKEN_ACTION_SEC = 1;
+
+/**
+ * Seconds a shot needs when the model says the line itself: the words at an unhurried pace, the action
+ * around them, the script's pause and any hold. The shot is filmed this long and cut once the line is done.
+ */
+export const spokenShotSeconds = (say: string, pause = 0, hold = 0) =>
+  countWords(say) / SPOKEN_WORDS_PER_SECOND + SPOKEN_ACTION_SEC + pause + hold;
+
 export const skitSpeechFor = (
   model: { referenceAudio?: boolean; audio: boolean; noFrameWithReferences?: boolean } | null | undefined,
 ): SkitSpeech =>

@@ -6,6 +6,7 @@ import { resolveModeTier, VIDEO_MODES, videoModeById } from "./modes";
 import { NO_ON_SCREEN_TEXT } from "./on-screen-text";
 import { spokenScript } from "./script-markup";
 import {
+  spokenShotSeconds,
   DEFAULT_SKIT_LOOK,
   MAX_SKIT_BEATS,
   SKIT_LOOKS,
@@ -265,6 +266,9 @@ test("a skit speaks by what its model can do", () => {
   assert.equal(skitSpeechFor(generationModelBySlug("bytedance/seedance-2.5")), "reference");
   // Wan takes audio, but not alongside the start frame each shot needs, so it reads the line.
   assert.equal(skitSpeechFor(generationModelBySlug("alibaba/wan-3.0")), "aloud");
+  // A model that says the line itself gets the time to say it unhurried and act around it, pauses and holds included.
+  assert.equal(spokenShotSeconds("Try to aim for two thousand words in your next article."), 11 / 2 + 1);
+  assert.equal(spokenShotSeconds("Hi there.", 0.5, 2), 2 / 2 + 1 + 0.5 + 2);
   assert.equal(skitSpeechFor({ audio: true, referenceAudio: true, noFrameWithReferences: true }), "aloud");
 });
 

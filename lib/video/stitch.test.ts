@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 import { probeFile } from "@/lib/production/review/ffmpeg";
-import { lastFrameDataUrl, assembleSongVideo, layAudioAt, normalizeLoudness, stitchClips } from "./stitch";
+import { lastFrameDataUrl, assembleSongVideo, layAudioAt, lineEndsAt, normalizeLoudness, shownToFinishLine, speechGaps, stitchClips } from "./stitch";
 
 const execFileAsync = promisify(execFile);
 
@@ -137,6 +137,38 @@ test("a quiet video is brought up to social loudness, and a silent one is left a
 
     const silent = await lavfiClip(dir, "silent.mp4", 2, true);
     assert.equal(await normalizeLoudness(silent), silent);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("a line is found ending at the first pause from its planned end, so a pause inside it doesn't cut it", () => {
+  const gaps = speechGaps("silence_start: 1.1\nsilence_end: 1.5\nsilence_start: 3.2\nsilence_end: 3.9\nsilence_start: 4.6\n");
+  assert.deepEqual(gaps, [[1.1, 1.5], [3.2, 3.9], [4.6, null]]);
+  assert.equal(lineEndsAt(gaps, 2.1), 3.2, "the pause at 1.1s is mid-line");
+  assert.equal(lineEndsAt(gaps, 3.5), 3.2, "already in the pause after the line");
+  assert.equal(lineEndsAt(speechGaps("silence_start: 1.1\nsilence_end: 1.5\n"), 2.1), null, "no pause after it: the line runs to the end");
+});
+
+test("a shot is kept on screen until the model has finished saying its line, never past the clip", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-line-test-"));
+  try {
+    const clip = async (name: string, speakFor: number) => {
+      const file = path.join(dir, name);
+      await execFileAsync("ffmpeg", [
+        "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=10:duration=5",
+        "-f", "lavfi", "-i", "sine=frequency=300:duration=5", "-af", `volume=enable='gt(t,${speakFor})':volume=0`,
+        "-pix_fmt", "yuv420p", "-shortest", file,
+      ]);
+      return new Uint8Array(await readFile(file));
+    };
+    const slow = await clip("slow.mp4", 3.2);
+    const kept = await shownToFinishLine(slow, 2.5, 5);
+    assert.ok(kept > 3.2 && kept < 3.8, `${kept}s keeps the line that ran past 2.5s`);
+    assert.equal(await shownToFinishLine(slow, 4, 5), 4, "a line done early keeps its planned length");
+    assert.equal(await shownToFinishLine(await clip("long.mp4", 9), 2.5, 5), 5, "a line still going at the end keeps the whole clip");
+    const silent = await lavfiClip(dir, "silent.mp4", 2, true);
+    assert.equal(await shownToFinishLine(silent, 1.5, 2), 1.5);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

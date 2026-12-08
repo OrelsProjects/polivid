@@ -493,6 +493,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
               shot: shot.shot,
               sound: shot.sound,
               hold: shot.hold,
+              ...(typeof shot.seconds === "number" ? { seconds: shot.seconds } : {}),
               ...(typeof shot.soundAt === "number" ? { soundAt: shot.soundAt } : {}),
             })),
           }

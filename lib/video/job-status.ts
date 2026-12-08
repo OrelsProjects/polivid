@@ -167,7 +167,7 @@ export interface JobInputFields {
   /** Several clips run on from one another. Null leaves it to the mode. */
   smoothTransitions: boolean | null;
   /** A skit's approved plan: each beat's full shot and its sound. Empty when it wasn't planned. */
-  skitPlan: { shot: string; sound: string; soundAt?: number; hold: number }[];
+  skitPlan: { shot: string; sound: string; seconds?: number; soundAt?: number; hold: number }[];
   /** Character swap: re-voice the speech in the character's voice. */
   characterVoice: boolean;
   /**
@@ -303,6 +303,9 @@ export const readJobInput = (input: unknown): JobInputFields => {
                 shot: (shot as { shot: string }).shot,
                 sound: typeof (shot as { sound?: unknown }).sound === "string" ? (shot as { sound: string }).sound : "",
                 hold: typeof (shot as { hold?: unknown }).hold === "number" ? Math.max(0, (shot as { hold: number }).hold) : 0,
+                ...(typeof (shot as { seconds?: unknown }).seconds === "number" && (shot as { seconds: number }).seconds > 0
+                  ? { seconds: (shot as { seconds: number }).seconds }
+                  : {}),
                 ...(typeof (shot as { soundAt?: unknown }).soundAt === "number"
                   ? { soundAt: Math.max(0, (shot as { soundAt: number }).soundAt) }
                   : {}),

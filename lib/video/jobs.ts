@@ -65,7 +65,7 @@ export interface VideoJobInput {
   /** Several clips run on from one another. Unset leaves it to the mode. */
   smoothTransitions?: boolean;
   /** A skit's approved plan: each beat's full shot, its sound, and any silent hold after its line. */
-  skitPlan?: { shot: string; sound: string; soundAt?: number; hold?: number }[];
+  skitPlan?: { shot: string; sound: string; seconds?: number; soundAt?: number; hold?: number }[];
   /** Character swap: re-voice the speech in the character's voice. */
   characterVoice?: boolean;
   /** Character swap: every character swapped in, in the order of their pictures. */
@@ -154,6 +154,7 @@ export const createQueuedVideoJob = async (userId: string, input: VideoJobInput)
                 shot: shot.shot,
                 sound: shot.sound,
                 hold: shot.hold ?? 0,
+                ...(typeof shot.seconds === "number" ? { seconds: shot.seconds } : {}),
                 ...(typeof shot.soundAt === "number" ? { soundAt: shot.soundAt } : {}),
               })),
             } : {}),

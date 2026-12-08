@@ -240,6 +240,57 @@ const stitchArgs = (files: string[], probes: MediaProbe[], output: string, showF
   return args;
 };
 
+/** The silent stretches in a clip's sound, as [start, end] seconds. A stretch still running at the end has end null. */
+const silences = async (clip: Uint8Array, noiseDb: number, minSec: number) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-silence-"));
+  try {
+    const input = path.join(dir, "clip.mp4");
+    await writeFile(input, clip);
+    const probe = await probeFile(input).catch(() => null);
+    if (!probe?.hasAudio) return null;
+    const { stderr } = await execFileAsync(
+      "ffmpeg",
+      ["-i", input, "-vn", "-af", `silencedetect=n=${noiseDb}dB:d=${minSec}`, "-f", "null", "-"],
+      { timeout: 60_000 },
+    );
+    return speechGaps(stderr);
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+};
+
+/** Reads ffmpeg silencedetect output into [start, end] pairs. A stretch still running at the end has end null. */
+export const speechGaps = (log: string) => {
+  const gaps: [number, number | null][] = [];
+  for (const match of log.matchAll(/silence_(start|end): (-?[\d.]+)/g)) {
+    const at = Math.max(0, Number(match[2]));
+    if (match[1] === "start") gaps.push([at, null]);
+    else if (gaps.length > 0 && gaps[gaps.length - 1]![1] === null) gaps[gaps.length - 1]![1] = at;
+  }
+  return gaps;
+};
+
+/**
+ * Where the clip's spoken line ends: the first pause still going at `notBefore`, or starting after it, so a
+ * line that runs past its planned end is kept whole and one already done ends where it did. Null when
+ * there's no pause before the clip ends.
+ */
+export const lineEndsAt = (gaps: readonly [number, number | null][], notBefore: number) =>
+  gaps.find(([start, end]) => start >= notBefore || end === null || end > notBefore)?.[0] ?? null;
+
+/**
+ * How long to show a shot whose model said the line itself: at least `planned`, and long enough to
+ * finish the line plus a short breath, never longer than the clip. Falls back to `planned` when the
+ * sound can't be read.
+ */
+export const shownToFinishLine = async (clip: Uint8Array, planned: number, filmed: number) => {
+  const gaps = await silences(clip, -35, 0.35).catch(() => null);
+  if (!gaps) return planned;
+  const end = lineEndsAt(gaps, Math.max(0, planned - 0.4));
+  const kept = end === null ? filmed : end + 0.25;
+  return Math.min(filmed, Math.max(planned, Math.round(kept * 100) / 100));
+};
+
 /**
  * The same clip with its sound turned all the way down. The audio track stays, silent, so clips
  * join the same way whether or not they keep their sound.

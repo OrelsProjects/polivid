@@ -34,10 +34,10 @@ import { mediaSeconds, talkingHeadAudioKey, talkingHeadAudioUrl, talkingHeadSpee
 import { AUTO_PRESET_ID, withVisualStyle } from "./presets";
 import { filmSecondsFor } from "./shot-plan";
 import { isStitchedMode, planSegments, readStitchPlan, segmentMediaKey } from "./segments";
-import { assembleSongVideo, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, sliceSong, stitchClips } from "./stitch";
+import { assembleSongVideo, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, shownToFinishLine, sliceSong, stitchClips } from "./stitch";
 import { elevenSoundEffect } from "@/lib/production/adapters/elevenlabs";
 import { continuationPrompt, usesSmoothTransitions } from "./transitions";
-import { skitBeats, skitPlanHasSound, skitSpeechFor, skitVoiceLines, type SkitSpeech } from "./skit";
+import { skitBeats, skitPlanHasSound, spokenShotSeconds, skitSpeechFor, skitVoiceLines, type SkitSpeech } from "./skit";
 import { voiceBeatTimings } from "./beat-text";
 import { writeBeats } from "./beats";
 import { composeCaptions } from "./compose/captions";
@@ -369,7 +369,7 @@ const filmWithModel = async (userId: string, jobId: string, input: JobInput) => 
   if (skitVoice) {
     const filmed = saved?.segments.length === skitVoice.spans.length
       ? saved.segments
-      : skitVoice.spans.map((span) => filmSecondsFor(Math.ceil(span), model.durations));
+      : skitVoice.spans.map((span, index) => filmSecondsFor(Math.ceil(skitShotSeconds(input, model, skitVoice, span, index)), model.durations));
     await filmSegments(userId, jobId, input, prepared, filmed, skitVoice.audio, skitVoice.spans);
     return;
   }
@@ -410,12 +410,12 @@ const skitVoiceFor = async (userId: string, jobId: string, input: JobInput, prep
   const beats = skitBeats(input.prompt, durations);
   if (beats.length === 0) return null;
   const job = await db.videoJob.findUnique({ where: { id: jobId }, select: { artifacts: true } });
+  const said = prepared.spokenBeats?.length === beats.length ? prepared.spokenBeats : beats.map((beat) => beat.say);
   const keptSpans = readVoiceSpans(job?.artifacts);
   if (keptSpans.length === beats.length) {
     const kept = await readVideoMedia(skitVoiceKey(jobId));
-    if (kept) return { audio: kept, spans: keptSpans };
+    if (kept) return { audio: kept, spans: keptSpans, said, pauses: beats.map((beat) => beat.pause) };
   }
-  const said = prepared.spokenBeats?.length === beats.length ? prepared.spokenBeats : beats.map((beat) => beat.say);
   const lines = skitVoiceLines(
     beats.map((beat, index) => ({ ...beat, say: said[index] ?? beat.say })),
     input.skitPlan,
@@ -426,7 +426,25 @@ const skitVoiceFor = async (userId: string, jobId: string, input: JobInput, prep
   const current =
     job?.artifacts && typeof job.artifacts === "object" && !Array.isArray(job.artifacts) ? (job.artifacts as Record<string, unknown>) : {};
   await db.videoJob.update({ where: { id: jobId }, data: { artifacts: { ...current, voiceSpans: voice.spans } } });
-  return voice;
+  return { ...voice, said, pauses: beats.map((beat) => beat.pause) };
+};
+
+/**
+ * Seconds to film a skit's shot. A model that says the line itself films as long as the plan gave it,
+ * or as long as an unhurried read and the action take, and never shorter than the character's own reading.
+ * Otherwise the reading sets it.
+ */
+const skitShotSeconds = (
+  input: JobInput,
+  model: { audio: boolean },
+  voice: { said: readonly string[]; pauses: readonly number[] },
+  span: number,
+  index: number,
+) => {
+  if (!model.audio) return span;
+  const plan = input.skitPlan?.length === voice.said.length ? input.skitPlan[index] : undefined;
+  const needs = plan?.seconds ?? spokenShotSeconds(voice.said[index] ?? "", voice.pauses[index] ?? 0, plan?.hold ?? 0);
+  return Math.max(span, needs);
 };
 
 /** Tells the video model how much of a shot is used, when it's filmed longer than it's shown. */
@@ -1314,7 +1332,10 @@ const filmSegments = async (
   showFor?: number[],
 ) => {
   const beats = prepared.beats.length === segments.length ? prepared.beats : segments.map(() => prepared.prompt);
-  const shown = showFor?.length === segments.length ? showFor : segments;
+  // A shot whose model says the line itself is kept on screen until the line is done, so this can grow.
+  const shown = [...(showFor?.length === segments.length ? showFor : segments)];
+  // Where each line sits in the character's own reading, which a shot's length no longer follows.
+  const read = [...shown];
   await db.videoJob.update({
     where: { id: jobId },
     data: {
@@ -1366,21 +1387,25 @@ const filmSegments = async (
       duration: segments[index]!,
       // A clip that runs on from the last one is told so, and starts on that clip's last frame.
       prompt: (() => {
-        const timed = shownFor(beats[index] ?? prepared.prompt, showFor ? shown[index] : undefined, segments[index]!);
-        // A model that says the line itself is told when to be done, so the line isn't cut off.
+        // A model that says the line itself takes the whole clip, at its own pace: the shot is cut once the
+        // line is done. Any other shot is told how much of it is used.
         const shot =
           showFor && speaksInClip(skitSpeechOf(input))
-            ? `${timed}\nTIMING: the line is said in full by ${Math.max(0.5, shown[index]! - 0.3).toFixed(1)}s.`
-            : timed;
+            ? `${beats[index] ?? prepared.prompt}\nTIMING: say the line at a natural, unhurried pace. There is time for all of it and the action.`
+            : shownFor(beats[index] ?? prepared.prompt, showFor ? shown[index] : undefined, segments[index]!);
         return index > 0 && lastFrame ? continuationPrompt(shot) : shot;
       })(),
       startFrame: index === 0 ? prepared.imageDataUrl : lastFrame,
       ...(speech && skitSpeechOf(input) === "reference"
-        ? { lineAudio: await lineAudioReference(jobId, index, speech, shotStarts(shown)[index] ?? 0, segments[index]!) }
+        ? { lineAudio: await lineAudioReference(jobId, index, speech, shotStarts(read)[index] ?? 0, segments[index]!) }
         : {}),
     });
     // A skit keeps a clip's sound where the model spoke the line inside it, to re-voice it.
     clipBytes.push(keepsClipSound(input) ? clip.bytes : await muteClip(clip.bytes));
+    // The model speaks at its own pace, so the shot is cut where its line ends, not where the reading did.
+    if (showFor && speaksInClip(skitSpeechOf(input))) {
+      shown[index] = await shownToFinishLine(clip.bytes, shown[index]!, segments[index]!);
+    }
     // With smooth transitions off, each clip is its own shot and starts fresh, so it can cut to a new
     // scene.
     // A clip cut short is picked up from the frame it's cut on.

@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { hasOpenRouterKey, MODEL, openrouter } from "@/lib/ai/openrouter";
 import { filmSecondsFor } from "./shot-plan";
-import { MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND, skitBeats, type SkitBeat, type SkitPlanShot } from "./skit";
+import { MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND, skitBeats, spokenShotSeconds, type SkitBeat, type SkitPlanShot } from "./skit";
 import { countWords, WORDS_PER_SECOND } from "./stills";
 
 export class SkitPlanError extends Error {}
@@ -65,9 +65,15 @@ const instructions = (input: { target: number | null }) =>
 /** Seconds a beat's line takes to say, about, before the voice is read. */
 const sayingSeconds = (say: string) => Math.max(1, Math.ceil(countWords(say) / WORDS_PER_SECOND));
 
-/** The length a shot is filmed and priced at: its line, the script's pause after it, and its hold. */
-const plannedSeconds = (beat: SkitBeat, hold: number, durations: readonly number[]) =>
-  filmSecondsFor(Math.ceil(countWords(beat.say) / WORDS_PER_SECOND + beat.pause + hold), durations);
+/**
+ * The length a shot is filmed and priced at: its line, the script's pause after it, and its hold. A model
+ * that says the line itself gets the time it needs to say it unhurried and act around it.
+ */
+const plannedSeconds = (beat: SkitBeat, hold: number, durations: readonly number[], speaks = false) =>
+  filmSecondsFor(
+    Math.ceil(speaks ? spokenShotSeconds(beat.say, beat.pause, hold) : countWords(beat.say) / WORDS_PER_SECOND + beat.pause + hold),
+    durations,
+  );
 
 /** Seconds into a shot its sound happens, to a tenth, inside the shot; a missing or negative value is the start. */
 const soundAtOf = (value: number, shotSeconds: number) =>
@@ -87,6 +93,8 @@ export const planSkit = async (input: {
   target?: number | null;
   /** The drawn look, if any, so the shots fit it. */
   lookName?: string | null;
+  /** Whether the video model says the lines itself, at its own pace. */
+  speaks?: boolean;
 }): Promise<SkitPlanShot[]> => {
   const beats = skitBeats(input.script, input.durations);
   if (beats.length === 0) throw new SkitPlanError("Write the words to say.");
@@ -94,7 +102,7 @@ export const planSkit = async (input: {
     // No planner available: film each beat as written, as long as its words take.
     return beats.map((beat) => ({
       shot: beat.show ? `ACTION: ${beat.show}` : "ACTION: the character acts out their line as they say it.",
-      seconds: plannedSeconds(beat, 0, input.durations),
+      seconds: plannedSeconds(beat, 0, input.durations, input.speaks),
       hold: 0,
       sound: "",
     }));
@@ -106,7 +114,7 @@ export const planSkit = async (input: {
     "Beats:",
     ...beats.map(
       (beat, index) =>
-        `${index + 1}. Note: ${beat.show || "(none)"}\n   Line read over it: "${beat.say}"\n   Saying it takes about ${sayingSeconds(beat.say)} seconds.${beat.pause > 0 ? ` The script holds a ${beat.pause}-second pause after it.` : ""}`,
+        `${index + 1}. Note: ${beat.show || "(none)"}\n   Line read over it: "${beat.say}"\n   Saying it takes about ${input.speaks ? Math.ceil(spokenShotSeconds(beat.say)) : sayingSeconds(beat.say)} seconds.${beat.pause > 0 ? ` The script holds a ${beat.pause}-second pause after it.` : ""}`,
     ),
   ]
     .filter(Boolean)
@@ -129,7 +137,7 @@ export const planSkit = async (input: {
     const planned = output.shots[index]!;
     const hold = holdOf(planned.hold);
     // The voice sets the real length when it's read; this is what the shot is priced at.
-    const seconds = plannedSeconds(beat, hold, input.durations);
+    const seconds = plannedSeconds(beat, hold, input.durations, input.speaks);
     return {
       shot: planned.shot.trim().slice(0, MAX_SKIT_SHOT) || beat.show || beat.say,
       seconds,

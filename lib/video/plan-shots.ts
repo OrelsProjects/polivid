@@ -118,6 +118,8 @@ const planSkitShots = async (data: PlanInput, model: GenerationModel, resolution
       direction: data.visualDirection,
       target: data.length ?? null,
       lookName: drawn?.name ?? null,
+      // A model that makes sound says the lines itself, and is given the time to.
+      speaks: model.audio,
     });
   } catch (error) {
     if (error instanceof SkitPlanError) throw new PlanShotsError(error.message, 400);
