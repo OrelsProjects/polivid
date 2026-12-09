@@ -7,10 +7,12 @@ import {
   characterField,
   characterLookField,
   formatField,
+  imageModelField,
   lengthField,
   modelField,
   presetField,
   referenceKeysField,
+  SEEDANCE_STILL_HINT,
   tierField,
   visualDirectionField,
 } from "@/lib/tools/fields";
@@ -33,6 +35,7 @@ export const planTools = [
       "Pass the preset id from their Confirmed look line. If they named a preset, pass that id and skip the card.",
       "Pass one scene per beat, in order. A new video uses two to six scenes.",
       "On a revision that keeps the look, pass only the scenes whose frame should change, with the confirmed presetId.",
+      `When the video will be filmed on Seedance: model seedream-5-5. ${SEEDANCE_STILL_HINT}`,
     ],
     avoidWhen: [
       "They asked you to run wild or to just make it. Call the matching make_* tool.",
@@ -45,6 +48,7 @@ export const planTools = [
       characterId: characterField(),
       characterLookId: characterLookField(),
       referenceKeys: referenceKeysField(),
+      model: imageModelField(),
       scenes: z
         .array(
           z.object({

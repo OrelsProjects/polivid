@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MAX_CUT_CAMERA, MAX_CUTS } from "@/lib/music/song-plan";
 import { GENERATION_MODEL_IDS } from "@/lib/video/models";
+import { IMAGE_MODEL_IDS } from "@/lib/images/models";
 import { VIDEO_TIERS } from "@/lib/video/modes";
 import { ATTACHMENT_ROLES, MAX_BRIEF_LINE, MAX_DIRECTOR_LINE } from "@/lib/video/shot-plan";
 import { MAX_VISUAL_DIRECTION } from "@/lib/video/presets";
@@ -47,6 +48,18 @@ export const characterField = () =>
     .max(80)
     .optional()
     .describe("Character id from list_characters: off, studio, or a saved character that has a picture.");
+
+/** What an agent must know to film a face on Seedance. */
+export const SEEDANCE_STILL_HINT =
+  "For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified.";
+
+export const imageModelField = () =>
+  z
+    .enum(IMAGE_MODEL_IDS)
+    .optional()
+    .describe(
+      `Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. ${SEEDANCE_STILL_HINT} Seedance takes it for 30 days.`,
+    );
 
 export const referenceKeysField = () =>
   z

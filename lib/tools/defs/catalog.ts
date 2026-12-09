@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { defineTool } from "@/lib/tools/define";
+import { SEEDANCE_STILL_HINT } from "@/lib/tools/fields";
 import { VIDEO_MODE_IDS } from "@/lib/video/modes";
 
 const READ = { readOnly: true, spendsCredits: false, destructive: false, longRunning: false } as const;
@@ -25,10 +26,12 @@ export const catalogTools = [
     name: "list_models",
     title: "List footage models",
     category: "library",
-    summary: "Footage models you can pass as model: clip lengths, resolutions, native audio, reference pictures, and price.",
+    summary: "Footage models you can pass as model: clip lengths, resolutions, native audio, reference pictures, and price. Also the image models.",
     whenToUse: [
       "Before passing model to a make_* tool or estimate_credits.",
       "They ask which model is best, cheapest, longest, or has sound.",
+      "imageModels lists the models generate_image, create_character_portrait and make_storyboard take.",
+      `Models with refusesRealPeople are Seedance. ${SEEDANCE_STILL_HINT}`,
     ],
     avoidWhen: ["Motion graphics, captions, and quick edits film nothing and take no model."],
     inputSchema: z.object({

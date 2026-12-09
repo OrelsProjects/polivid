@@ -35,7 +35,7 @@ const complete = (id: string, request: AdapterRequest, mime: string, bytes: Uint
                 ? "speech-eleven-v4"
                 : request.modelId.includes("sound")
                   ? "sfx-eleven"
-                  : request.modelId.includes("image")
+                  : request.modelId.includes("image") || request.modelId.includes("seedream")
                     ? "image-flare"
                     : "review-flash",
   );

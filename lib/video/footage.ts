@@ -1,4 +1,5 @@
 import "server-only";
+import { isSeedanceFaceRefusal, SEEDANCE_FACE_MESSAGE } from "./seedance-guard";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -344,5 +345,7 @@ export const footageErrorMessage = (error: unknown) => {
   if (error instanceof TypeError && (error.message === "fetch failed" || error.message === "terminated")) {
     return "Couldn't reach the video model. Try again.";
   }
+  // Seedance refused a face that slipped past the checks: say what to do instead of its raw error.
+  if (error instanceof Error && isSeedanceFaceRefusal(error.message)) return SEEDANCE_FACE_MESSAGE;
   return error instanceof Error ? error.message : "The video didn't finish.";
 };

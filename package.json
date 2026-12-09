@@ -19,6 +19,7 @@
     "try": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/try-pipeline.ts",
     "test": "tsx --test --test-reporter=spec 'lib/**/*.test.ts'",
     "tools:docs": "tsx scripts/tools-docs.ts",
+    "live:seedream": "tsx --require ./scripts/server-only-stub.cjs --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/seedream-seedance-live.ts",
     "verify:capabilities": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/verify-capabilities.ts",
     "media:upload": "tsx --conditions=react-server --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/upload-local-media.ts",
     "eval:planners": "tsx --env-file-if-exists=.env --env-file-if-exists=.env.local scripts/eval-planners.ts"

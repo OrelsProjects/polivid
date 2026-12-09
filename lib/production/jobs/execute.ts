@@ -31,6 +31,10 @@ import { loadBrief, loadStructure } from "./coordinator";
 import { db } from "@/lib/db";
 import { createOpenRouterVideoAdapter } from "../adapters/openrouter-video";
 import { readHints, shotModelSlug } from "../hints";
+import { generatorName } from "@/lib/images/models";
+import { seedanceVerdict } from "@/lib/images/provenance";
+import { seedreamRedraw, seedreamSlug } from "@/lib/images/seedance-still";
+import { isSeedanceModel } from "@/lib/video/seedance-guard";
 import { productionProviders } from "../planner";
 import { resolveNarrationVoice } from "@/lib/voice/speak";
 
@@ -190,12 +194,14 @@ export const executeStep = async (userId: string, productionId: string, step: { 
     const subject = await subjectFor(productionId, step.targetKey, structure, brief);
     const production = await db.production.findUnique({ where: { id: productionId } });
     const userRefs = await userReferenceRefs(productionId);
+    const hints = readHints((await currentEntityData<InputRecord>(productionId, "input", "input"))?.hints);
     const result = await runAdapter({
       productionId,
       stepId: step.id,
       adapter: adapters.image,
       request: {
-        modelId: defaultImageCapability(true).modelId,
+        // Seedance takes a face only from a Seedream still, so a production it films draws its stills with Seedream.
+        modelId: productionUsesSeedance(hints) ? seedreamSlug() : defaultImageCapability(true).modelId,
         prompt: referencePrompt(subject, userRefs.length),
         format: production?.format,
         refs: userRefs.length > 0 ? userRefs : undefined,
@@ -290,6 +296,7 @@ export const executeStep = async (userId: string, productionId: string, step: { 
     // A model picked for this shot (or the whole production) films it, when the live OpenRouter adapter can run it.
     const pickedSlug = shotModelSlug(shot.id, readHints(source?.hints));
     const usePicked = Boolean(pickedSlug) && productionProviders() === "live";
+    const shotFormat = (await db.production.findUnique({ where: { id: productionId } }))?.format;
     const result = await runAdapter({
       productionId,
       stepId: step.id,
@@ -298,8 +305,11 @@ export const executeStep = async (userId: string, productionId: string, step: { 
         modelId: usePicked && pickedSlug ? pickedSlug : defaultVideoCapability().modelId,
         prompt,
         durationSec: shot.generationDurationSec,
-        format: (await db.production.findUnique({ where: { id: productionId } }))?.format,
-        refs: await shotStartRefs(productionId, shot, observation),
+        format: shotFormat,
+        refs:
+          usePicked && isSeedanceModel(pickedSlug)
+            ? await seedanceShotRefs(userId, productionId, shot, observation, shotFormat)
+            : await shotStartRefs(productionId, shot, observation),
         interactionContext: shot.continuity === "continue_shot" ? observation : undefined,
       },
       idempotencyKey: step.idempotencyKey,
@@ -497,20 +507,61 @@ const previousLastFrameRef = async (productionId: string, assetId: string): Prom
   return toRef("first_frame", bytes, contentType);
 };
 
-const shotStillRef = async (productionId: string, shotId: string): Promise<AdapterRef[]> => {
+const shotStill = async (productionId: string, shotId: string) => {
   const stillStep = (await listSteps(productionId)).find(
     (entry) => entry.kind === "reference_image" && entry.targetKey === `shot:${shotId}`,
   );
-  if (!stillStep) return [];
+  if (!stillStep) return null;
   const job = await latestJobForStep(stillStep.id);
-  if (!job) return [];
+  if (!job) return null;
   const asset = (await listAssets(productionId)).find(
     (entry) => entry.producedByJobId === job.id && entry.kind === "image" && entry.status === "accepted",
   );
-  if (!asset) return [];
+  if (!asset) return null;
   const { bytes, contentType } = await readProductionBytes(asset.storageKey);
-  if (bytes.byteLength < 1000) return [];
-  return [toRef("first_frame", bytes, contentType)];
+  if (bytes.byteLength < 1000) return null;
+  return { bytes, contentType, modelId: job.modelId, sha256: asset.sha256, createdAt: asset.createdAt };
+};
+
+const shotStillRef = async (productionId: string, shotId: string): Promise<AdapterRef[]> => {
+  const still = await shotStill(productionId, shotId);
+  return still ? [toRef("first_frame", still.bytes, still.contentType)] : [];
+};
+
+/** Seedance films a production when its default model or any shot's model is Seedance. */
+const productionUsesSeedance = (hints: ReturnType<typeof readHints>) =>
+  isSeedanceModel(hints.videoModel) || Object.values(hints.shotModels ?? {}).some((id) => isSeedanceModel(id));
+
+/**
+ * The frame a Seedance shot starts on. Seedance takes a face only from a Seedream still that is less
+ * than 30 days old and byte for byte as Seedream returned it. The shot's own still is sent when it
+ * is one; the previous shot's last frame, or a still that no longer passes, is redrawn by Seedream,
+ * so the shot still starts where it should. A character's raw photo is never sent.
+ */
+const seedanceShotRefs = async (
+  userId: string,
+  productionId: string,
+  shot: Shot,
+  observation: Observation | null,
+  format: string | undefined,
+): Promise<AdapterRef[]> => {
+  const frameFormat = format === "16:9" || format === "1:1" ? format : "9:16";
+  const redraw = async (picture: { bytes: Uint8Array; mime: string }) => {
+    const made = await seedreamRedraw(userId, picture, frameFormat);
+    return [toRef("first_frame", made.bytes, made.contentType)];
+  };
+  if (shot.continuity === "continue_shot" && observation?.lastFrameAssetId) {
+    const lastFrame = await previousLastFrameRef(productionId, observation.lastFrameAssetId);
+    if (lastFrame?.bytes && lastFrame.mime) return redraw({ bytes: lastFrame.bytes, mime: lastFrame.mime });
+  }
+  const still = await shotStill(productionId, shot.id);
+  if (!still) return [];
+  const verdict = seedanceVerdict(
+    { generator: generatorName(still.modelId), sha256: still.sha256, createdAt: still.createdAt },
+    still.bytes,
+  );
+  if (verdict.ok) return [toRef("first_frame", still.bytes, still.contentType)];
+  return redraw({ bytes: still.bytes, mime: still.contentType });
 };
 
 /** The footage currently standing in for a shot, read from storage. */

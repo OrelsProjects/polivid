@@ -39,11 +39,13 @@ import { videoJobCredits } from "@/lib/billing/estimate";
 import { filmSecondsFor, lyricsCreditBreakdown, MAX_CUT_CAMERA } from "@/lib/music/song-plan";
 import { filmedSecondsForCuts, promptPlanKey } from "@/lib/video/shot-plan";
 import { mergeSongTakes } from "@/lib/music/song-take";
-import { apiErrorMessage, apiErrorStatus, insufficientCredits, loginPath } from "@/lib/store/api-errors";
+import { apiErrorFix, apiErrorMessage, apiErrorStatus, insufficientCredits, loginPath } from "@/lib/store/api-errors";
+import type { SeedanceFix } from "@/lib/video/seedance-guard";
 import { useGetCreditsQuery } from "@/lib/store/endpoints/billing";
 import { useGetPresetsQuery } from "@/lib/store/endpoints/presets";
 import {
   useCreateVideoMutation,
+  useRunSeedreamFixMutation,
   useImprovePromptMutation,
   usePlanVideoShotsMutation,
   usePlanSkitMutation,
@@ -136,7 +138,9 @@ const MARKED_SCRIPT_PLACEHOLDER = [
   "And so the story begins.",
 ].join("\n");
 
-type Status = { state: "idle" } | { state: "failed"; error: string; videoId: string | null };
+type Status =
+  | { state: "idle" }
+  | { state: "failed"; error: string; videoId: string | null; fix?: SeedanceFix | null };
 
 /** The preview page imports the card from here. */
 export { ShotPlanCard };
@@ -167,6 +171,8 @@ export function Generator({
   }, [tool, mode]);
   const spec = useMemo(() => formSpecFor(videoMode, createTool), [videoMode, createTool]);
   const [createVideo, { isLoading: submitting }] = useCreateVideoMutation();
+  const [runSeedreamFix, { isLoading: fixing }] = useRunSeedreamFixMutation();
+  const [fixNote, setFixNote] = useState<string | null>(null);
   const form = useCreateForm({ mode: videoMode, tool: createTool, models, defaultModel, paused: submitting });
   const {
     prompt,
@@ -674,7 +680,29 @@ export function Generator({
         setUpgrade(shortfall);
         return;
       }
-      setStatus({ state: "failed", error: apiErrorMessage(error, "Couldn't queue the video."), videoId: null });
+      setStatus({ state: "failed", error: apiErrorMessage(error, "Couldn't queue the video."), videoId: null, fix: apiErrorFix(error) });
+    }
+  };
+
+  /** Seedance refused a face: make the still again with Seedream, or give the character a Seedream picture. */
+  const handleSeedreamFix = async (fix: SeedanceFix) => {
+    setFixNote(null);
+    try {
+      const made = await runSeedreamFix(fix).unwrap();
+      if (made.replaces && mediaKey === made.replaces) setMediaKey(made.imageKey);
+      setStatus({ state: "idle" });
+      setFixNote(
+        fix.tool === "create_character_portrait"
+          ? "The character's main picture is now a Seedream 5.5 portrait. Generate again."
+          : "Made the picture again with Seedream 5.5. Generate again.",
+      );
+    } catch (error) {
+      const shortfall = insufficientCredits(error);
+      if (shortfall) {
+        setUpgrade(shortfall);
+        return;
+      }
+      setFixNote(apiErrorMessage(error, "Couldn't make that picture with Seedream."));
     }
   };
 
@@ -1728,6 +1756,11 @@ export function Generator({
             </Link>
           </p>
         )}
+        {fixNote && (
+          <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-sm text-primary" role="status">
+            {fixNote}
+          </p>
+        )}
         {status.state === "failed" && (
           <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm" role="alert">
             <span className="flex items-center gap-2 font-medium text-destructive">
@@ -1735,6 +1768,22 @@ export function Generator({
               Couldn&apos;t make this video
             </span>
             <span className="text-muted-foreground">{status.error}</span>
+            {status.fix && (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="w-fit"
+                disabled={fixing}
+                onClick={() => status.fix && void handleSeedreamFix(status.fix)}
+              >
+                {fixing
+                  ? "Making it with Seedream…"
+                  : status.fix.tool === "create_character_portrait"
+                    ? "Give the character a Seedream 5.5 picture · 1 credit"
+                    : "Regenerate with Seedream 5.5 · 1 credit"}
+              </Button>
+            )}
             {status.videoId && (
               <Link href={`/videos/${status.videoId}`} className="w-fit text-primary underline-offset-4 hover:underline">
                 See what was found

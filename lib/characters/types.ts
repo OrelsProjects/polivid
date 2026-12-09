@@ -7,6 +7,8 @@ export interface CharacterSummary {
   imageUrl: string | null;
   imagePrompt: string | null;
   hasImage: boolean;
+  /** The main picture is a Seedream still under 30 days old, so Seedance can film this face. */
+  seedanceReady?: boolean;
   hasVoice: boolean;
   voiceSource: string | null;
   voiceDescription: string | null;

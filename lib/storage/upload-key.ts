@@ -54,6 +54,10 @@ export const isOwnedUploadKey = (userId: string, key: string) => {
 export const uploadExtension = (key: string) => key.split(".").pop()?.toLowerCase() ?? "";
 
 export const isImageKey = (key: string) => IMAGE_EXTS.has(uploadExtension(key));
+
+/** The key ending for a picture's own file type, so a JPEG is never stored or served as a PNG. */
+export const imageExtForMime = (mime: string) =>
+  mime === "image/jpeg" || mime === "image/jpg" ? "jpg" : mime === "image/webp" ? "webp" : "png";
 export const isAudioKey = (key: string) => AUDIO_EXTS.has(uploadExtension(key));
 export const isVideoKey = (key: string) => VIDEO_EXTS.has(uploadExtension(key));
 export const isMediaKey = (key: string) => isAudioKey(key) || isVideoKey(key);

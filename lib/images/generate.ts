@@ -1,11 +1,13 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { createImageAdapter, ImageTimeoutError } from "@/lib/production/adapters/images";
-import { defaultImageCapability } from "@/lib/production/capabilities";
+import type { AdapterRef } from "@/lib/production/adapters/types";
 import { mimeForUploadKey } from "@/lib/production/references";
 import { getUpload, putUpload } from "@/lib/storage/s3";
-import { isImageKey, isOwnedUploadKey, uploadFileUrl, uploadObjectKey } from "@/lib/storage/upload-key";
+import { imageExtForMime, isImageKey, isOwnedUploadKey, uploadFileUrl, uploadObjectKey } from "@/lib/storage/upload-key";
 import type { VideoFormat } from "@/lib/video/schema";
+import { generatorName, imageSlugFor, type ImageModelId } from "./models";
+import { recordProvenance } from "./provenance-store";
 
 /** Tries after the first. Every try gets the adapter's 90 second window. */
 const IMAGE_RETRIES = 2;
@@ -36,6 +38,8 @@ export const generateImage = async (
     moreSubjectKeys?: string[];
     /** Use the faster draft model. Storyboard frames are drafts, so they skip the final-quality model. */
     draft?: boolean;
+    /** An image model picked by name. Omitted or "default" keeps the tool's own default. */
+    model?: ImageModelId;
   },
 ) => {
   const refs = [];
@@ -60,12 +64,25 @@ export const generateImage = async (
   const prompt = input.sourceKey
     ? `Edit this picture. ${input.prompt.trim()} Keep the same person unless the request says otherwise. No text, no watermark, no logo.`
     : input.prompt.trim();
-  const request = {
-    modelId: defaultImageCapability(!input.draft).modelId,
+  const saved = await generateStill(userId, {
+    modelSlug: imageSlugFor(input.model, input.draft),
     prompt,
     format: input.format ?? "1:1",
     refs,
-  };
+  });
+  return { imageKey: saved.imageKey, url: saved.url, prompt };
+};
+
+/**
+ * Makes one still from pictures already in memory and saves it as the provider returned it, byte
+ * for byte: the key takes the file's own type and nothing is converted. Where it came from is
+ * recorded with a hash of those bytes, so Seedance can be sent a Seedream still and nothing else.
+ */
+export const generateStill = async (
+  userId: string,
+  input: { modelSlug: string; prompt: string; format: VideoFormat; refs: AdapterRef[] },
+) => {
+  const request = { modelId: input.modelSlug, prompt: input.prompt, format: input.format, refs: input.refs };
   const adapter = createImageAdapter();
   let job;
   for (let attempt = 0; ; attempt += 1) {
@@ -79,7 +96,9 @@ export const generateImage = async (
   const bytes = job.outputs[0]?.bytes;
   const mime = job.outputs[0]?.mime ?? "image/png";
   if (!bytes || bytes.byteLength === 0) throw new Error(job.error ?? "The picture didn't come back.");
-  const imageKey = uploadObjectKey(userId, "png");
-  await putUpload(imageKey, bytes, mime.startsWith("image/") ? mime : "image/png");
-  return { imageKey, url: uploadFileUrl(imageKey), prompt };
+  const contentType = mime.startsWith("image/") ? mime : "image/png";
+  const imageKey = uploadObjectKey(userId, imageExtForMime(contentType));
+  await putUpload(imageKey, bytes, contentType);
+  await recordProvenance({ key: imageKey, userId, generator: generatorName(input.modelSlug), bytes, prompt: input.prompt });
+  return { imageKey, url: uploadFileUrl(imageKey), bytes, contentType };
 };

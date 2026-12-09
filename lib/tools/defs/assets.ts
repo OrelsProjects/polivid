@@ -2,7 +2,16 @@ import { z } from "zod";
 import { MAX_CHARACTER_NAME, MAX_IMAGE_PROMPT, MAX_VOICE_DESCRIPTION, MIN_VOICE_DESCRIPTION } from "@/lib/characters/constants";
 import { MAX_DESCRIPTION, MAX_PERSONALITY, MAX_SPEAKING_STYLE } from "@/lib/characters/media";
 import { defineTool } from "@/lib/tools/define";
-import { characterField, formatField, lengthField, promptField, referenceKeysField, tierField } from "@/lib/tools/fields";
+import {
+  characterField,
+  formatField,
+  imageModelField,
+  lengthField,
+  promptField,
+  referenceKeysField,
+  SEEDANCE_STILL_HINT,
+  tierField,
+} from "@/lib/tools/fields";
 
 const picture = (description: string) => z.string().trim().min(1).max(200).describe(description);
 
@@ -14,7 +23,9 @@ export const assetTools = [
     summary: "Generate a picture and save it to their uploads. Spends 1 credit. The key can feed a video.",
     whenToUse: [
       "They need a still before make_image_video, make_avatar_video, or as a reference picture.",
-      "Pass referenceKeys when an attached picture should guide the style.",
+      "Pass referenceKeys when an attached picture should guide the style, or to keep a character's face.",
+      SEEDANCE_STILL_HINT,
+      "A Seedance video refused a picture and returned fix: call this with fix.args, then use the new key.",
     ],
     avoidWhen: [
       "They want an existing picture changed. Use edit_image.",
@@ -25,12 +36,14 @@ export const assetTools = [
       prompt: z.string().trim().min(3).max(MAX_IMAGE_PROMPT).describe("What the picture shows."),
       format: formatField().optional().describe("Frame of the still. Defaults to 1:1."),
       referenceKeys: referenceKeysField(),
+      model: imageModelField(),
     }),
     effects: { readOnly: false, spendsCredits: true, destructive: false, longRunning: true },
     approval: "user",
     runsOn: "server",
     surfaces: ["coach", "mcp"],
-    approvalDetail: (input) => `picture · ${String(input.format ?? "1:1")}`,
+    approvalDetail: (input) =>
+      `picture · ${String(input.format ?? "1:1")}${input.model && input.model !== "default" ? ` · ${String(input.model)}` : ""}`,
     examples: [
       { request: "Make a portrait I can animate.", input: { prompt: "A woman in a red coat, soft window light", format: "9:16" } },
     ],
@@ -92,16 +105,28 @@ export const assetTools = [
     title: "Character portrait",
     category: "assets",
     summary: "Generate a front-facing portrait and save it. Spends 1 credit. Use the key in create_character.",
-    whenToUse: ["They are making a character and do not already have a picture."],
-    avoidWhen: ["They already uploaded a photo. Pass that key to create_character."],
+    whenToUse: [
+      "They are making a character and do not already have a picture.",
+      "A character should be filmed on Seedance: pass its characterId and model seedream-5-5. Its pictures guide the face and the portrait becomes its main picture.",
+    ],
+    avoidWhen: ["They already uploaded a photo and no Seedance video is planned. Pass that key to create_character."],
     inputSchema: z.object({
       description: z.string().trim().min(8).max(MAX_IMAGE_PROMPT).describe("Who this person is, in a few words."),
+      model: imageModelField(),
+      characterId: z
+        .string()
+        .trim()
+        .max(80)
+        .optional()
+        .describe("A character to redraw. Its pictures are the references and the new portrait becomes its main picture."),
+      referenceKeys: referenceKeysField(),
     }),
     effects: { readOnly: false, spendsCredits: true, destructive: false, longRunning: true },
     approval: "user",
     runsOn: "server",
     surfaces: ["coach", "mcp"],
-    approvalDetail: () => "character portrait",
+    approvalDetail: (input) =>
+      input.model && input.model !== "default" ? `character portrait · ${String(input.model)}` : "character portrait",
   }),
   defineTool({
     name: "design_voice",

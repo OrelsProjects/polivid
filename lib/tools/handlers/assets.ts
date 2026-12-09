@@ -1,7 +1,8 @@
 import "server-only";
 import { characterForAgent } from "./characters";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
-import { getPickableCharacter } from "@/lib/characters/store";
+import { getCharacter, getPickableCharacter } from "@/lib/characters/store";
+import { IMAGE_MODEL_IDS, type ImageModelId } from "@/lib/images/models";
 import { createCharacterFromInput } from "@/lib/characters/create-request";
 import { generateCharacterImage } from "@/lib/characters/generate-image";
 import { spendCharacterCredit } from "@/lib/characters/spend";
@@ -40,9 +41,13 @@ export const generateImageHandler: ToolHandler = async (input, ctx) => {
       prompt: text(row.prompt),
       format: formatOf(row.format),
       referenceKeys,
+      model: imageModelOf(row.model),
     }),
   );
 };
+
+const imageModelOf = (value: unknown): ImageModelId | undefined =>
+  typeof value === "string" && (IMAGE_MODEL_IDS as readonly string[]).includes(value) ? (value as ImageModelId) : undefined;
 
 export const editImageHandler: ToolHandler = async (input, ctx) => {
   const row = asRecord(input);
@@ -88,9 +93,20 @@ export const composeSongHandler: ToolHandler = async (input, ctx) => {
 };
 
 export const createCharacterPortraitHandler: ToolHandler = async (input, ctx) => {
+  const row = asRecord(input);
+  const characterId = text(row.characterId);
+  const referenceKeys = Array.isArray(row.referenceKeys)
+    ? row.referenceKeys.filter((key): key is string => typeof key === "string")
+    : [];
+  const character = characterId ? await getCharacter(ctx.userId, characterId).catch(() => null) : null;
+  if (characterId && !character) return { error: "Pick a character from your library." };
   const spend = await spendCharacterCredit(ctx.userId, "character_image");
   try {
-    return await generateCharacterImage(ctx.userId, text(asRecord(input).description));
+    return await generateCharacterImage(ctx.userId, text(row.description), {
+      model: imageModelOf(row.model),
+      referenceKeys,
+      character,
+    });
   } catch (error) {
     await spend.refund().catch(() => undefined);
     return toolError(error, "Couldn't generate that portrait.");

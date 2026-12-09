@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { SeedanceFix } from "@/lib/video/seedance-guard";
 import type { CreateVideoSchema } from "@/lib/video/create-schema";
 import type { VideoJobView } from "@/lib/video/job-status";
 import type { GenerationModelId } from "@/lib/video/models";
@@ -61,6 +62,11 @@ export const videosApi = api.injectEndpoints({
       query: (body) => ({ url: "videos", method: "POST", body }),
       transformResponse: (body: { jobId: string }) => body.jobId,
       invalidatesTags: ["ActiveJobs", "Credits"],
+    }),
+    /** Runs the fix a Seedance refusal returned: a Seedream picture, or a Seedream portrait for a character. */
+    runSeedreamFix: build.mutation<{ imageKey: string; url: string; replaces: string | null; characterId?: string }, SeedanceFix>({
+      query: (body) => ({ url: "images/seedream-fix", method: "POST", body }),
+      invalidatesTags: ["Character", "Credits", "Upload"],
     }),
     /** Resolves to a rewritten prompt. */
     improvePrompt: build.mutation<string, string>({
@@ -161,4 +167,5 @@ export const {
   useResumeVideoMutation,
   useCancelVideoMutation,
   useDeleteVideoMutation,
+  useRunSeedreamFixMutation,
 } = videosApi;

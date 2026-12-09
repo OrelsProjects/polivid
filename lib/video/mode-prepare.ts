@@ -38,6 +38,10 @@ import {
   type SkitDrawnLook,
 } from "./skit";
 import { isDrawnPicture } from "./skit-look";
+import { SEEDANCE_STILL_MODEL } from "@/lib/images/models";
+import { allSeedanceReady, OWN_LOOK_PROMPT, seedanceReadyKey } from "@/lib/images/seedance-still";
+import { isSeedanceModel } from "./seedance-guard";
+import { assertSeedanceBytes } from "./seedance-check";
 
 export interface PreparedJob {
   prompt: string;
@@ -102,6 +106,7 @@ export const prepareModeJob = async (
   const mode = input.mode ? videoModeById(input.mode) : null;
   if (mode && isTalkingHeadMode(mode.id)) return prepareTalkingHead(userId, mode.id as "avatar" | "ugc", input);
   if (mode?.id === "skit") return prepareSkit(userId, input);
+  await assertSeedancePictures(userId, input, mode);
   const media = input.mediaKey ? await readOwnedMedia(userId, input.mediaKey) : null;
   const rawPrompt = (input.prompt.trim() || (mode ? defaultPromptForMode(mode) : "")).trim();
   const savedBeats = input.existingBeats?.filter((beat) => beat.trim().length > 0) ?? [];
@@ -309,6 +314,10 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
   let pictures = input.referenceKeys ?? [];
   let stillKey = input.existingStillKey;
   let look: SkitDrawnLook | null = null;
+  // Seedance takes a face only from a Seedream still, so on Seedance the character is always drawn
+  // by Seedream: in the picked look, or as they are when the skit keeps their own look.
+  const seedance = isSeedanceModel(input.model);
+  if (stillKey && seedance) stillKey = await seedanceReadyKey(userId, stillKey, input.format);
   if (stillKey) {
     // A retry films from the picture already drawn for this skit.
     pictures = [stillKey];
@@ -321,6 +330,17 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
         format: input.format,
         subjectKey,
         moreSubjectKeys: moreSubjectKeys.slice(0, 3),
+        ...(seedance ? { model: SEEDANCE_STILL_MODEL } : {}),
+      }));
+      pictures = [stillKey];
+    } else if (seedance && pictures.length > 0 && !(await allSeedanceReady(userId, pictures))) {
+      const [subjectKey, ...moreSubjectKeys] = pictures;
+      ({ imageKey: stillKey } = await generateImage(userId, {
+        prompt: OWN_LOOK_PROMPT,
+        format: input.format,
+        subjectKey,
+        moreSubjectKeys: moreSubjectKeys.slice(0, 3),
+        model: SEEDANCE_STILL_MODEL,
       }));
       pictures = [stillKey];
     }
@@ -360,6 +380,22 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
       beats.map(() => pictures),
     ),
   };
+};
+
+/**
+ * On Seedance, the picture a clip starts on and the character's pictures must be fresh, unmodified
+ * Seedream stills. The request was checked when it was made; this checks the bytes that go out.
+ */
+const assertSeedancePictures = async (userId: string, input: Parameters<typeof prepareModeJob>[1], mode: VideoMode | null) => {
+  if (!isSeedanceModel(input.model)) return;
+  const characterCount = input.characterId ? Math.max(1, input.characterRefs ?? 0) : 0;
+  const keys = [
+    ...(mode?.id === "image" && input.mediaKey && isImageKey(input.mediaKey) ? [input.mediaKey] : []),
+    ...(input.referenceKeys ?? []).slice(0, characterCount),
+  ];
+  for (const key of new Set(keys)) {
+    await assertSeedanceBytes(userId, key, (await readOwnedMedia(userId, key)).bytes, input.format);
+  }
 };
 
 const makeUgcStill = async (userId: string, input: Parameters<typeof prepareModeJob>[1]) => {

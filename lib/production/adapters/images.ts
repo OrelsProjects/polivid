@@ -1,4 +1,5 @@
-import { capabilityById } from "../capabilities";
+import { imageModelBySlug } from "@/lib/images/models";
+import { CAPABILITIES, capabilityById } from "../capabilities";
 import type { AdapterJob, AdapterRequest, MediaAdapter } from "./types";
 
 const refUrl = (ref: NonNullable<AdapterRequest["refs"]>[number]) =>
@@ -10,13 +11,17 @@ export const imageRequestBody = (request: AdapterRequest) => {
     .filter((ref) => ref.role === "subject_ref" || ref.role === "style_ref")
     .map(refUrl)
     .filter((url): url is string => Boolean(url));
+  // Seedream takes a resolution tier and a capped number of references. Other models keep their defaults.
+  const picked = imageModelBySlug(request.modelId);
+  const sent = picked ? references.slice(0, picked.maxReferences) : references;
   return {
     model: request.modelId,
     prompt: request.prompt,
     aspect_ratio: request.format ?? "9:16",
     n: 1,
     output_format: "png",
-    ...(references.length > 0 ? { input_references: references.map((url) => ({ type: "image_url", image_url: { url } })) } : {}),
+    ...(picked ? { resolution: request.resolution ?? picked.resolution } : {}),
+    ...(sent.length > 0 ? { input_references: sent.map((url) => ({ type: "image_url", image_url: { url } })) } : {}),
   };
 };
 
@@ -26,17 +31,22 @@ const pngFromDataUrl = (value: string) => {
   return { mime: match[1], bytes: Buffer.from(match[2], "base64") };
 };
 
-export const bytesFromImage = async (image: { b64_json?: string; url?: string } | undefined) => {
+/**
+ * The provider's file, byte for byte. Base64 is only decoded and a URL only downloaded: nothing is
+ * re-encoded, because Seedance checks that a Seedream still reaches it unmodified.
+ */
+export const bytesFromImage = async (image: { b64_json?: string; url?: string; media_type?: string } | undefined) => {
+  const declared = image?.media_type?.startsWith("image/") ? image.media_type : "image/png";
   if (image?.b64_json) {
-    const fromUrl = pngFromDataUrl(image.b64_json.startsWith("data:") ? image.b64_json : `data:image/png;base64,${image.b64_json}`);
+    const fromUrl = pngFromDataUrl(image.b64_json.startsWith("data:") ? image.b64_json : `data:${declared};base64,${image.b64_json}`);
     if (fromUrl) return fromUrl;
-    return { mime: "image/png", bytes: Buffer.from(image.b64_json, "base64") };
+    return { mime: declared, bytes: Buffer.from(image.b64_json, "base64") };
   }
   if (image?.url) {
     const file = await fetch(image.url, { signal: AbortSignal.timeout(IMAGE_REQUEST_TIMEOUT_MS) });
     if (!file.ok) return { mime: "image/png", bytes: new Uint8Array() };
     return {
-      mime: file.headers.get("content-type") ?? "image/png",
+      mime: file.headers.get("content-type") ?? declared,
       bytes: Buffer.from(await file.arrayBuffer()),
     };
   }
@@ -55,7 +65,10 @@ export class ImageTimeoutError extends Error {
 
 export const createImageAdapter = (): MediaAdapter => ({
   id: "images",
-  estimate: (request) => capabilityById(request.modelId.includes("sunburst") ? "image-sunburst" : "image-flare")?.pricing.usd ?? 0.05,
+  estimate: (request) =>
+    CAPABILITIES.find((entry) => entry.task === "image" && entry.modelId === request.modelId)?.pricing.usd ??
+    capabilityById(request.modelId.includes("sunburst") ? "image-sunburst" : "image-flare")?.pricing.usd ??
+    0.05,
   submit: async (request, idempotencyKey) => {
     const apiKey = process.env.OPENROUTER_API_KEY;
     if (!apiKey) throw new Error("OPENROUTER_API_KEY is not set.");
@@ -80,7 +93,7 @@ export const createImageAdapter = (): MediaAdapter => ({
       throw new Error(`Image request failed (${response.status}). ${detail.slice(0, 180)}`);
     }
     const json = (await response.json()) as {
-      data?: { b64_json?: string; url?: string }[];
+      data?: { b64_json?: string; url?: string; media_type?: string }[];
       usage?: { cost?: number };
       error?: { message?: string };
     };

@@ -34,6 +34,8 @@ import { mediaSeconds, talkingHeadAudioKey, talkingHeadAudioUrl, talkingHeadSpee
 import { AUTO_PRESET_ID, withVisualStyle } from "./presets";
 import { filmSecondsFor } from "./shot-plan";
 import { isStitchedMode, planSegments, readStitchPlan, segmentMediaKey } from "./segments";
+import { seedanceFrameDataUrl } from "@/lib/images/seedance-still";
+import { isSeedanceFaceRefusal, isSeedanceModel } from "./seedance-guard";
 import { assembleSongVideo, clipSpeechMp3, lastFrameDataUrl, layAudioAt, muteClip, normalizeLoudness, shownToFinishLine, sliceSong, stitchClips } from "./stitch";
 import { hasScribe, transcribeWords } from "@/lib/ai/scribe";
 import { elevenSoundEffect } from "@/lib/production/adapters/elevenlabs";
@@ -1429,6 +1431,11 @@ const filmSegments = async (
     // scene.
     // A clip cut short is picked up from the frame it's cut on.
     if (index < segments.length - 1 && smooth) lastFrame = await lastFrameDataUrl(clip.bytes, showFor ? shown[index] : undefined);
+    // Seedance takes a face only from a Seedream still, so the frame the next shot starts on is
+    // redrawn by Seedream first. It still starts where this shot ended.
+    if (lastFrame && index < segments.length - 1 && smooth && isSeedanceModel(input.model)) {
+      lastFrame = await seedanceFrameDataUrl(userId, lastFrame, input.format);
+    }
     if (!(await markVideoJobProgress(jobId, "videos", progressFor("videos", index + 1, segments.length)))) {
       throw new FootageStopped();
     }
@@ -1543,7 +1550,9 @@ const filmClipWithRetries = async (
       } else {
         await finishSceneClip(jobId, sceneIdx, "failed", request.model);
       }
-      if (action === "retry") {
+      // Seedance refuses the same face every time, so trying again only waits longer.
+      const refusedFace = error instanceof Error && isSeedanceFaceRefusal(error.message);
+      if (action === "retry" && !refusedFace) {
         console.error("Clip failed, trying again", { jobId, sceneIdx, attempt, error });
         continue;
       }

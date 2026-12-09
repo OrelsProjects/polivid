@@ -1,10 +1,12 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
+import type { SeedanceFix } from "@/lib/video/seedance-guard";
 
 type ErrorBody = {
   error?: string;
   code?: string;
   required?: number;
   balance?: number;
+  fix?: SeedanceFix;
 };
 
 export const isFetchBaseQueryError = (error: unknown): error is FetchBaseQueryError =>
@@ -21,6 +23,9 @@ export const apiErrorStatus = (error: unknown) =>
 
 /** The route's `{ error }` message, or the fallback when it sent none. */
 export const apiErrorMessage = (error: unknown, fallback: string) => errorBody(error)?.error ?? fallback;
+
+/** The one call that fixes a refused request, such as making a picture again with Seedream. */
+export const apiErrorFix = (error: unknown) => errorBody(error)?.fix ?? null;
 
 /** Credit shortfall from a 402 `insufficient_credits` response, or null for any other error. */
 export const insufficientCredits = (error: unknown) => {

@@ -77,6 +77,8 @@ import { promptPlanFromOutput, type AttachmentAssignment, type PromptBrief } fro
 import { lyricsClipDurations } from "@/lib/video/singer-models";
 import { kickVideoJob } from "@/lib/jobs/dispatch";
 import { clipRangesProblem, keepsEverything, keptSeconds, type ClipRange } from "@/lib/video/clip-edit";
+import { isSeedanceModel, type SeedanceFix } from "@/lib/video/seedance-guard";
+import { seedanceProblem } from "@/lib/video/seedance-check";
 
 export { CreateVideoSchema, type CreateVideoInput } from "@/lib/video/create-schema";
 
@@ -85,6 +87,8 @@ export class CreateVideoError extends Error {
     message: string,
     readonly status: number,
     readonly issues?: z.ZodError["issues"],
+    /** One call that fixes the request, such as making a still again with Seedream. */
+    readonly fix?: SeedanceFix,
   ) {
     super(message);
     this.name = "CreateVideoError";
@@ -410,6 +414,18 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
     brief = planned.brief;
     attachmentRoles = planned.attachmentRoles;
     cuts = planned.cuts;
+  }
+
+  // Seedance takes a face only from a fresh, unmodified Seedream still. The pictures the person
+  // picked are checked now, before anything is charged. A skit draws its own Seedream still from
+  // the character's pictures, so those are left to it.
+  if (isSeedanceModel(videoModel?.slug)) {
+    const picked = [
+      ...(resolved?.mode.id === "image" && mediaKey && isImageKey(mediaKey) ? [{ key: mediaKey }] : []),
+      ...(skit ? [] : characterKeys.map((key) => ({ key, characterId }))),
+    ];
+    const problem = await seedanceProblem(userId, picked, parsed.data.format);
+    if (problem) throw new CreateVideoError(problem.message, 400, undefined, problem.fix);
   }
 
   const skitPlan = skit ? parsed.data.skitPlan : undefined;

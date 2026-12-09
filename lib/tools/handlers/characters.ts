@@ -32,6 +32,8 @@ export const characterForAgent = (character: CharacterSummary) => ({
   hasVoice: character.hasVoice,
   voiceSource: character.voiceSource,
   mainPictureKey: character.imageKey,
+  // Seedance films this face only when the main picture is a recent Seedream still.
+  seedanceReady: character.seedanceReady ?? false,
   looks: character.looks.map((look) => ({ id: look.id, name: look.name, wardrobe: look.wardrobe })),
   media: character.media.map((item) => ({
     id: item.id,

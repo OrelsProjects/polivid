@@ -1,4 +1,6 @@
 import "server-only";
+import { IMAGE_MODELS } from "@/lib/images/models";
+import { SEEDANCE_STILL_HINT } from "@/lib/tools/fields";
 import { listCharacters } from "@/lib/characters/store";
 import { hasElevenLabsKey, listVoices } from "@/lib/production/adapters/elevenlabs";
 import { isProductionVideoModel } from "@/lib/production/hints";
@@ -79,7 +81,20 @@ export const listModelsHandler: ToolHandler = async (input) => {
       /** Can film production shots (start_production hints, production_update_shot, production_refilm_shot). */
       production: isProductionVideoModel(model.id),
       price: creditRateLabel(model),
+      ...(model.refusesRealPeople ? { faces: SEEDANCE_STILL_HINT } : {}),
     })),
+    imageModels: [
+      { id: "default", name: "Default", summary: "The usual picture model for each tool.", credits: 1, seedanceSafe: false },
+      ...IMAGE_MODELS.map((model) => ({
+        id: model.id,
+        name: model.name,
+        summary: model.summary,
+        credits: model.credits,
+        formats: model.formats,
+        maxReferencePictures: model.maxReferences,
+        seedanceSafe: model.seedanceSafe,
+      })),
+    ],
   };
 };
 

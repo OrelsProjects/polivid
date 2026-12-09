@@ -1,4 +1,5 @@
 import "server-only";
+import { imageModelById } from "@/lib/images/models";
 import { characterNote, pickReferenceKeys } from "@/lib/characters/media";
 import { mediaView } from "@/lib/characters/store";
 import { improveNarration } from "@/lib/ai/improve";
@@ -124,6 +125,7 @@ export const makeStoryboardHandler: ToolHandler = async (input, ctx) => {
           subjectKey: subjectKey || undefined,
           moreSubjectKeys: moreSubjectKeys.length ? moreSubjectKeys : undefined,
           draft: true,
+          model: imageModelById(text(row.model))?.id,
         });
         return { index: index + 1, seconds: scene.seconds, beat: scene.beat, ...image };
       } catch (error) {

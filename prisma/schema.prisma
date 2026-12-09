@@ -42,6 +42,7 @@ model User {
   oauthCodes         OAuthCode[]
   oauthTokens        OAuthToken[]
   spendQuotes        SpendQuote[]
+  imageProvenance    ImageProvenance[]
   /// Set on accounts a partner product made for its own users. They never sign in here.
   partnerId          String?
   partner            Partner?       @relation(fields: [partnerId], references: [id])
@@ -504,6 +505,25 @@ model CharacterMedia {
 
   @@index([characterId, position])
   @@map("character_media")
+}
+
+/// Where a generated picture came from. Seedance takes a face only from a Seedream picture that
+/// reaches it byte for byte as the provider returned it, within 30 days, so the hash is of those bytes.
+model ImageProvenance {
+  /// The upload key, such as uploads/<user>/<uuid>.png.
+  key       String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The model that made it, such as seedream-5-5 or gpt-image-2.5-sunburst.
+  generator String
+  /// SHA-256 of the exact bytes the provider returned, in hex.
+  sha256    String
+  /// The prompt it was made from, so it can be made again with another model.
+  prompt    String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("image_provenance")
 }
 
 /// A named outfit or style of a character, such as "office" or "gym".

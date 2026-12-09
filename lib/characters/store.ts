@@ -1,4 +1,5 @@
 import "server-only";
+import { isSeedanceSafeGenerator, SEEDANCE_WINDOW_DAYS } from "@/lib/images/provenance";
 import { db } from "@/lib/db";
 import { addInstantVoice, deleteInstantVoice, saveDesignedVoice } from "@/lib/production/adapters/elevenlabs";
 import { isImageKey, isOwnedUploadKey, uploadFileUrl } from "@/lib/storage/upload-key";
@@ -105,13 +106,14 @@ export const lookView = (row: LookRow): CharacterLookItem => ({
   position: row.position,
 });
 
-const toView = (row: CharacterRow): CharacterView => ({
+const toView = (row: CharacterRow, seedanceKeys: ReadonlySet<string> = new Set()): CharacterView => ({
   id: row.id,
   name: row.name,
   imageKey: row.imageKey,
   imageUrl: row.imageKey ? uploadFileUrl(row.imageKey) : null,
   imagePrompt: row.imagePrompt,
   hasImage: Boolean(row.imageKey),
+  seedanceReady: Boolean(row.imageKey && seedanceKeys.has(row.imageKey)),
   hasVoice: Boolean(row.providerVoiceId),
   voiceSource: row.voiceSource,
   voiceDescription: row.voiceDescription,
@@ -194,7 +196,32 @@ export const listCharacters = async (userId: string) => {
     orderBy: { createdAt: "desc" },
     include: WITH_MEDIA,
   });
-  return rows.map(toView);
+  const seedance = await seedanceReadyKeys(userId, rows.map((row) => row.imageKey));
+  return rows.map((row) => toView(row, seedance));
+};
+
+/**
+ * Main pictures Seedance can film: Seedream stills made in the last 30 days. Their bytes are
+ * checked against the saved hash again when a video sends them.
+ */
+const seedanceReadyKeys = async (userId: string, keys: readonly (string | null)[]) => {
+  const wanted = keys.filter((key): key is string => Boolean(key));
+  if (wanted.length === 0) return new Set<string>();
+  try {
+    const rows = await db.imageProvenance.findMany({
+      where: {
+        userId,
+        key: { in: wanted },
+        createdAt: { gt: new Date(Date.now() - SEEDANCE_WINDOW_DAYS * 24 * 60 * 60 * 1000) },
+      },
+      select: { key: true, generator: true },
+    });
+    return new Set(rows.filter((row) => isSeedanceSafeGenerator(row.generator)).map((row) => row.key));
+  } catch (error) {
+    // The flag is a hint. Characters still load without it, and a video checks again before sending.
+    console.error("Could not read which pictures are Seedream stills.", error);
+    return new Set<string>();
+  }
 };
 
 export const getCharacter = async (userId: string, id: string) =>
@@ -202,7 +229,7 @@ export const getCharacter = async (userId: string, id: string) =>
 
 export const getCharacterView = async (userId: string, id: string) => {
   const row = await getCharacter(userId, id);
-  return row ? toView(row) : null;
+  return row ? toView(row, await seedanceReadyKeys(userId, [row.imageKey])) : null;
 };
 
 export const getPickableCharacter = async (userId: string, id: string) => {

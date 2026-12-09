@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   } catch (error) {
     if (error instanceof InsufficientCreditsError) return insufficientCreditsResponse(error);
     if (error instanceof CreateVideoError) {
-      return Response.json({ error: error.message, issues: error.issues }, { status: error.status });
+      return Response.json({ error: error.message, issues: error.issues, fix: error.fix }, { status: error.status });
     }
     console.error("Could not start the video", error);
     return Response.json({ error: "Couldn't start the video. Try again." }, { status: 500 });
