@@ -64,3 +64,16 @@ test("sanitizeCoachMessages keeps a finished tool result", () => {
   const part = message?.parts[0];
   assert.equal(part && "output" in part ? (part.output as { jobId?: string }).jobId : "", "job-1");
 });
+
+test("sanitizeCoachMessages drops a reply a failed turn saved empty", () => {
+  const messages = [
+    { id: "u1", role: "user", parts: [{ type: "text", text: "go again" }] },
+    { id: "a1", role: "assistant", parts: [] },
+    { id: "a2", role: "assistant", parts: [{ type: "step-start" }] },
+    { id: "a3", role: "assistant", parts: [{ type: "step-start" }, { type: "text", text: "Here." }] },
+  ] as UIMessage[];
+  assert.deepEqual(
+    sanitizeCoachMessages(messages).map((message) => message.id),
+    ["u1", "a3"],
+  );
+});

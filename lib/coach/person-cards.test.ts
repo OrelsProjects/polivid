@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { UIMessage } from "ai";
 import {
+  answerCardsFromLaterReplies,
   answerWaitingCards,
   browserToolOutputs,
   fillBrowserToolOutputs,
@@ -108,4 +109,37 @@ test("the retired look card is never offered again, even in a chat that used it"
   assert.equal(activeToolNamesFor([]).includes("app_confirm_preset"), false);
   assert.equal(activeToolNamesFor([{ parts: [{ type: "tool-app_confirm_preset" }] }]).includes("app_confirm_preset"), false);
   assert.equal(activeToolNamesFor([]).includes("suggest_preset"), true);
+});
+
+test("a card left waiting takes the first message typed after it as its answer", () => {
+  const user = (id: string, text: string) =>
+    ({ id, role: "user", parts: [{ type: "text", text }, { type: "text", text: "Attached character: off" }] }) as UIMessage;
+  const messages = [
+    user("u0", "Make a real-life video."),
+    assistant([{ type: "tool-suggest_preset", toolCallId: "s", state: "output-available", input: {}, output: {} }, lookCard("input-available")]),
+    user("u1", "try again"),
+    assistant([], "a2"),
+    user("u2", "go again"),
+  ];
+  const answered = answerCardsFromLaterReplies(messages);
+  const look = answered[1]!.parts[1] as { state: string; output: unknown };
+  assert.equal(look.state, "output-available");
+  assert.deepEqual(look.output, { reply: "try again" });
+  assert.deepEqual(answered.slice(2), messages.slice(2));
+});
+
+test("a card with no message after it keeps waiting", () => {
+  const messages = [assistant([lookCard("input-available")])];
+  assert.deepEqual(answerCardsFromLaterReplies(messages), messages);
+});
+
+test("a click the browser holds wins over a later typed message", () => {
+  const saved = [
+    assistant([lookCard("input-available")]),
+    { id: "u1", role: "user", parts: [{ type: "text", text: "go" }] } as UIMessage,
+  ];
+  const filled = answerCardsFromLaterReplies(
+    fillBrowserToolOutputs(saved, [{ toolCallId: "call-look", output: { presetId: "movie" } }]),
+  );
+  assert.deepEqual((filled[0]!.parts[0] as { output: unknown }).output, { presetId: "movie" });
 });

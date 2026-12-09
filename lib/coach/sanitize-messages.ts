@@ -35,8 +35,14 @@ const sanitizePart = (part: UIMessage["parts"][number]): UIMessage["parts"][numb
   return omitFields(part, fields);
 };
 
+/** A reply that never got past its first step, as a failed turn saves it. It says nothing. */
+const isEmptyReply = (message: UIMessage) =>
+  message.role === "assistant" && message.parts.every((part) => part.type === "step-start");
+
 export const sanitizeCoachMessages = (messages: readonly UIMessage[]): UIMessage[] =>
-  messages.map((message) => ({
-    ...message,
-    parts: message.parts.map(sanitizePart),
-  }));
+  messages
+    .filter((message) => !isEmptyReply(message))
+    .map((message) => ({
+      ...message,
+      parts: message.parts.map(sanitizePart),
+    }));

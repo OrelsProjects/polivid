@@ -22,7 +22,7 @@ import { videoJobIdFromMessages } from "./linked-job";
 import { runWildFromMessages } from "./run-wild-notes";
 import { coachToolApproval } from "./tool-approval";
 import { mergeCoachTurn } from "./merge-turn";
-import { fillBrowserToolOutputs, type BrowserToolOutput } from "./person-cards";
+import { answerCardsFromLaterReplies, fillBrowserToolOutputs, type BrowserToolOutput } from "./person-cards";
 import { attachedMediaFromMessages, referenceKeysFromMessages } from "./reference-notes";
 import { sanitizeCoachMessages } from "./sanitize-messages";
 import { voiceFromMessages } from "./voice-notes";
@@ -62,8 +62,11 @@ export const runCoachTurn = async (input: {
         parts: message.parts as UIMessage["parts"],
       }))
     : await loadCoachMessages(input.userId, input.threadId);
+  // A click the browser holds wins. A card still waiting then takes the next typed message as its answer.
   const messages = sanitizeCoachMessages(
-    mergeCoachTurn(fillBrowserToolOutputs(previous, input.browserToolOutputs ?? []), input.message),
+    answerCardsFromLaterReplies(
+      mergeCoachTurn(fillBrowserToolOutputs(previous, input.browserToolOutputs ?? []), input.message),
+    ),
   );
   const attachedCharacterId = voiceFromMessages(messages);
   const pendingUser = [...messages].reverse().find((message) => message.role === "user");

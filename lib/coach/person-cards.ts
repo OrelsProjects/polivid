@@ -1,5 +1,10 @@
 import type { UIMessage } from "ai";
 import { BROWSER_TOOL_NAMES, PERSON_TOOL_NAMES } from "@/lib/tools/registry";
+import { proseWithoutBriefEditNote } from "./brief-edit-notes";
+import { proseWithoutModelNote } from "./model-notes";
+import { proseWithoutAttachedFileNote, proseWithoutReferenceNote } from "./reference-notes";
+import { proseWithoutRunWildNote } from "./run-wild-notes";
+import { proseWithoutVoiceNote } from "./voice-notes";
 
 type Part = UIMessage["parts"][number];
 
@@ -43,6 +48,33 @@ export const answerWaitingCards = (message: UIMessage, text: string): UIMessage 
       : part,
   ),
 });
+
+/** What the person wrote in a message, without the notes the composer adds. */
+const typedWordsOf = (message: UIMessage) => {
+  const texts = message.parts.flatMap((part) => (part.type === "text" && part.text ? [part.text] : []));
+  const prose = texts
+    .map((text) =>
+      proseWithoutBriefEditNote(
+        proseWithoutModelNote(
+          proseWithoutAttachedFileNote(proseWithoutReferenceNote(proseWithoutRunWildNote(proseWithoutVoiceNote(text)))),
+        ),
+      ).trim(),
+    )
+    .filter(Boolean)
+    .join("\n");
+  return prose || (texts[0] ?? "").trim();
+};
+
+/**
+ * A card still waiting when the person sent their next message takes that message as its answer,
+ * the same as typing while it waits. A card with no message after it keeps waiting.
+ */
+export const answerCardsFromLaterReplies = (messages: readonly UIMessage[]) =>
+  messages.map((message, index) => {
+    if (waitingCards(message).length === 0) return message;
+    const reply = messages.slice(index + 1).find((later) => later.role === "user");
+    return reply ? answerWaitingCards(message, typedWordsOf(reply)) : message;
+  });
 
 export type BrowserToolOutput = { toolCallId: string; output: unknown };
 
