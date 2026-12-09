@@ -33,6 +33,7 @@ import { useGetVideoJobQuery } from "@/lib/store/endpoints/videos";
 import { uploadsApi, type LibraryUpload } from "@/lib/store/endpoints/uploads";
 import { useAppDispatch } from "@/lib/store/hooks";
 import { isCoachClientTool } from "@/lib/coach/client-tools";
+import { answerWaitingCards, browserToolOutputs, waitingCards } from "@/lib/coach/person-cards";
 import { toolByName } from "@/lib/tools/registry";
 import type { BriefApproval } from "@/components/coach/coach-brief-card";
 import {
@@ -92,6 +93,8 @@ const transport = new DefaultChatTransport({
       api: `/api/coach/threads/${id}/messages`,
       body: {
         message: messages[messages.length - 1],
+        // The server only fills calls its saved copy still shows as waiting.
+        browserToolOutputs: browserToolOutputs(messages.slice(0, -1)),
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
     };
@@ -308,6 +311,13 @@ export function CoachPage({
     coachRequestReady.catch(() => {
       setInput((current) => current || text);
     });
+    // Typing while a card waits answers that card with the typed words. The message still goes out
+    // in full, so attachments and notes ride along, and the card's answer goes in the same request.
+    const last = messages.at(-1);
+    if (last && waitingCards(last).length > 0) {
+      const answered = answerWaitingCards(last, spoken);
+      setMessages((current) => current.map((message) => (message.id === last.id ? answered : message)));
+    }
     void sendMessage({ role: "user", parts });
     setInput("");
     setReferenceKeys([]);
@@ -667,6 +677,7 @@ export function CoachPage({
       characters={characters}
       runWild={runWild}
       filming={filming}
+      replyingToCard={waitingCards(messages.at(-1)).length > 0}
       onRunWild={(on) => {
         setRunWild(on);
         if (threadIdRef.current) window.localStorage.setItem(runWildKey(threadIdRef.current), on ? "on" : "off");

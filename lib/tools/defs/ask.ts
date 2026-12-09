@@ -32,6 +32,8 @@ export const askTools = [
     runsOn: "client",
     awaitsPerson: true,
     surfaces: ["coach"],
+    // The suggest_preset card confirms the look. A second card asked for a look already confirmed.
+    status: "legacy",
     examples: [
       {
         request: "Use a cinematic look, and let me switch it before the pictures.",

@@ -248,7 +248,10 @@ export function CoachMessage({
                 ? (part.input as { presetId?: string; reason?: string; engine?: string })
                 : {};
             const recommendedId = typeof input.presetId === "string" ? input.presetId : "";
-            const confirmedId = part.state === "output-available" ? presetIdFromConfirm("output" in part ? part.output : undefined) : "";
+            const output = part.state === "output-available" && "output" in part ? part.output : undefined;
+            // Typed instead of picked: the card stays usable and confirms the way the suggest card does.
+            const answeredInChat = part.state === "output-available" && !presetIdFromConfirm(output);
+            const confirmedId = answeredInChat ? (confirmedLookId ?? "") : presetIdFromConfirm(output);
             const engine = input.engine === "motion" ? "motion" : "footage";
             if (recommendedId && (part.state === "input-streaming" || part.state === "input-available" || part.state === "output-available")) {
               return (
@@ -261,9 +264,11 @@ export function CoachMessage({
                   confirmedId={confirmedId}
                   disabled={answerDisabled}
                   onConfirm={
-                    onConfirmPreset && "toolCallId" in part && typeof part.toolCallId === "string"
-                      ? (presetId) => onConfirmPreset(part.toolCallId, presetId)
-                      : undefined
+                    answeredInChat
+                      ? onConfirmLook
+                      : onConfirmPreset && "toolCallId" in part && typeof part.toolCallId === "string"
+                        ? (presetId) => onConfirmPreset(part.toolCallId, presetId)
+                        : undefined
                   }
                 />
               );

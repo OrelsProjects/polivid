@@ -47,6 +47,9 @@ export const loadCoachMessages = async (userId: string, threadId: string): Promi
   }));
 };
 
+/** A long chat rewrites many rows. The 5 s default is too short on a busy pool. */
+const SAVE_TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
+
 export const saveCoachMessages = async (userId: string, threadId: string, messages: UIMessage[]) => {
   const thread = await db.coachThread.findFirst({ where: { id: threadId, userId } });
   if (!thread) throw new Error("Chat not found.");
@@ -73,5 +76,5 @@ export const saveCoachMessages = async (userId: string, threadId: string, messag
       where: { id: threadId },
       data: { title, updatedAt: new Date() },
     });
-  });
+  }, SAVE_TRANSACTION);
 };

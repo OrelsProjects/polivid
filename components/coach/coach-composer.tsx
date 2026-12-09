@@ -33,6 +33,7 @@ export function CoachComposer({
   variant = "page",
   disabled = false,
   filming = false,
+  replyingToCard = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -62,6 +63,8 @@ export function CoachComposer({
   disabled?: boolean;
   /** A video is queued or filming. Chat stays open. Changes wait. */
   filming?: boolean;
+  /** A card above waits for the person. What they type answers it. */
+  replyingToCard?: boolean;
 }) {
   const hintId = useId();
   const hasContent = value.trim().length > 0 || referenceKeys.length > 0 || Boolean(mediaKey) || Boolean(videoKey);
@@ -191,7 +194,13 @@ export function CoachComposer({
               disabled={disabled}
               aria-label="Message the Coach"
               aria-describedby={hintId}
-              placeholder={variant === "panel" ? "Describe a change…" : "Describe the video you want…"}
+              placeholder={
+                replyingToCard
+                  ? "Pick on the card above, or type your answer…"
+                  : variant === "panel"
+                    ? "Describe a change…"
+                    : "Describe the video you want…"
+              }
               className="max-h-48 min-h-10 min-w-0 flex-1 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:border-transparent focus-visible:ring-0 disabled:cursor-not-allowed disabled:bg-transparent disabled:opacity-100 dark:bg-transparent dark:disabled:bg-transparent"
             />
             {busy && onStop ? (

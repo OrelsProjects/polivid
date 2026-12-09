@@ -2501,38 +2501,6 @@ Inputs:
 
 ## Ask
 
-### app_confirm_preset
-
-**Confirm a look.** Ask the person to confirm a visual preset, or pick a different one, before any picture is generated.
-
-Read only. Waits for the person.
-
-Use when:
-- You just called suggest_preset. Pass its preset id, reason, and engine, then stop.
-- The result is presetId. Pass that exact id to make_storyboard. Do not generate pictures before it returns.
-
-Don't use when:
-- They already named a preset. Use that id.
-- They already confirmed this look.
-- They asked you to run wild or to just make it.
-- The video is captions. Captions ignore presets.
-
-Inputs:
-
-| Field | Required | Description |
-| --- | --- | --- |
-| presetId | yes | Preset id from suggest_preset. They can switch it before confirming. |
-| reason | no | Why you suggested it, from suggest_preset. |
-| engine | no | footage or motion, matching suggest_preset. Defaults to footage. |
-
-Examples:
-
-> Use a cinematic look, and let me switch it before the pictures.
-
-```json
-{"presetId":"movie","reason":"Anamorphic drama fits the chase.","engine":"footage"}
-```
-
 ### app_ask_question
 
 **Ask a question.** Ask the person a structured question in the chat.

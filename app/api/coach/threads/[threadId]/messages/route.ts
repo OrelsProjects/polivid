@@ -1,5 +1,6 @@
 import { TypeValidationError } from "ai";
 import { auth } from "@/auth";
+import { parseBrowserToolOutputs } from "@/lib/coach/person-cards";
 import { runCoachTurn } from "@/lib/coach/run-turn";
 import { getCoachThread } from "@/lib/coach/store";
 
@@ -13,7 +14,11 @@ export async function POST(request: Request, context: { params: Promise<{ thread
   const thread = await getCoachThread(userId, threadId);
   if (!thread) return Response.json({ error: "Chat not found." }, { status: 404 });
 
-  const body = (await request.json().catch(() => null)) as { message?: unknown; timezone?: string } | null;
+  const body = (await request.json().catch(() => null)) as {
+    message?: unknown;
+    timezone?: string;
+    browserToolOutputs?: unknown;
+  } | null;
   if (!body?.message || typeof body.message !== "object") {
     return Response.json({ error: "Send a message." }, { status: 400 });
   }
@@ -23,6 +28,7 @@ export async function POST(request: Request, context: { params: Promise<{ thread
       userId,
       threadId,
       message: body.message as never,
+      browserToolOutputs: parseBrowserToolOutputs(body.browserToolOutputs),
       timezone: typeof body.timezone === "string" ? body.timezone : undefined,
     });
   } catch (error) {

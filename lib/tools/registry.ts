@@ -8,6 +8,16 @@ const live = (definition: ToolDefinition) => (definition.status ?? "live") === "
 
 export const toolByName = (name: string) => TOOL_DEFS.find((definition) => definition.name === name) ?? null;
 
+/** Every tool the browser answers: the ones it runs itself and the cards the person answers. */
+export const BROWSER_TOOL_NAMES = TOOL_DEFS.filter((definition) => definition.runsOn === "client").map(
+  (definition) => definition.name,
+);
+
+/** Cards that wait for the person: a question, a look to confirm. */
+export const PERSON_TOOL_NAMES = TOOL_DEFS.filter(
+  (definition) => definition.runsOn === "client" && definition.awaitsPerson,
+).map((definition) => definition.name);
+
 /** Tools the browser runs as soon as the model calls them. */
 export const CLIENT_TOOL_NAMES = TOOL_DEFS.filter(
   (definition) => definition.runsOn === "client" && !definition.awaitsPerson,
@@ -37,9 +47,10 @@ export const activeToolNamesFor = (messages: readonly { parts?: readonly { type?
       }
     }
   }
-  const legacy = TOOL_DEFS.filter((definition) => definition.status === "legacy" && mentioned.has(definition.name)).map(
-    (definition) => definition.name,
-  );
+  // A retired card is answered in the browser, so an old chat never needs the model to call it again.
+  const legacy = TOOL_DEFS.filter(
+    (definition) => definition.status === "legacy" && !definition.awaitsPerson && mentioned.has(definition.name),
+  ).map((definition) => definition.name);
   return [...COACH_ACTIVE_TOOL_NAMES, ...legacy];
 };
 

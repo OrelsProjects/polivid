@@ -22,6 +22,7 @@ import { videoJobIdFromMessages } from "./linked-job";
 import { runWildFromMessages } from "./run-wild-notes";
 import { coachToolApproval } from "./tool-approval";
 import { mergeCoachTurn } from "./merge-turn";
+import { fillBrowserToolOutputs, type BrowserToolOutput } from "./person-cards";
 import { attachedMediaFromMessages, referenceKeysFromMessages } from "./reference-notes";
 import { sanitizeCoachMessages } from "./sanitize-messages";
 import { voiceFromMessages } from "./voice-notes";
@@ -30,11 +31,25 @@ import { buildCoachTools } from "./tools";
 
 export const COACH_MODEL = process.env.POLIVID_COACH_MODEL || "anthropic/claude-sonnet-5.5";
 
+/** Save the turn, retrying once. A failed save is logged, never thrown into the stream. */
+const persistCoachTurn = async (userId: string, threadId: string, messages: UIMessage[]) => {
+  try {
+    await saveCoachMessages(userId, threadId, messages);
+  } catch (first) {
+    console.warn("Coach save failed, retrying", first);
+    await saveCoachMessages(userId, threadId, messages).catch((error: unknown) => {
+      console.error("Coach save failed", error);
+    });
+  }
+};
+
 export const runCoachTurn = async (input: {
   userId: string;
   threadId: string;
   message: UIMessage;
   timezone?: string;
+  /** Results the browser holds for its own tools. They fill calls the saved chat still shows as waiting. */
+  browserToolOutputs?: readonly BrowserToolOutput[];
 }) => {
   if (!hasOpenRouterKey()) {
     throw new Error("Add an API key to talk to the Coach.");
@@ -47,7 +62,9 @@ export const runCoachTurn = async (input: {
         parts: message.parts as UIMessage["parts"],
       }))
     : await loadCoachMessages(input.userId, input.threadId);
-  const messages = sanitizeCoachMessages(mergeCoachTurn(previous, input.message));
+  const messages = sanitizeCoachMessages(
+    mergeCoachTurn(fillBrowserToolOutputs(previous, input.browserToolOutputs ?? []), input.message),
+  );
   const attachedCharacterId = voiceFromMessages(messages);
   const pendingUser = [...messages].reverse().find((message) => message.role === "user");
   const generationModelId = pendingUser ? modelFromMessage(pendingUser) : "";
@@ -123,9 +140,9 @@ export const runCoachTurn = async (input: {
       stream: result.stream,
       originalMessages: validated,
       generateMessageId: () => crypto.randomUUID(),
-      onEnd: ({ messages: next }) => {
-        void saveCoachMessages(input.userId, input.threadId, next);
-      },
+      // Awaited: the stream stays open until the chat is saved, so the instance is not frozen
+      // mid-save and the next message cannot arrive before this one is stored.
+      onEnd: ({ messages: next }) => persistCoachTurn(input.userId, input.threadId, next),
     }),
   });
 };
