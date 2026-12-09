@@ -42,12 +42,12 @@ test("stitched modes price the filmed segment seconds", () => {
 });
 
 test("lyrics prices one song plus the filmed clips", () => {
-  const picture = videoJobCredits({ mode: "prompt", modelId: "wan-27", resolution: "720p", length: 14 });
-  const song = videoJobCredits({ mode: "lyrics", modelId: "wan-27", resolution: "720p", length: 14 });
-  // Wan 2.7 can't hear the song, so the singer is filmed by a pricier model that can.
+  const picture = videoJobCredits({ mode: "prompt", modelId: "happyhorse", resolution: "720p", length: 14 });
+  const song = videoJobCredits({ mode: "lyrics", modelId: "happyhorse", resolution: "720p", length: 14 });
+  // HappyHorse can't hear the song, so the singer is filmed by a pricier model that can.
   const singer = videoJobCredits({
     mode: "lyrics",
-    modelId: "wan-27",
+    modelId: "happyhorse",
     resolution: "720p",
     length: 14,
     referenceCount: 1,

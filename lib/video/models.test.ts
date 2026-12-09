@@ -35,5 +35,6 @@ test("Gemini Omni goes to Google and snaps to 3–15 second portrait or landscap
 
 test("a job saved on Omni 1.1 resolves to Omni 1.2", () => {
   assert.equal(generationModelBySlug("google/gemini-omni-1.1-flash")?.slug, "google/gemini-omni-1.2-flash");
+  assert.equal(generationModelBySlug("alibaba/wan-2.7")?.slug, "alibaba/wan-3.0");
   assert.equal(generationModelBySlug("google/gemini-omni-1.2-flash")?.id, "omni");
 });

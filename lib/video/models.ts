@@ -20,7 +20,6 @@ const fiveOrTen = [5, 10] as const;
 
 export const GENERATION_MODEL_IDS = [
   "wan",
-  "wan-27",
   "happyhorse",
   "hailuo",
   "seedance",
@@ -110,24 +109,6 @@ export const GENERATION_MODELS: readonly GenerationModel[] = [
     referenceImages: true,
     inputs: ["text", "image", "video", "audio"],
     referenceAudio: true,
-    // Alibaba refuses input_references alongside frame_images.
-    noFrameWithReferences: true,
-  },
-  {
-    id: "wan-27",
-    vendor: "Wan",
-    provider: "openrouter",
-    slug: "alibaba/wan-2.7",
-    name: "Wan 2.7",
-    summary: "Earlier Wan, up to 10s with audio",
-    detail: "Films the prompt at 720p, about $0.10 a second. Clips are 2–10 seconds.",
-    durations: seconds(2, 10),
-    resolutions: ["720p", "1080p"],
-    aspectRatios: ["16:9", "4:3", "1:1", "3:4", "9:16"],
-    pricePerSecond: { "720p": 0.1, "1080p": 0.1 },
-    audio: true,
-    referenceImages: true,
-    inputs: ["text", "image"],
     // Alibaba refuses input_references alongside frame_images.
     noFrameWithReferences: true,
   },
@@ -409,6 +390,8 @@ export const generationModelById = (id: string) =>
 /** Slugs that were replaced, so jobs saved before the change still resolve and can be retried. */
 const RETIRED_SLUGS: Record<string, string> = {
   "google/gemini-omni-1.1-flash": "google/gemini-omni-1.2-flash",
+  // Wan 2.7 is no longer offered. Its jobs retry on Wan 3.0, which takes everything it did.
+  "alibaba/wan-2.7": "alibaba/wan-3.0",
 };
 
 export const generationModelBySlug = (slug: string) => {
