@@ -180,12 +180,13 @@ test("replacing several characters sends one picture each, in order, and no more
   );
 });
 
-test("a task Kling accepts and then fails for the account's balance says credits were returned", () => {
+test("a task Kling accepts and then fails for the account's balance says Kling is unavailable, and nothing about credits a paused video still holds", () => {
   assert.deepEqual(klingTaskFailure("Account balance not enough", "failed"), {
     message: KLING_UNAVAILABLE,
     outOfCredit: true,
     detail: "Account balance not enough",
   });
+  assert.doesNotMatch(KLING_UNAVAILABLE, /credit/i);
   assert.equal(klingTaskFailure("Image pixel is invalid", "failed").message, "Image pixel is invalid");
   assert.equal(klingTaskFailure(undefined, "failed").message, "Kling failed.");
 });

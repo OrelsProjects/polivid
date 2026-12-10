@@ -327,7 +327,7 @@ Spends credits. Long-running. Needs approval at 200 credits or more.
 Use when:
 - They want a still animated into a short clip. The picture becomes the first frame.
 - mediaKey is that still. A character can narrate. Pass characterId when they attached one.
-- For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Any other picture with a face is refused before filming, with a fix to call.
+- Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Any other picture with a face is refused before filming, with a fix to call when there is one.
 
 Don't use when:
 - They want a new picture first. Use generate_image, then pass its key here.
@@ -575,7 +575,7 @@ Use when:
 - Set voiceover to false when they want no spoken lines. Omit it so the plan keeps its voices.
 - Pass hints to fix the scene count, scene lengths, music, sfx, ambience, narrator voice, transitions, or model.
 - After planning, get_production shows every shot and sound; the production_* tools change them before approve_production.
-- With a Seedance model in hints, every still is drawn with Seedream and sent unmodified, so faces are not refused. Attached pictures only guide those stills.
+- With a Seedance model in hints, every still is drawn with Seedream. Seedance refuses lifelike faces drawn from attached pictures, from a character, or from the shot before, so use another model for those.
 
 Don't use when:
 - A short first cut is enough. Use the matching make_* tool.
@@ -653,7 +653,7 @@ Use when:
 - Pass the preset id from their Confirmed look line. If they named a preset, pass that id and skip the card.
 - Pass one scene per beat, in order. A new video uses two to six scenes.
 - On a revision that keeps the look, pass only the scenes whose frame should change, with the confirmed presetId.
-- When the video will be filmed on Seedance: model seedream-5-5. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified.
+- When the video will be filmed on Seedance: model seedream-5-5. Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model.
 
 Don't use when:
 - They asked you to run wild or to just make it. Call the matching make_* tool.
@@ -669,7 +669,7 @@ Inputs:
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |
-| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Seedance takes it for 30 days. |
+| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Seedance takes it for 30 days. |
 | scenes | yes | One still per scene, in order. One to six. A new video uses one frame per beat. |
 
 Examples:
@@ -912,7 +912,7 @@ Spends credits. Long-running. Needs approval at 200 credits or more.
 Use when:
 - They need a still before make_image_video, make_avatar_video, or as a reference picture.
 - Pass referenceKeys when an attached picture should guide the style, or to keep a character's face.
-- For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified.
+- Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model.
 - A Seedance video refused a picture and returned fix: call this with fix.args, then use the new key.
 
 Don't use when:
@@ -927,7 +927,7 @@ Inputs:
 | prompt | yes | What the picture shows. When they wrote a prompt, pass all of it, up to about 2,000 words. |
 | format | no | Frame of the still. Defaults to 1:1. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |
-| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Seedance takes it for 30 days. |
+| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Seedance takes it for 30 days. |
 
 Examples:
 
@@ -990,17 +990,17 @@ Spends credits. Long-running. Needs approval at 200 credits or more.
 
 Use when:
 - They are making a character and do not already have a picture.
-- A character should be filmed on Seedance: pass its characterId and model seedream-5-5. Its pictures guide the face and the portrait becomes its main picture.
+- They want a saved character's portrait redrawn: pass its characterId. Its pictures guide the face and the portrait becomes its main picture. Seedance still refuses that face, so film the character on another model.
 
 Don't use when:
-- They already uploaded a photo and no Seedance video is planned. Pass that key to create_character.
+- They already uploaded a photo. Pass that key to create_character.
 
 Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
 | description | yes | Who this person is. When they wrote a description, pass all of it, up to about 2,000 words. |
-| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Seedance takes it for 30 days. |
+| model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Seedance takes it for 30 days. |
 | characterId | no | A character to redraw. Its pictures are the references and the new portrait becomes its main picture. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |
 
@@ -1258,7 +1258,7 @@ Use when:
 - Before passing model to a make_* tool or estimate_credits.
 - They ask which model is best, cheapest, longest, or has sound.
 - imageModels lists the models generate_image, create_character_portrait and make_storyboard take.
-- Models with refusesRealPeople are Seedance. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified.
+- Models with refusesRealPeople are Seedance. Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model.
 
 Don't use when:
 - Motion graphics, captions, and quick edits film nothing and take no model.

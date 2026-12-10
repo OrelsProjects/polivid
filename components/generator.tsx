@@ -684,18 +684,14 @@ export function Generator({
     }
   };
 
-  /** Seedance refused a face: make the still again with Seedream, or give the character a Seedream picture. */
+  /** Seedance refused a face: make a new still from the same words with Seedream. */
   const handleSeedreamFix = async (fix: SeedanceFix) => {
     setFixNote(null);
     try {
       const made = await runSeedreamFix(fix).unwrap();
       if (made.replaces && mediaKey === made.replaces) setMediaKey(made.imageKey);
       setStatus({ state: "idle" });
-      setFixNote(
-        fix.tool === "create_character_portrait"
-          ? "The character's main picture is now a Seedream 5.5 portrait. Generate again."
-          : "Made the picture again with Seedream 5.5. Generate again.",
-      );
+      setFixNote("Made a new picture from the same description with Seedream 5.5. Faces will look different. Generate again.");
     } catch (error) {
       const shortfall = insufficientCredits(error);
       if (shortfall) {
@@ -1779,9 +1775,7 @@ export function Generator({
               >
                 {fixing
                   ? "Making it with Seedream…"
-                  : status.fix.tool === "create_character_portrait"
-                    ? "Give the character a Seedream 5.5 picture · 1 credit"
-                    : "Regenerate with Seedream 5.5 · 1 credit"}
+                  : "New picture from its description, with Seedream 5.5 · 1 credit"}
               </Button>
             )}
             {status.videoId && (

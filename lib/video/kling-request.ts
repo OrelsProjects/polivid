@@ -237,7 +237,7 @@ export const isKlingOutOfCredit = (message: string) =>
   /balance|insufficient|quota|arrear|resource pack|package (?:has )?expired/i.test(message);
 
 /** What the person sees. The account's state is for the owner's log, not the video card. */
-export const KLING_UNAVAILABLE = "Kling can't take new videos right now. Your credits were returned. Try again later.";
+export const KLING_UNAVAILABLE = "Kling can't take new videos right now. Pick another model, or try again later.";
 
 /**
  * What a Kling task that failed after it was accepted says to the person. Kling can take a task and then

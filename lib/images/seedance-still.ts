@@ -4,6 +4,7 @@ import { getUpload, toDataUrl } from "@/lib/storage/s3";
 import type { VideoFormat } from "@/lib/video/schema";
 import { generateStill } from "./generate";
 import { imageModelById, SEEDANCE_STILL_MODEL } from "./models";
+import type { SeedanceVerdict } from "./provenance";
 import { checkSeedancePicture } from "./provenance-store";
 
 export const seedreamSlug = () => capabilityById(imageModelById(SEEDANCE_STILL_MODEL)!.capabilityId)!.modelId;
@@ -38,11 +39,14 @@ export const seedanceFrameDataUrl = async (userId: string, frameDataUrl: string,
   return toDataUrl(made.bytes, made.contentType);
 };
 
-/** An upload key Seedance takes, redrawing the picture with Seedream when it would be refused. */
+/** A still Seedream already drew from references gains nothing from being drawn from a reference again. */
+const isSettled = (verdict: SeedanceVerdict) => verdict.ok || verdict.reason === "references";
+
+/** A Seedream still of this picture: the upload itself when Seedream just made it, or a redraw of it. */
 export const seedanceReadyKey = async (userId: string, key: string, format: VideoFormat) => {
   const file = await getUpload(key);
   const verdict = await checkSeedancePicture(userId, key, file.bytes);
-  if (verdict.ok) return key;
+  if (isSettled(verdict)) return key;
   const made = await seedreamRedraw(userId, { bytes: file.bytes, mime: file.contentType }, format);
   return made.imageKey;
 };
@@ -50,7 +54,7 @@ export const seedanceReadyKey = async (userId: string, key: string, format: Vide
 /** Whether every one of these uploads is a fresh, unmodified Seedream still. */
 export const allSeedanceReady = async (userId: string, keys: readonly string[]) => {
   for (const key of keys) {
-    if (!(await checkSeedancePicture(userId, key)).ok) return false;
+    if (!isSettled(await checkSeedancePicture(userId, key))) return false;
   }
   return true;
 };

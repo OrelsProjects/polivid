@@ -24,14 +24,14 @@ export const text = (value: unknown) => (typeof value === "string" ? value.trim(
 
 export const toolError = (error: unknown, fallback: string) => {
   if (error instanceof CreateVideoError) {
-    // Seedance refused a picture: hand back the one call that makes it again with Seedream.
+    // Seedance refused a picture: hand back the one call that makes a new one with Seedream.
     if (error.fix) return { error: error.message, fix: error.fix };
     if (!error.issues?.length) return { error: error.message };
     const details = error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
     return { error: `${error.message}: ${details}` };
   }
   if (error instanceof InsufficientCreditsError) return { error: error.message };
-  if (error instanceof SeedanceFaceError) return { error: error.message, fix: error.fix };
+  if (error instanceof SeedanceFaceError) return { error: error.message, ...(error.fix ? { fix: error.fix } : {}) };
   if (error instanceof Error && error.message) return { error: error.message };
   return { error: fallback };
 };

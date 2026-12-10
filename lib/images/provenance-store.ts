@@ -2,19 +2,21 @@ import "server-only";
 import { MAX_IMAGE_PROMPT } from "@/lib/characters/constants";
 import { db } from "@/lib/db";
 import { getUpload } from "@/lib/storage/s3";
-import { seedanceVerdict, sha256Hex, type SeedanceVerdict } from "./provenance";
+import { savedGenerator, seedanceVerdict, sha256Hex, type SeedanceVerdict } from "./provenance";
 
 /** Records where a picture we just saved came from, hashed from the exact bytes stored. */
 export const recordProvenance = async (input: {
   key: string;
   userId: string;
   generator: string;
+  /** Other pictures were sent along with the prompt. */
+  fromReferences?: boolean;
   bytes: Uint8Array;
   prompt?: string;
 }) => {
   const data = {
     userId: input.userId,
-    generator: input.generator,
+    generator: savedGenerator(input.generator, input.fromReferences === true),
     sha256: sha256Hex(input.bytes),
     prompt: input.prompt?.slice(0, MAX_IMAGE_PROMPT) ?? null,
   };

@@ -87,7 +87,7 @@ export class CreateVideoError extends Error {
     message: string,
     readonly status: number,
     readonly issues?: z.ZodError["issues"],
-    /** One call that fixes the request, such as making a still again with Seedream. */
+    /** One call that fixes the request, such as making a new still with Seedream. */
     readonly fix?: SeedanceFix,
   ) {
     super(message);
@@ -416,7 +416,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
     cuts = planned.cuts;
   }
 
-  // Seedance takes a face only from a fresh, unmodified Seedream still. The pictures the person
+  // Seedance takes a face only from a fresh, unmodified Seedream still made without references. The pictures the person
   // picked are checked now, before anything is charged. A skit draws its own Seedream still from
   // the character's pictures, so those are left to it.
   if (isSeedanceModel(videoModel?.slug)) {
@@ -425,7 +425,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
       ...(skit ? [] : characterKeys.map((key) => ({ key, characterId }))),
     ];
     const problem = await seedanceProblem(userId, picked, parsed.data.format);
-    if (problem) throw new CreateVideoError(problem.message, 400, undefined, problem.fix);
+    if (problem) throw new CreateVideoError(problem.message, 400, undefined, problem.fix ?? undefined);
   }
 
   const skitPlan = skit ? parsed.data.skitPlan : undefined;

@@ -107,9 +107,9 @@ export const assetTools = [
     summary: "Generate a front-facing portrait and save it. Spends 1 credit. Use the key in create_character.",
     whenToUse: [
       "They are making a character and do not already have a picture.",
-      "A character should be filmed on Seedance: pass its characterId and model seedream-5-5. Its pictures guide the face and the portrait becomes its main picture.",
+      "They want a saved character's portrait redrawn: pass its characterId. Its pictures guide the face and the portrait becomes its main picture. Seedance still refuses that face, so film the character on another model.",
     ],
-    avoidWhen: ["They already uploaded a photo and no Seedance video is planned. Pass that key to create_character."],
+    avoidWhen: ["They already uploaded a photo. Pass that key to create_character."],
     inputSchema: z.object({
       description: z.string().trim().min(8).max(MAX_IMAGE_PROMPT).describe("Who this person is. When they wrote a description, pass all of it, up to about 2,000 words."),
       model: imageModelField(),

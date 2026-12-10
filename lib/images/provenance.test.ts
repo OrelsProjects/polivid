@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { generatorName, imageModelBySlug, imageSlugFor } from "./models";
-import { seedanceVerdict, sha256Hex } from "./provenance";
+import { isSeedanceSafeGenerator, savedGenerator, seedanceVerdict, sha256Hex } from "./provenance";
 
 const NOW = new Date("2026-12-09T12:00:00Z");
 const DAY = 24 * 60 * 60 * 1000;
@@ -52,6 +52,18 @@ test("Seedance refuses a Seedream still 30 days old or more", () => {
 test("Seedance refuses a Seedream still whose bytes changed", () => {
   const resized = Uint8Array.from([...bytes, 0]);
   assert.deepEqual(seedanceVerdict(seedream(), resized, NOW), { ok: false, reason: "modified" });
+});
+
+test("Seedance refuses a Seedream still drawn from reference pictures", () => {
+  const generator = savedGenerator("seedream-5-5", true);
+  assert.deepEqual(seedanceVerdict(seedream({ generator }), bytes, NOW), { ok: false, reason: "references" });
+  assert.equal(isSeedanceSafeGenerator(generator), false);
+  assert.equal(savedGenerator("seedream-5-5", false), "seedream-5-5");
+  // A still that fails for another reason keeps that reason.
+  assert.deepEqual(seedanceVerdict(seedream({ generator: savedGenerator("gpt-image-2.5-sunburst", true) }), bytes, NOW), {
+    ok: false,
+    reason: "not_seedream",
+  });
 });
 
 test("the default image models stay as they were, and Seedream is picked by name", () => {

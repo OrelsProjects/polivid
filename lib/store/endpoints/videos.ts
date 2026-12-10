@@ -63,10 +63,10 @@ export const videosApi = api.injectEndpoints({
       transformResponse: (body: { jobId: string }) => body.jobId,
       invalidatesTags: ["ActiveJobs", "Credits"],
     }),
-    /** Runs the fix a Seedance refusal returned: a Seedream picture, or a Seedream portrait for a character. */
-    runSeedreamFix: build.mutation<{ imageKey: string; url: string; replaces: string | null; characterId?: string }, SeedanceFix>({
+    /** Runs the fix a Seedance refusal returned: a new Seedream picture from the same words. */
+    runSeedreamFix: build.mutation<{ imageKey: string; url: string; replaces: string }, SeedanceFix>({
       query: (body) => ({ url: "images/seedream-fix", method: "POST", body }),
-      invalidatesTags: ["Character", "Credits", "Upload"],
+      invalidatesTags: ["Credits", "Upload"],
     }),
     /** Resolves to a rewritten prompt. */
     improvePrompt: build.mutation<string, string>({

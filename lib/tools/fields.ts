@@ -51,7 +51,7 @@ export const characterField = () =>
 
 /** What an agent must know to film a face on Seedance. */
 export const SEEDANCE_STILL_HINT =
-  "For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified.";
+  "Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model.";
 
 export const imageModelField = () =>
   z

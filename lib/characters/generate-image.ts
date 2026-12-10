@@ -13,7 +13,7 @@ const redrawPrompt = (description: string) =>
 
 /**
  * A front-facing portrait. With a character, its own pictures guide the face and the portrait
- * becomes its main picture, which is how a character gets a Seedream picture Seedance will film.
+ * becomes its main picture. Seedance turns down a lifelike face drawn from pictures this way.
  */
 export const generateCharacterImage = async (
   userId: string,

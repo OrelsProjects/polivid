@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { imageExtForMime } from "@/lib/storage/upload-key";
 import {
+  isSeedanceFaceMessage,
   isSeedanceFaceRefusal,
   isSeedanceModel,
   SEEDANCE_FACE_MESSAGE,
@@ -22,31 +23,39 @@ test("Seedance 2.5 and 2.0 are guarded, by id or slug, and nothing else is", () 
   assert.equal(isSeedanceModel(undefined), false);
 });
 
-test("the refusal says what to do and carries the one call that fixes it", () => {
+test("the refusal says what to do and carries the call that makes a new still from words alone", () => {
   const error = new SeedanceFaceError("uploads/u/a.png", "not_seedream", "A woman in a red coat", "9:16");
   assert.ok(error.message.startsWith(SEEDANCE_FACE_MESSAGE));
-  assert.match(error.message, /Kling 4\.0/);
+  assert.match(error.message, /Wan 3\.0/);
+  // Reference pictures are what Seedance refuses, so the fix never sends one.
   assert.deepEqual(error.fix, {
     tool: "generate_image",
-    args: { model: "seedream-5-5", prompt: "A woman in a red coat", referenceKeys: ["uploads/u/a.png"], format: "9:16" },
+    args: { model: "seedream-5-5", prompt: "A woman in a red coat", format: "9:16" },
+    replaces: "uploads/u/a.png",
   });
 });
 
-test("a refused picture with no known prompt is drawn again as it is", () => {
-  const fix = seedreamFix("uploads/u/a.png", null);
-  assert.equal(fix.tool, "generate_image");
-  assert.match(fix.tool === "generate_image" ? fix.args.prompt : "", /same picture/i);
+test("there is no fix when a new still could not keep what the picture shows", () => {
+  assert.equal(seedreamFix("uploads/u/a.png", "not_seedream", null), null);
+  assert.equal(seedreamFix("uploads/u/a.png", "references", "A woman in a red coat"), null);
+  assert.equal(seedreamFix("uploads/u/a.png", "expired", "The man from picture 1 on the porch"), null);
+  assert.equal(seedreamFix("uploads/u/a.png", "expired", "Edit this picture. Make it night."), null);
 });
 
-test("a refused character picture gets a Seedream portrait for that character", () => {
-  const error = new SeedanceFaceError("uploads/u/face.jpg", "expired", null, "9:16", "char-1");
-  assert.equal(error.fix.tool, "create_character_portrait");
-  assert.deepEqual(error.fix.args, {
-    model: "seedream-5-5",
-    characterId: "char-1",
-    description: "Keep them exactly as they are in their pictures.",
-  });
+test("a refused character picture has no fix, because a new face would be someone else", () => {
+  const error = new SeedanceFaceError("uploads/u/face.jpg", "expired", "A man in a suit", "9:16", "char-1");
+  assert.equal(error.fix, null);
   assert.match(error.message, /more than 30 days ago/);
+});
+
+test("the refusal is recognised in today's wording and on videos paused before it changed", () => {
+  assert.equal(isSeedanceFaceMessage(SEEDANCE_FACE_MESSAGE), true);
+  assert.equal(
+    isSeedanceFaceMessage("Seedance only accepts faces made with Seedream. Regenerate this still with Seedream 5.5, or pick another model (e.g. Kling 4.0)."),
+    true,
+  );
+  assert.equal(isSeedanceFaceMessage("Kling can't take new videos right now."), false);
+  assert.equal(isSeedanceFaceMessage(null), false);
 });
 
 test("Seedance's own face refusal is recognised", () => {

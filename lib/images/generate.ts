@@ -99,6 +99,13 @@ export const generateStill = async (
   const contentType = mime.startsWith("image/") ? mime : "image/png";
   const imageKey = uploadObjectKey(userId, imageExtForMime(contentType));
   await putUpload(imageKey, bytes, contentType);
-  await recordProvenance({ key: imageKey, userId, generator: generatorName(input.modelSlug), bytes, prompt: input.prompt });
+  await recordProvenance({
+    key: imageKey,
+    userId,
+    generator: generatorName(input.modelSlug),
+    fromReferences: input.refs.length > 0,
+    bytes,
+    prompt: input.prompt,
+  });
   return { imageKey, url: uploadFileUrl(imageKey), bytes, contentType };
 };

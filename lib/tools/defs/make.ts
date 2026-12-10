@@ -366,7 +366,7 @@ export const makeTools = [
     whenToUse: [
       "They want a still animated into a short clip. The picture becomes the first frame.",
       "mediaKey is that still. A character can narrate. Pass characterId when they attached one.",
-      `${SEEDANCE_STILL_HINT} Any other picture with a face is refused before filming, with a fix to call.`,
+      `${SEEDANCE_STILL_HINT} Any other picture with a face is refused before filming, with a fix to call when there is one.`,
     ],
     avoidWhen: ["They want a new picture first. Use generate_image, then pass its key here."],
     inputSchema: z.object({
@@ -628,7 +628,7 @@ export const makeTools = [
       "Set voiceover to false when they want no spoken lines. Omit it so the plan keeps its voices.",
       "Pass hints to fix the scene count, scene lengths, music, sfx, ambience, narrator voice, transitions, or model.",
       "After planning, get_production shows every shot and sound; the production_* tools change them before approve_production.",
-      "With a Seedance model in hints, every still is drawn with Seedream and sent unmodified, so faces are not refused. Attached pictures only guide those stills.",
+      "With a Seedance model in hints, every still is drawn with Seedream. Seedance refuses lifelike faces drawn from attached pictures, from a character, or from the shot before, so use another model for those.",
     ],
     avoidWhen: [
       "A short first cut is enough. Use the matching make_* tool.",

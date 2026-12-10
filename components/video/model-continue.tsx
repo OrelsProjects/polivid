@@ -7,8 +7,9 @@ import { apiErrorMessage } from "@/lib/store/api-errors";
 import { useContinueWithModelMutation } from "@/lib/store/endpoints/videos";
 import type { VideoJobView } from "@/lib/video/job-status";
 import { GENERATION_MODELS, generationModelLabel, type GenerationModelId } from "@/lib/video/models";
+import { isSeedanceFaceMessage } from "@/lib/video/seedance-guard";
 
-/** Shown when a model has failed three times and filming is waiting. */
+/** Shown when a model has given up on a clip and filming is waiting. */
 export function ModelContinue({ job, models }: { job: VideoJobView; models?: readonly GenerationModelId[] }) {
   const allowed = new Set(models ?? GENERATION_MODELS.map((model) => model.id));
   const choices = GENERATION_MODELS.filter(
@@ -19,6 +20,8 @@ export function ModelContinue({ job, models }: { job: VideoJobView; models?: rea
   const [continueWithModel, { isLoading }] = useContinueWithModelMutation();
   const [error, setError] = useState<string | null>(null);
   const failedName = generationModelLabel(job.model);
+  // A refused face is tried once: Seedance turns the same picture down every time.
+  const refusedFace = isSeedanceFaceMessage(job.error);
 
   const handleContinue = async () => {
     if (!modelId || isLoading) return;
@@ -33,7 +36,8 @@ export function ModelContinue({ job, models }: { job: VideoJobView; models?: rea
   return (
     <div className="flex w-full max-w-md flex-col gap-3 text-sm">
       <p>
-        {failedName} failed 3 times. Pick another model to continue. Clips that already filmed stay.
+        {refusedFace ? `${failedName} turned down the face in the picture.` : `${failedName} failed 3 times.`} Pick another model to
+        continue. Clips that already filmed stay.
       </p>
       {job.error ? <p className="text-destructive">{job.error}</p> : null}
       {choices.length > 0 && modelId ? (

@@ -201,7 +201,7 @@ export const listCharacters = async (userId: string) => {
 };
 
 /**
- * Main pictures Seedance can film: Seedream stills made in the last 30 days. Their bytes are
+ * Main pictures Seedance can film: Seedream stills made without references in the last 30 days. Their bytes are
  * checked against the saved hash again when a video sends them.
  */
 const seedanceReadyKeys = async (userId: string, keys: readonly (string | null)[]) => {
