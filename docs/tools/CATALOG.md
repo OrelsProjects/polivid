@@ -924,7 +924,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| prompt | yes | What the picture shows. |
+| prompt | yes | What the picture shows. When they wrote a prompt, pass all of it, up to about 2,000 words. |
 | format | no | Frame of the still. Defaults to 1:1. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |
 | model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Seedance takes it for 30 days. |
@@ -999,7 +999,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| description | yes | Who this person is, in a few words. |
+| description | yes | Who this person is. When they wrote a description, pass all of it, up to about 2,000 words. |
 | model | no | Image model. Omit or default keeps the usual model. seedream-5-5 is ByteDance's model; seedream-5-0-lite is its cheaper version. For Seedance with faces, generate the still with model seedream-5-5 and pass its key unmodified. Seedance takes it for 30 days. |
 | characterId | no | A character to redraw. Its pictures are the references and the new portrait becomes its main picture. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |

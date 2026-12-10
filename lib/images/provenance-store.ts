@@ -1,4 +1,5 @@
 import "server-only";
+import { MAX_IMAGE_PROMPT } from "@/lib/characters/constants";
 import { db } from "@/lib/db";
 import { getUpload } from "@/lib/storage/s3";
 import { seedanceVerdict, sha256Hex, type SeedanceVerdict } from "./provenance";
@@ -15,7 +16,7 @@ export const recordProvenance = async (input: {
     userId: input.userId,
     generator: input.generator,
     sha256: sha256Hex(input.bytes),
-    prompt: input.prompt?.slice(0, 4000) ?? null,
+    prompt: input.prompt?.slice(0, MAX_IMAGE_PROMPT) ?? null,
   };
   try {
     await db.imageProvenance.upsert({ where: { key: input.key }, create: { key: input.key, ...data }, update: data });

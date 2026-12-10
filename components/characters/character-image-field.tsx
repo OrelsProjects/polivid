@@ -101,7 +101,7 @@ export function CharacterImageField({
               onChange={(event) => onImagePrompt(event.target.value)}
               placeholder="A woman in her thirties, short dark hair, warm smile, linen shirt"
               aria-label="Picture prompt"
-              className="min-h-24 rounded-xl"
+              className="max-h-96 min-h-24 rounded-xl"
             />
           </label>
           <Button

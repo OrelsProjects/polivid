@@ -33,7 +33,7 @@ export const assetTools = [
       "A suggested look is still unconfirmed. Stop and wait for the card.",
     ],
     inputSchema: z.object({
-      prompt: z.string().trim().min(3).max(MAX_IMAGE_PROMPT).describe("What the picture shows."),
+      prompt: z.string().trim().min(3).max(MAX_IMAGE_PROMPT).describe("What the picture shows. When they wrote a prompt, pass all of it, up to about 2,000 words."),
       format: formatField().optional().describe("Frame of the still. Defaults to 1:1."),
       referenceKeys: referenceKeysField(),
       model: imageModelField(),
@@ -111,7 +111,7 @@ export const assetTools = [
     ],
     avoidWhen: ["They already uploaded a photo and no Seedance video is planned. Pass that key to create_character."],
     inputSchema: z.object({
-      description: z.string().trim().min(8).max(MAX_IMAGE_PROMPT).describe("Who this person is, in a few words."),
+      description: z.string().trim().min(8).max(MAX_IMAGE_PROMPT).describe("Who this person is. When they wrote a description, pass all of it, up to about 2,000 words."),
       model: imageModelField(),
       characterId: z
         .string()

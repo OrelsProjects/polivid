@@ -1,6 +1,7 @@
 export const MAX_CHARACTER_NAME = 40;
 export const MAX_SAVED_CHARACTERS = 20;
-export const MAX_IMAGE_PROMPT = 400;
+/** In characters: room for about 2,000 words. */
+export const MAX_IMAGE_PROMPT = 14_000;
 export const MAX_VOICE_DESCRIPTION = 400;
 /** The voice design service rejects shorter descriptions. */
 export const MIN_VOICE_DESCRIPTION = 20;
