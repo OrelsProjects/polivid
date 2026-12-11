@@ -68,3 +68,9 @@ test("a JPEG from the provider is stored as .jpg, never renamed to .png", () => 
   assert.equal(imageExtForMime("image/png"), "png");
   assert.equal(imageExtForMime("image/webp"), "webp");
 });
+
+test("the provider's own refusal is kept when the shown message is cleaned up", async () => {
+  const { providerMessageOf } = await import("./model-choice");
+  assert.equal(providerMessageOf(new Error(PROVIDER_REFUSAL), SEEDANCE_FACE_MESSAGE), PROVIDER_REFUSAL);
+  assert.equal(providerMessageOf(new Error(SEEDANCE_FACE_MESSAGE), SEEDANCE_FACE_MESSAGE), undefined);
+});

@@ -102,3 +102,18 @@ test("the finished video says whether the character's voice was added", async ()
   assert.match(voiceResultLabel({ name: "Greg", outcome: "no-speech" }), /no speech/);
   assert.match(voiceResultLabel({ name: "Greg", outcome: "failed" }), /Greg's voice couldn't be added/);
 });
+
+test("a Seedance face refusal says so instead of blaming three failures", () => {
+  const phase = jobPhase(
+    {
+      ...base,
+      status: "paused",
+      needsModel: true,
+      error: "Seedance only accepts faces made with Seedream. Regenerate this still with Seedream 5.5, or pick another model (e.g. Kling 4.0).",
+    },
+    NOW,
+  );
+  assert.equal(phase.headline, "Seedance turned down the face");
+  assert.match(phase.detail ?? "", /Kling 4\.0/);
+  assert.equal(jobPhase({ ...base, status: "paused", needsModel: true, error: "Timeout" }, NOW).headline, "The model failed three times");
+});

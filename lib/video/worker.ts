@@ -24,7 +24,7 @@ import { deleteVideoMedia, putVideoMedia, readVideoMedia, signedVideoMediaUrl } 
 import { footageFromPrepared, prepareModeJob, referenceImageDataUrl, resolveJobPreset, type PreparedJob } from "./mode-prepare";
 import { NO_ON_SCREEN_TEXT } from "./on-screen-text";
 import { clipDuration, clipResolution, generationModelBySlug, isVideoProvider, type VideoProvider } from "./models";
-import { CLIP_ATTEMPTS, clipFailureAction, MODEL_CHOICE_CODE, ModelChoiceNeeded } from "./model-choice";
+import { CLIP_ATTEMPTS, clipFailureAction, MODEL_CHOICE_CODE, ModelChoiceNeeded, providerMessageOf } from "./model-choice";
 import { lyricsClipDurations, singerModelsFor } from "./singer-models";
 import { modeNeedsUpload, videoModeById } from "./modes";
 import { buildScenePlan, normalizePlan, runResearch, writeScript } from "./pipeline";
@@ -294,7 +294,7 @@ const askForAnotherModel = async (userId: string, jobId: string, model: string, 
   try {
     await transitionVideoJob(jobId, "paused", {
       error: error.message,
-      errorDetail: { code: MODEL_CHOICE_CODE },
+      errorDetail: { code: MODEL_CHOICE_CODE, ...(error.providerMessage ? { providerMessage: error.providerMessage } : {}) },
     });
   } catch (cause) {
     console.error("Could not pause the video for another model", cause);
@@ -1556,10 +1556,13 @@ const filmClipWithRetries = async (
         console.error("Clip failed, trying again", { jobId, sceneIdx, attempt, error });
         continue;
       }
-      throw new ModelChoiceNeeded(footageErrorMessage(error));
+      if (refusedFace) console.error("Seedance refused a face", { jobId, sceneIdx, error });
+      const shown = footageErrorMessage(error);
+      throw new ModelChoiceNeeded(shown, providerMessageOf(error, shown));
     }
   }
-  throw new ModelChoiceNeeded(footageErrorMessage(last));
+  const shown = footageErrorMessage(last);
+  throw new ModelChoiceNeeded(shown, providerMessageOf(last, shown));
 };
 
 const filmDemo = async (userId: string, jobId: string, input: JobInput) => {

@@ -4,11 +4,24 @@ export const CLIP_ATTEMPTS = 3;
 export const MODEL_CHOICE_CODE = "choose-model";
 
 export class ModelChoiceNeeded extends Error {
-  constructor(message: string) {
+  /**
+   * @param message What the person is shown.
+   * @param providerMessage The model's own words, when they differ, kept on the job so a refusal can be read later.
+   */
+  constructor(
+    message: string,
+    readonly providerMessage?: string,
+  ) {
     super(message);
     this.name = "ModelChoiceNeeded";
   }
 }
+
+/** The provider's own error text, when it says more than the message shown to the person. */
+export const providerMessageOf = (error: unknown, shown: string) => {
+  const raw = error instanceof Error ? error.message.trim().slice(0, 2000) : "";
+  return raw && raw !== shown ? raw : undefined;
+};
 
 export const isModelChoice = (detail: unknown) =>
   Boolean(

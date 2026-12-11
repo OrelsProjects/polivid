@@ -1,4 +1,5 @@
 import type { JobStatus, JobStep } from "./job-status";
+import { isSeedanceFaceMessage } from "./seedance-guard";
 
 /** Colour family of the badge: waiting on nothing yet, preparing, the model working, our own render, or needs a look. */
 export type PhaseTone = "idle" | "prep" | "generate" | "render" | "attention";
@@ -24,6 +25,8 @@ export interface PhaseInput {
   clipsDone: number;
   stopping: boolean;
   needsModel: boolean;
+  /** What stopped the job, when something did. */
+  error?: string | null;
   stalled: boolean;
   /** When the open clip was sent to the video model. */
   clipStartedAt: string | null;
@@ -94,6 +97,9 @@ const generatingDetail = (job: PhaseInput, now: number | null) => {
 export const jobPhase = (job: PhaseInput, now: number | null): JobPhase => {
   if (job.status === "queued") return { badge: "QUEUED", tone: "idle", headline: "Waiting to start", detail: "It starts as soon as a worker is free." };
   if (job.status === "paused") {
+    if (job.needsModel && isSeedanceFaceMessage(job.error)) {
+      return { badge: "NEEDS A MODEL", tone: "attention", headline: "Seedance turned down the face", detail: "Pick another model, such as Kling 4.0, to keep going." };
+    }
     if (job.needsModel) return { badge: "NEEDS A MODEL", tone: "attention", headline: "The model failed three times", detail: "Pick another model to keep going." };
     return { badge: "PAUSED", tone: "idle", headline: `Paused after clip ${job.clipsDone} of ${job.clipTotal}`, detail: "Continue films the rest." };
   }
