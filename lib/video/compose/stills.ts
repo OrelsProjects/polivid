@@ -124,7 +124,7 @@ export const composeStills = async (userId: string, jobId: string, input: JobInp
   if (!(await markVideoJobProgress(jobId, "images", IMAGES_FROM))) return;
   const voiceKey = voiceMediaKey(jobId);
   if (progress.seconds.length !== progress.says.length || !(await readVideoMedia(voiceKey))) {
-    const speech = await speakTimedBeats(userId, input.characterId, progress.says, undefined, progress.pauses);
+    const speech = await speakTimedBeats(userId, input.characterId, progress.says, undefined, progress.pauses, input.voiceId);
     if (!speech) throw new Error("Pick a voice to read the script.");
     await putVideoMedia(voiceKey, speech.audio, "audio/mpeg");
     progress.seconds = speech.seconds;

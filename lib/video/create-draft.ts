@@ -1,5 +1,6 @@
 import { MAX_CLIP_RANGES, type ClipRange } from "./clip-edit";
 import { isCharacterId, isPresenterCharacter } from "@/lib/voice/constants";
+import { premadeVoiceById } from "@/lib/voice/premade";
 import { backgroundById, DEFAULT_BACKGROUND_ID } from "./backgrounds";
 import { editValueFor, isEditOp, type EditOp } from "./edit-ops";
 import { GENERATION_MODEL_IDS, type GenerationModelId } from "./models";
@@ -40,6 +41,8 @@ export interface CreateDraft {
   presetId: string;
   visualDirection: string;
   characterId: string;
+  /** The premade voice picked. Empty or missing for the character's own. */
+  voiceId?: string;
   /** Character swap: the characters swapped in after characterId, each with their look. Older drafts have none. */
   swapExtras?: SwapExtra[];
   direction: string;
@@ -130,6 +133,7 @@ export const parseCreateDraft = (raw: string | null): CreateDraft | null => {
       presetId,
       visualDirection,
       characterId,
+      voiceId: premadeVoiceById(data.voiceId)?.id ?? "",
       swapExtras,
       direction: note(data.direction),
       scene: note(data.scene),

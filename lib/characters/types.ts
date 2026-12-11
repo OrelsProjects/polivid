@@ -12,6 +12,8 @@ export interface CharacterSummary {
   hasVoice: boolean;
   voiceSource: string | null;
   voiceDescription: string | null;
+  /** The ready-made voice they speak with. Null for a recorded, designed, or missing voice. */
+  premadeVoiceId?: string | null;
   sampleCount: number;
   description: string | null;
   personality: string | null;

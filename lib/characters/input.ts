@@ -1,4 +1,5 @@
 import { MAX_SAMPLE_BYTES, MAX_VOICE_FILES, MIN_SAMPLE_BYTES, SAMPLE_PROMPTS, audioSampleType, cleanVoiceName, validateSamples } from "@/lib/voice/constants";
+import { premadeVoiceById } from "@/lib/voice/premade";
 import { MAX_CHARACTER_NAME, MAX_IMAGE_PROMPT, MAX_VOICE_DESCRIPTION, MIN_VOICE_DESCRIPTION, isVoiceMode, type VoiceMode } from "./constants";
 
 export interface CharacterFields {
@@ -7,6 +8,8 @@ export interface CharacterFields {
   imagePrompt: string;
   voiceMode: VoiceMode;
   generatedVoiceId: string;
+  /** The ready-made voice picked. Empty unless voiceMode is premade. */
+  premadeVoiceId: string;
   voiceDescription: string;
 }
 
@@ -16,6 +19,7 @@ export const parseCharacterFields = (input: {
   imagePrompt?: unknown;
   voiceMode?: unknown;
   generatedVoiceId?: unknown;
+  premadeVoiceId?: unknown;
   voiceDescription?: unknown;
   requireImage?: boolean;
 }): CharacterFields => {
@@ -32,7 +36,9 @@ export const parseCharacterFields = (input: {
     if (!generatedVoiceId) throw new Error("Pick one of the designed voices.");
     if (voiceDescription.length < MIN_VOICE_DESCRIPTION) throw new Error("Describe the voice in at least 20 characters.");
   }
-  return { name, imageKey, imagePrompt, voiceMode, generatedVoiceId, voiceDescription };
+  const premadeVoiceId = voiceMode === "premade" ? (premadeVoiceById(input.premadeVoiceId)?.id ?? "") : "";
+  if (voiceMode === "premade" && !premadeVoiceId) throw new Error("Pick one of the premade voices.");
+  return { name, imageKey, imagePrompt, voiceMode, generatedVoiceId, premadeVoiceId, voiceDescription };
 };
 
 /** Voice files the person uploaded: one to MAX_VOICE_FILES, each with enough sound and not too much. */

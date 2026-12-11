@@ -45,6 +45,7 @@ Inputs:
 | brief | no | How to read the prompt. Only used together with cuts. |
 | attachmentRoles | no | What each reference picture is: subject, person, product, location, storyboard, framing. Only used together with cuts. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | useCharacterClip | no | true also sends one of the character's clips to models that take video (Wan, Seedance, Hailuo). Other models ignore it. |
 | referenceKeys | no | Upload keys for reference pictures of a person or a look. Copy keys from an attached-pictures note. |
@@ -91,6 +92,7 @@ Inputs:
 | showText | no | Whether on-screen text and titles are allowed. Defaults to yes. |
 | template | no | Template slug from list_templates, for this same mode. Recorded on the video; it does not change other settings. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | useCharacterClip | no | true also sends one of the character's clips to models that take video (Wan, Seedance, Hailuo). Other models ignore it. |
 | media | no | What illustrates it: video films every scene, stills draws and animates pictures, loop plays a background clip. Defaults to video. |
@@ -131,6 +133,7 @@ Inputs:
 | showText | no | Whether on-screen text and titles are allowed. Defaults to yes. |
 | template | no | Template slug from list_templates, for this same mode. Recorded on the video; it does not change other settings. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | useCharacterClip | no | true also sends one of the character's clips to models that take video (Wan, Seedance, Hailuo). Other models ignore it. |
 | referenceKeys | no | Optional. One picture key for the background. Leave it out to let the look decide the setting. |
@@ -223,6 +226,7 @@ Inputs:
 | prompt | yes | The words to say to camera, word for word. |
 | mediaKey | no | Optional photo upload key. Omit to use the character's picture, or the attached picture. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
@@ -262,6 +266,7 @@ Inputs:
 | prompt | yes | What the character says about the product, word for word. |
 | mediaKey | no | Optional product photo upload key. Omit to use the attached picture. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
@@ -304,6 +309,7 @@ Inputs:
 | prompt | yes | The script: a [note] for what the character does, then the words spoken over it. |
 | skitPlan | no | An agreed plan, one entry per beat in order. Leave it out to film each beat from its note. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | presetId | no | The look. auto (default): a photo character is drawn in retro-cartoon, a drawn one stays as it is. own: film the character's pictures as they are. retro-cartoon, pixar (rounded 3D), claymation, pixel-art, ultra-realism: draw the character in that look first. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
@@ -348,6 +354,7 @@ Inputs:
 | showText | no | Whether on-screen text and titles are allowed. Defaults to yes. |
 | template | no | Template slug from list_templates, for this same mode. Recorded on the video; it does not change other settings. |
 | characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
 | characterLookId | no | Look id from get_character. Uses that look's pictures and wardrobe. Omit for the character's default pictures. |
 | useCharacterClip | no | true also sends one of the character's clips to models that take video (Wan, Seedance, Hailuo). Other models ignore it. |
 
@@ -1025,13 +1032,13 @@ Inputs:
 
 ### create_character
 
-**Create a character.** Save a character from a picture and an optional designed voice. Does not spend credits.
+**Create a character.** Save a character from a picture and an optional premade or designed voice. Does not spend credits.
 
 Long-running.
 
 Use when:
 - They asked to keep a person for later videos.
-- imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. designed uses a generatedVoiceId from design_voice.
+- imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. premade uses a premadeVoiceId from list_voices. designed uses a generatedVoiceId from design_voice.
 - Then add more pictures, clips, and looks with character_add_media and character_add_look.
 
 Don't use when:
@@ -1045,7 +1052,8 @@ Inputs:
 | name | yes | Name they will recognize. |
 | imageKey | yes | Upload key of the character's picture. |
 | imagePrompt | no | The prompt that made the picture, if you have it. |
-| voiceMode | no | none keeps them silent. designed needs generatedVoiceId. Defaults to none. |
+| voiceMode | no | none keeps them silent. premade needs premadeVoiceId. designed needs generatedVoiceId. Defaults to none. |
+| premadeVoiceId | no | Premade voice id from list_voices. Required when voiceMode is premade. |
 | generatedVoiceId | no | Id from design_voice. Required when voiceMode is designed. |
 | voiceDescription | no | The voice description you passed to design_voice. Required when voiceMode is designed. |
 | description | no | Appearance: age, build, hair, face, distinguishing features. Added to every prompt. |
@@ -1288,12 +1296,12 @@ Inputs:
 
 ### list_voices
 
-**List voices.** Voices that can speak: the studio narrator, saved characters with a voice, and the speech library used by productions.
+**List voices.** Voices that can speak: the studio narrator, saved characters with a voice, the premade voices, and the speech library used by productions.
 
 Read only.
 
 Use when:
-- Before passing characterId for narration, or a voiceId to a production.
+- Before passing characterId for narration, or a voiceId to a video or a production.
 - They ask what voices are available.
 
 Don't use when:

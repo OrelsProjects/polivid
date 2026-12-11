@@ -19,6 +19,8 @@ export interface ShotDefaults {
   format: string;
   characterId: string;
   characterLookId: string;
+  /** The premade voice the video speaks in. Empty for the character's own. */
+  voiceId: string;
   presetId: string;
   /** The drawn picture of the character a skit was filmed from, so a new shot shows the same one. */
   stillKey: string;
@@ -60,6 +62,7 @@ export const shotDefaultsFor = async (
       format: input.format,
       characterId: input.characterId,
       characterLookId: input.characterLookId,
+      voiceId: input.voiceId,
       presetId: input.presetId,
       stillKey: typeof artifacts.stillKey === "string" ? artifacts.stillKey : "",
       smoothTransitions: input.smoothTransitions,

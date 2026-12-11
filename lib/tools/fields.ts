@@ -3,6 +3,7 @@ import { MAX_CUT_CAMERA, MAX_CUTS } from "@/lib/music/song-plan";
 import { GENERATION_MODEL_IDS } from "@/lib/video/models";
 import { IMAGE_MODEL_IDS } from "@/lib/images/models";
 import { VIDEO_TIERS } from "@/lib/video/modes";
+import { PREMADE_VOICE_IDS } from "@/lib/voice/premade";
 import { ATTACHMENT_ROLES, MAX_BRIEF_LINE, MAX_DIRECTOR_LINE } from "@/lib/video/shot-plan";
 import { MAX_VISUAL_DIRECTION } from "@/lib/video/presets";
 import {
@@ -48,6 +49,12 @@ export const characterField = () =>
     .max(80)
     .optional()
     .describe("Character id from list_characters: off, studio, or a saved character that has a picture.");
+
+export const premadeVoiceField = () =>
+  z
+    .enum(PREMADE_VOICE_IDS)
+    .optional()
+    .describe("Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice.");
 
 /** What an agent must know to film a face on Seedance. */
 export const SEEDANCE_STILL_HINT =

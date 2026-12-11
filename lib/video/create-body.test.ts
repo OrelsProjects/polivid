@@ -206,3 +206,17 @@ test("a direct prompt sends the prompt as typed, with no voice and no pictures",
   assert.equal("referenceKeys" in body, false, "no pictures are sent");
   assert.equal("cuts" in body, false, "no shot plan is sent");
 });
+
+test("a premade voice goes to modes where someone speaks, and not to a song, a swap, or a direct prompt", () => {
+  const voiced = { ...values, voiceId: "talia" };
+  for (const mode of ["prompt", "voiceover", "shorts", "avatar", "ugc", "skit", "image"] as const) {
+    const body = buildCreateBody({ mode, values: voiced, usesVideoModel: true });
+    assert.equal(body.voiceId, "talia", mode);
+    assert.equal(CreateVideoSchema.safeParse(body).success, true, mode);
+  }
+  for (const mode of ["lyrics", "swap", "direct", "edit", "music"] as const) {
+    assert.equal("voiceId" in buildCreateBody({ mode, values: voiced, usesVideoModel: true }), false, mode);
+  }
+  assert.equal(buildCreateBody({ mode: null, values: voiced, usesVideoModel: true }).voiceId, "talia");
+  assert.equal("voiceId" in buildCreateBody({ mode: "ugc", values, usesVideoModel: true }), false);
+});

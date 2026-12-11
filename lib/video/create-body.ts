@@ -1,5 +1,5 @@
 import { smoothTransitionsApply } from "./transitions";
-import { modeCanNarrate } from "@/lib/voice/constants";
+import { modeCanNarrate, modeTakesPremadeVoice } from "@/lib/voice/constants";
 import { DEFAULT_BACKGROUND_ID } from "./backgrounds";
 import type { CreateVideoSchema } from "./create-schema";
 import { editValueFor, type EditOp } from "./edit-ops";
@@ -33,6 +33,8 @@ export interface CreateFormValues {
   presetId: string;
   visualDirection: string;
   characterId: string;
+  /** A premade voice that speaks in place of the character's own. Empty for their own. */
+  voiceId?: string;
   /** One of the character's looks. Empty for its default pictures. */
   characterLookId?: string;
   /** Also send one of the character's clips to models that take video. */
@@ -104,6 +106,7 @@ export const buildCreateBody = (input: {
       presetId: values.presetId,
       visualDirection: values.visualDirection,
       characterId: values.characterId,
+      ...(values.voiceId ? { voiceId: values.voiceId } : {}),
     };
   }
 
@@ -187,6 +190,7 @@ export const buildCreateBody = (input: {
         }
       : {}),
     ...(modeCanNarrate(mode.id) ? { characterId: values.characterId } : {}),
+    ...(modeTakesPremadeVoice(mode.id) && values.voiceId ? { voiceId: values.voiceId } : {}),
     ...(modeCanNarrate(mode.id) && values.characterLookId ? { characterLookId: values.characterLookId } : {}),
     ...(modeCanNarrate(mode.id) && values.useCharacterClip ? { useCharacterClip: true } : {}),
     ...(input.songId ? { songId: input.songId } : {}),

@@ -201,6 +201,8 @@ export interface JobInputFields {
   presetId: string;
   visualDirection: string;
   characterId: string;
+  /** A premade voice that speaks in place of the character's or narrator's own. Empty for their own. */
+  voiceId: string;
   /** Written character profile for shot prompts. */
   characterNote: string;
   /** Leading referenceKeys that show the character. */
@@ -265,6 +267,7 @@ const EMPTY_JOB_INPUT: JobInputFields = {
   presetId: "",
   visualDirection: "",
   characterId: "",
+  voiceId: "",
   characterNote: "",
   characterRefs: 0,
   characterLookId: "",
@@ -427,6 +430,7 @@ export const readJobInput = (input: unknown): JobInputFields => {
     presetId,
     visualDirection,
     characterId,
+    voiceId: typeof record.voiceId === "string" ? record.voiceId : "",
     characterNote: typeof record.characterNote === "string" ? record.characterNote.slice(0, 2000) : "",
     characterRefs:
       typeof record.characterRefs === "number" && Number.isInteger(record.characterRefs) && record.characterRefs > 0

@@ -16,6 +16,7 @@ import {
   formatField,
   modelField,
   pictureKeysField,
+  premadeVoiceField,
   showTextField,
   smoothTransitionsField,
   sourceUrlField,
@@ -99,6 +100,7 @@ export const makeTools = [
       brief: briefField(),
       attachmentRoles: attachmentRolesField(),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       useCharacterClip: characterClipField(),
       referenceKeys: referenceKeysField(),
@@ -137,6 +139,7 @@ export const makeTools = [
       prompt: promptField("The script to speak, or the article text to turn into narration."),
       ...filmed(),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       useCharacterClip: characterClipField(),
       media: z
@@ -175,6 +178,7 @@ export const makeTools = [
       prompt: promptField("The script, word for word. The character says exactly this."),
       ...filmed(),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       useCharacterClip: characterClipField(),
       referenceKeys: z
@@ -244,6 +248,7 @@ export const makeTools = [
       prompt: promptField("The words to say to camera, word for word."),
       mediaKey: mediaKeyField("Optional photo upload key. Omit to use the character's picture, or the attached picture."),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       format: formatField(),
       tier: tierField(),
@@ -277,6 +282,7 @@ export const makeTools = [
       prompt: promptField("What the character says about the product, word for word."),
       mediaKey: mediaKeyField("Optional product photo upload key. Omit to use the attached picture."),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       format: formatField(),
       tier: tierField(),
@@ -337,6 +343,7 @@ export const makeTools = [
         .optional()
         .describe("An agreed plan, one entry per beat in order. Leave it out to film each beat from its note."),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       presetId: z
         .enum(SKIT_LOOK_CHOICES)
         .optional()
@@ -375,6 +382,7 @@ export const makeTools = [
       mediaKey: mediaKeyField("Still-image upload key. Omit to use the attached picture."),
       ...filmed(),
       characterId: characterField(),
+      voiceId: premadeVoiceField(),
       characterLookId: characterLookField(),
       useCharacterClip: characterClipField(),
     }),

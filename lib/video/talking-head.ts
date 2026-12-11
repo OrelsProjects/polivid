@@ -76,10 +76,10 @@ export const framePicture = async (bytes: Uint8Array, contentType: string, forma
  * The script in the character's voice. A character with no voice, or a photo with no character,
  * is read by the studio narrator, because a talking head always needs something to say.
  */
-export const talkingHeadSpeech = async (userId: string, characterId: string | undefined, script: string) => {
-  const own = await narrationAudio(userId, characterId, script);
+export const talkingHeadSpeech = async (userId: string, characterId: string | undefined, script: string, premadeVoiceId?: string) => {
+  const own = await narrationAudio(userId, characterId, script, premadeVoiceId);
   if (own) return own;
-  const studio = await narrationAudio(userId, STUDIO_VOICE_ID, script);
+  const studio = await narrationAudio(userId, STUDIO_VOICE_ID, script, premadeVoiceId);
   if (!studio) throw new Error("There are no words to say. Write the script first.");
   return studio;
 };

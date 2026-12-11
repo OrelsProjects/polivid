@@ -5,6 +5,7 @@ import { MIN_VOICE_DESCRIPTION } from "@/lib/characters/constants";
 import { LoaderCircle, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { AudioPlayer } from "@/components/audio-player";
+import { PremadeVoiceList } from "@/components/voice/premade-voice-list";
 import { VoiceRecorder, type VoiceTake } from "@/components/voice/voice-recorder";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +31,7 @@ export function CharacterVoiceField({
   voiceMode,
   voiceDescription,
   generatedVoiceId,
+  premadeVoiceId,
   takes,
   uploads,
   hasExistingVoice,
@@ -38,6 +40,7 @@ export function CharacterVoiceField({
   onVoiceMode,
   onVoiceDescription,
   onGeneratedVoiceId,
+  onPremadeVoiceId,
   onTakesChange,
   onUploadsChange,
   onDiscardRecordings,
@@ -45,6 +48,7 @@ export function CharacterVoiceField({
   voiceMode: VoiceMode;
   voiceDescription: string;
   generatedVoiceId: string;
+  premadeVoiceId: string;
   takes: (VoiceTake | null)[];
   uploads: VoiceUpload[];
   hasExistingVoice: boolean;
@@ -53,6 +57,7 @@ export function CharacterVoiceField({
   onVoiceMode: (mode: VoiceMode) => void;
   onVoiceDescription: (value: string) => void;
   onGeneratedVoiceId: (id: string) => void;
+  onPremadeVoiceId: (id: string) => void;
   onTakesChange: (takes: (VoiceTake | null)[]) => void;
   onUploadsChange: (uploads: VoiceUpload[]) => void;
   onDiscardRecordings?: () => void;
@@ -143,6 +148,7 @@ export function CharacterVoiceField({
       <div className="flex gap-1 rounded-xl bg-muted p-1" role="tablist" aria-label="Voice source">
         {(
           [
+            ["premade", "Premade"],
             ["recorded", "Record"],
             ["designed", "Describe"],
             ["uploaded", "Upload"],
@@ -155,7 +161,7 @@ export function CharacterVoiceField({
             role="tab"
             aria-selected={voiceMode === id}
             className={cn(
-              "flex-1 cursor-pointer rounded-lg px-3 py-1.5 text-sm",
+              "flex-1 cursor-pointer rounded-lg px-2 py-1.5 text-sm sm:px-3",
               voiceMode === id ? "bg-card font-medium shadow-sm" : "text-muted-foreground",
             )}
             disabled={disabled || reading}
@@ -165,6 +171,9 @@ export function CharacterVoiceField({
           </button>
         ))}
       </div>
+      {voiceMode === "premade" ? (
+        <PremadeVoiceList value={premadeVoiceId} onChange={onPremadeVoiceId} disabled={disabled} label="Premade voices" />
+      ) : null}
       {voiceMode === "recorded" ? (
         <div className="flex flex-col gap-3">
           {hasExistingVoice ? (

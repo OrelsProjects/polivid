@@ -92,6 +92,9 @@ export const modeCanNarrate = (mode?: string | null) =>
   mode === "ugc" ||
   mode === "skit";
 
+/** Modes where one of the premade voices can speak in place of the character's own. A lyrics video sings instead. */
+export const modeTakesPremadeVoice = (mode?: string | null) => modeCanNarrate(mode) && mode !== "lyrics";
+
 /** A saved character with a face and a voice. Off and the studio narrator have no picture. */
 export const isPresenterCharacter = (id?: string | null) =>
   Boolean(id) && id !== OFF_VOICE_ID && id !== STUDIO_VOICE_ID;

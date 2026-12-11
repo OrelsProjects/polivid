@@ -175,6 +175,7 @@ export const filmAddedShots = async (
     presetId: skitLookFor(defaults!),
     characterId: defaults!.characterId,
     ...(defaults!.characterLookId ? { characterLookId: defaults!.characterLookId } : {}),
+    ...(defaults!.voiceId ? { voiceId: defaults!.voiceId } : {}),
     ...(typeof defaults!.smoothTransitions === "boolean" ? { smoothTransitions: defaults!.smoothTransitions } : {}),
     skitPlan: plan,
     ...(startFrameKey ? { startFrameKey } : {}),

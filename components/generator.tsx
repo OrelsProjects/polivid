@@ -22,6 +22,7 @@ import { PresetPicker } from "@/components/preset-picker";
 import { PreviewSample, StylePoster } from "@/components/style-frame";
 import { VisualDirectionField } from "@/components/visual-direction-field";
 import { CharacterPicker } from "@/components/characters/character-picker";
+import { VoicePicker } from "@/components/voice/voice-picker";
 import { CharacterSlashTextarea } from "@/components/characters/character-slash-textarea";
 import { smoothTransitionsApply, usesSmoothTransitions } from "@/lib/video/transitions";
 import { useVideoDuration } from "@/components/use-video-duration";
@@ -84,7 +85,7 @@ import { formatClipSplit, isStitchedMode, planSegments } from "@/lib/video/segme
 import { lyricsClipDurations } from "@/lib/video/singer-models";
 import { isVideoLength, MAX_LYRICS_NOTE, MAX_PROMPT_LENGTH, MAX_VIDEO_LENGTH, MIN_VIDEO_LENGTH, type VideoFormat } from "@/lib/video/schema";
 import { LYRICS_INPUTS } from "@/lib/video/lyrics-inputs";
-import { defaultVoiceForMode, isCharacterId, isPresenterCharacter, modeCanNarrate, OFF_VOICE_ID } from "@/lib/voice/constants";
+import { defaultVoiceForMode, isCharacterId, isPresenterCharacter, modeCanNarrate, modeTakesPremadeVoice, OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { AUTO_PRESET_ID, MAX_VISUAL_DIRECTION, presetById } from "@/lib/video/presets";
 import {
   DEFAULT_SWAP_METHOD,
@@ -207,6 +208,8 @@ export function Generator({
     setSceneKeys,
     characterId,
     setCharacterId,
+    voiceId,
+    setVoiceId,
     swapExtras,
     setSwapExtras,
     media,
@@ -226,6 +229,7 @@ export function Generator({
   } = form;
   const presetEngine = videoMode?.engine === "motion" ? "motion" : "footage";
   const canNarrate = modeCanNarrate(videoMode?.id);
+  const picksVoice = spec.sections.has("character") && modeTakesPremadeVoice(videoMode?.id);
   const { data: customPresets } = useGetPresetsQuery();
   const { data: creditBalance = null } = useGetCreditsQuery();
   const [planShots, { isLoading: planning }] = usePlanVideoShotsMutation();
@@ -639,6 +643,7 @@ export function Generator({
             visualDirection,
             ...(showSmooth ? { smoothTransitions: smoothOn } : {}),
             characterId,
+            voiceId: picksVoice ? voiceId : undefined,
             characterLookId: lookId || undefined,
             useCharacterClip: useClip && Boolean(filmingModel?.inputs.includes("video")),
             direction,
@@ -1575,6 +1580,8 @@ export function Generator({
                   setCharacterId(next);
                   setLookId("");
                   setUseClip(false);
+                  // Nobody speaks in a video with the voice turned off, except a photo, which always does.
+                  if (next === OFF_VOICE_ID && !sayToCamera) setVoiceId("");
                   setSwapExtras((current) => current.filter((item) => item.id !== next));
                 }}
                 disabled={busy}
@@ -1630,6 +1637,20 @@ export function Generator({
                 modelTakesVideo={!swap && Boolean(filmingModel?.inputs.includes("video"))}
                 disabled={busy}
               />
+              {picksVoice ? (
+                <VoicePicker
+                  value={voiceId}
+                  characterId={characterId}
+                  alwaysSpeaks={videoMode?.id === "avatar"}
+                  needsCharacter={shorts || ugc || skitMode}
+                  disabled={busy}
+                  onChange={(next) => {
+                    setVoiceId(next);
+                    // A voice needs someone to speak. With nobody picked, it narrates.
+                    if (next && characterId === OFF_VOICE_ID && !sayToCamera && !skitMode) setCharacterId(STUDIO_VOICE_ID);
+                  }}
+                />
+              ) : null}
               {severalInSwap ? (
                 <div className="mt-4">
                   <p className="text-sm font-medium">Also in this video</p>

@@ -88,7 +88,7 @@ export const composeLoop = async (userId: string, jobId: string, input: JobInput
     const speech = await speakTimedBeats(userId, input.characterId, progress.says, async (done, total) => {
       const pct = Math.round(VOICE_FROM + ((VOICE_TO - VOICE_FROM) * done) / total);
       if (!(await markVideoJobProgress(jobId, "script", pct))) throw new FootageStopped();
-    }, progress.pauses);
+    }, progress.pauses, input.voiceId);
     if (!speech) throw new Error("Pick a voice to read the text.");
     await putVideoMedia(voiceKey, speech.audio, "audio/mpeg");
     progress.seconds = speech.seconds;

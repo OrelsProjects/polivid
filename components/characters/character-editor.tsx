@@ -22,7 +22,7 @@ const FIELD_CLASS =
   "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 
 const startingMode = (character?: CharacterSummary | null): VoiceMode => {
-  if (character?.voiceSource === "recorded" || character?.voiceSource === "designed") return character.voiceSource;
+  if (character?.voiceSource === "recorded" || character?.voiceSource === "designed" || character?.voiceSource === "premade") return character.voiceSource;
   return "none";
 };
 
@@ -42,6 +42,7 @@ export function CharacterEditor({
   const [voiceMode, setVoiceMode] = useState<VoiceMode>(startingMode(character));
   const [voiceDescription, setVoiceDescription] = useState(character?.voiceDescription ?? "");
   const [generatedVoiceId, setGeneratedVoiceId] = useState("");
+  const [premadeVoiceId, setPremadeVoiceId] = useState(character?.premadeVoiceId ?? "");
   const [takes, setTakes] = useState<(VoiceTake | null)[]>(emptyTakes);
   const [uploads, setUploads] = useState<VoiceUpload[]>([]);
   const uploadsRef = useRef(uploads);
@@ -144,13 +145,19 @@ export function CharacterEditor({
   }, [scope]);
 
   const recordedReady = takes.every((take): take is VoiceTake => take !== null);
-  const keepVoice = Boolean(live?.hasVoice) && voiceMode === startingMode(live) && !recordedReady && !generatedVoiceId;
+  const keepVoice =
+    Boolean(live?.hasVoice) &&
+    voiceMode === startingMode(live) &&
+    !recordedReady &&
+    !generatedVoiceId &&
+    (voiceMode !== "premade" || premadeVoiceId === (live?.premadeVoiceId ?? ""));
   const canSave =
     name.trim().length >= 2 &&
     Boolean(imageKey) &&
     pictureConsent &&
     (voiceMode === "none" ||
       keepVoice ||
+      (voiceMode === "premade" && Boolean(premadeVoiceId)) ||
       (voiceMode === "recorded" && recordedReady) ||
       (voiceMode === "uploaded" && uploads.length > 0) ||
       (voiceMode === "designed" && Boolean(generatedVoiceId) && voiceDescription.trim().length >= MIN_VOICE_DESCRIPTION));
@@ -189,6 +196,7 @@ export function CharacterEditor({
           form.append("samples", new File([upload.blob], voiceSampleFileName(upload.blob, index), { type: upload.blob.type || "audio/wav" }));
         }
       }
+      if (voiceMode === "premade" && !keepVoice) form.set("premadeVoiceId", premadeVoiceId);
       if (voiceMode === "designed" && !keepVoice) {
         form.set("generatedVoiceId", generatedVoiceId);
         form.set("voiceDescription", voiceDescription);
@@ -288,6 +296,7 @@ export function CharacterEditor({
         voiceMode={voiceMode}
         voiceDescription={voiceDescription}
         generatedVoiceId={generatedVoiceId}
+        premadeVoiceId={premadeVoiceId}
         takes={takes}
         uploads={uploads}
         hasExistingVoice={Boolean(live?.hasVoice)}
@@ -296,6 +305,7 @@ export function CharacterEditor({
         onVoiceMode={setVoiceMode}
         onVoiceDescription={setVoiceDescription}
         onGeneratedVoiceId={setGeneratedVoiceId}
+        onPremadeVoiceId={setPremadeVoiceId}
         onTakesChange={updateTakes}
         onUploadsChange={setUploads}
         onDiscardRecordings={discardRecordings}
@@ -354,6 +364,7 @@ export function CharacterEditor({
             setVoiceMode(startingMode(saved));
             setVoiceDescription(saved.voiceDescription ?? "");
             setGeneratedVoiceId("");
+            setPremadeVoiceId(saved.premadeVoiceId ?? "");
             for (const take of takesRef.current) {
               if (take) URL.revokeObjectURL(take.url);
             }

@@ -56,6 +56,8 @@ export interface JobInput {
   directionKeys?: string[];
   sceneKeys?: string[];
   characterId?: string;
+  /** A premade voice that speaks in place of the character's or narrator's own. */
+  voiceId?: string;
   /** Written character profile added to every shot prompt. */
   characterNote?: string;
   /** Leading referenceKeys that show the character. */

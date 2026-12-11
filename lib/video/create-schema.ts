@@ -103,6 +103,8 @@ export const CreateVideoSchema = z.object({
   presetId: z.string().trim().max(80).optional(),
   visualDirection: z.string().trim().max(MAX_VISUAL_DIRECTION).optional().default(""),
   characterId: z.string().trim().max(80).optional().default(""),
+  /** A premade voice that speaks in place of the character's or narrator's own. Empty for their own. */
+  voiceId: z.string().trim().max(40).optional(),
   /** One of the character's looks. Its pictures and wardrobe are used. */
   characterLookId: z.string().trim().max(80).optional(),
   /**

@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
  * starting one pauses the rest, like every music app people already know.
  */
 
-const PLAY_EVENT = "polivid:audio-play";
+/** Sent when a player starts, carrying its id, so the others pause. */
+export const PLAY_EVENT = "polivid:audio-play";
 
 const formatTime = (seconds: number) => {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";

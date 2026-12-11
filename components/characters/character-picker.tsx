@@ -19,11 +19,13 @@ import {
 import type { CharacterSummary } from "@/lib/characters/types";
 import { useAdoptStarterMutation, useGetStartersQuery } from "@/lib/store/endpoints/characters";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
+import { premadeVoiceLabel } from "@/lib/voice/premade";
 import { cn } from "@/lib/utils";
 
 const voiceName = (character: CharacterSummary) => {
   if (!character.hasVoice) return "No voice";
   if (character.voiceSource === "designed") return "Designed voice";
+  if (character.voiceSource === "premade") return premadeVoiceLabel(character.premadeVoiceId);
   if (character.voiceSource === "recorded") return "Recorded voice";
   return "Voice";
 };

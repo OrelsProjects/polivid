@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { addInstantVoice, deleteInstantVoice, saveDesignedVoice } from "@/lib/production/adapters/elevenlabs";
 import { isImageKey, isOwnedUploadKey, uploadFileUrl } from "@/lib/storage/upload-key";
 import { audioSampleType, extensionForSample } from "@/lib/voice/constants";
+import { premadeVoiceById, premadeVoiceByProvider } from "@/lib/voice/premade";
 import { MAX_SAVED_CHARACTERS } from "./constants";
 import { parseCharacterFields, recordedSamplesProblem, uploadedSamplesProblem, type CharacterFields } from "./input";
 import {
@@ -117,6 +118,7 @@ const toView = (row: CharacterRow, seedanceKeys: ReadonlySet<string> = new Set()
   hasVoice: Boolean(row.providerVoiceId),
   voiceSource: row.voiceSource,
   voiceDescription: row.voiceDescription,
+  premadeVoiceId: row.voiceSource === "premade" ? (premadeVoiceByProvider(row.providerVoiceId)?.id ?? null) : null,
   sampleCount: row.sampleCount,
   description: row.description,
   personality: row.personality,
@@ -173,6 +175,10 @@ const createProviderVoice = async (
       files: samples,
     });
     return { providerVoiceId, voiceSource: "recorded", voiceDescription: null, sampleCount: samples.length };
+  }
+  const premade = fields.voiceMode === "premade" ? premadeVoiceById(fields.premadeVoiceId) : null;
+  if (premade) {
+    return { providerVoiceId: premade.providerVoiceId, voiceSource: "premade", voiceDescription: null, sampleCount: 0 };
   }
   if (fields.voiceMode === "designed") {
     const providerVoiceId = await saveDesignedVoice({
@@ -247,6 +253,7 @@ export const createCharacter = async (
     imagePrompt?: unknown;
     voiceMode?: unknown;
     generatedVoiceId?: unknown;
+    premadeVoiceId?: unknown;
     voiceDescription?: unknown;
     files?: { bytes: Uint8Array; type: string; name: string }[];
   } & ProfileInput,
@@ -290,6 +297,7 @@ export const updateCharacter = async (
     imagePrompt?: unknown;
     voiceMode?: unknown;
     generatedVoiceId?: unknown;
+    premadeVoiceId?: unknown;
     voiceDescription?: unknown;
     files?: { bytes: Uint8Array; type: string; name: string }[];
     keepVoice?: boolean;
@@ -303,6 +311,7 @@ export const updateCharacter = async (
     imagePrompt: input.imagePrompt ?? existing.imagePrompt ?? "",
     voiceMode: input.keepVoice ? "none" : input.voiceMode,
     generatedVoiceId: input.generatedVoiceId,
+    premadeVoiceId: input.premadeVoiceId,
     voiceDescription: input.voiceDescription ?? existing.voiceDescription ?? "",
     requireImage: true,
   });

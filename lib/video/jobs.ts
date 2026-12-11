@@ -92,6 +92,8 @@ export interface VideoJobInput {
   presetId?: string;
   visualDirection?: string;
   characterId?: string;
+  /** A premade voice that speaks in place of the character's or narrator's own. */
+  voiceId?: string;
   direction?: string;
   scene?: string;
   directionKeys?: string[];
@@ -179,6 +181,7 @@ export const createQueuedVideoJob = async (userId: string, input: VideoJobInput)
           showText: input.showText !== false,
           projectId: input.projectId ?? "",
           characterId: input.characterId ?? "",
+          ...(input.voiceId ? { voiceId: input.voiceId } : {}),
           characterNote: input.characterNote ?? "",
           characterRefs: input.characterRefs ?? 0,
           characterLookId: input.characterLookId ?? "",

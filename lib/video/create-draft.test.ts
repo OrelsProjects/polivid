@@ -93,3 +93,8 @@ test("a swap draft keeps the characters after the first, without repeats or the 
   ]);
   assert.deepEqual(parseCreateDraft(JSON.stringify({ prompt: "old" }))?.swapExtras, []);
 });
+
+test("a draft keeps a premade voice, and drops one that is no longer offered", () => {
+  assert.equal(parseCreateDraft(JSON.stringify({ prompt: "hi", voiceId: "baxter" }))?.voiceId, "baxter");
+  assert.equal(parseCreateDraft(JSON.stringify({ prompt: "hi", voiceId: "gone" }))?.voiceId, "");
+});

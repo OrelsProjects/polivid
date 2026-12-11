@@ -1,3 +1,4 @@
+import { PREMADE_VOICE_IDS } from "@/lib/voice/premade";
 import { z } from "zod";
 import { MAX_CHARACTER_NAME, MAX_IMAGE_PROMPT, MAX_VOICE_DESCRIPTION, MIN_VOICE_DESCRIPTION } from "@/lib/characters/constants";
 import { MAX_DESCRIPTION, MAX_PERSONALITY, MAX_SPEAKING_STYLE } from "@/lib/characters/media";
@@ -156,10 +157,10 @@ export const assetTools = [
     name: "create_character",
     title: "Create a character",
     category: "assets",
-    summary: "Save a character from a picture and an optional designed voice. Does not spend credits.",
+    summary: "Save a character from a picture and an optional premade or designed voice. Does not spend credits.",
     whenToUse: [
       "They asked to keep a person for later videos.",
-      "imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. designed uses a generatedVoiceId from design_voice.",
+      "imageKey is a portrait you generated or a picture they uploaded. voiceMode none skips the voice. premade uses a premadeVoiceId from list_voices. designed uses a generatedVoiceId from design_voice.",
       "Then add more pictures, clips, and looks with character_add_media and character_add_look.",
     ],
     avoidWhen: [
@@ -170,7 +171,8 @@ export const assetTools = [
       name: z.string().trim().min(2).max(MAX_CHARACTER_NAME).describe("Name they will recognize."),
       imageKey: picture("Upload key of the character's picture."),
       imagePrompt: z.string().trim().max(MAX_IMAGE_PROMPT).optional().describe("The prompt that made the picture, if you have it."),
-      voiceMode: z.enum(["none", "designed"]).optional().describe("none keeps them silent. designed needs generatedVoiceId. Defaults to none."),
+      voiceMode: z.enum(["none", "premade", "designed"]).optional().describe("none keeps them silent. premade needs premadeVoiceId. designed needs generatedVoiceId. Defaults to none."),
+      premadeVoiceId: z.enum(PREMADE_VOICE_IDS).optional().describe("Premade voice id from list_voices. Required when voiceMode is premade."),
       generatedVoiceId: z.string().trim().min(1).optional().describe("Id from design_voice. Required when voiceMode is designed."),
       voiceDescription: z
         .string()

@@ -116,6 +116,8 @@ export function useCreateForm({
   const [directionKeys, setDirectionKeys] = useState<string[]>([]);
   const [sceneKeys, setSceneKeys] = useState<string[]>([]);
   const [characterId, setCharacterId] = useState(defaults?.characterId ?? defaultCharacterForMode(mode?.id));
+  /** A premade voice that speaks in place of the character's own. Empty for their own. */
+  const [voiceId, setVoiceId] = useState("");
   /** Character swap: the characters swapped in after characterId. */
   const [swapExtras, setSwapExtras] = useState<SwapExtra[]>([]);
   const startMedia = defaults?.media && modeAllowsMedia(mode, defaults.media) ? defaults.media : "video";
@@ -154,6 +156,7 @@ export function useCreateForm({
       if (draft.directionKeys.length > 0) setDirectionKeys(draft.directionKeys);
       if (draft.sceneKeys.length > 0) setSceneKeys(draft.sceneKeys);
       if (draft.characterId) setCharacterId(draft.characterId);
+      if (draft.voiceId) setVoiceId(draft.voiceId);
       if (draft.swapExtras?.length) setSwapExtras(draft.swapExtras);
       // A tool is defined by its picture type and by whether it reads the script as written.
       // A saved draft changes those only while there is unfinished text to go with them.
@@ -195,6 +198,7 @@ export function useCreateForm({
         directionKeys,
         sceneKeys,
         characterId,
+        voiceId,
         swapExtras,
         media,
         verbatim,
@@ -225,6 +229,7 @@ export function useCreateForm({
     directionKeys,
     sceneKeys,
     characterId,
+    voiceId,
     swapExtras,
     media,
     verbatim,
@@ -285,6 +290,8 @@ export function useCreateForm({
     setSceneKeys,
     characterId,
     setCharacterId,
+    voiceId,
+    setVoiceId,
     swapExtras,
     setSwapExtras,
     media,

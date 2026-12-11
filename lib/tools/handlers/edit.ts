@@ -93,9 +93,9 @@ const planHandler =
   async (input, ctx) =>
     runPlan(ctx, asRecord(input), EDIT_BUILDERS[name]);
 
-const voiceWasUsed = async (userId: string, characterId: string) => {
+const voiceWasUsed = async (userId: string, characterId: string, premadeVoiceId: string) => {
   if (!characterId || characterId === OFF_VOICE_ID) return false;
-  if (characterId === STUDIO_VOICE_ID) return true;
+  if (characterId === STUDIO_VOICE_ID || premadeVoiceId) return true;
   const character = await getCharacter(userId, characterId);
   return Boolean(character?.providerVoiceId);
 };
@@ -115,7 +115,7 @@ const soundForProject = async (userId: string, sourceVideoId: string | null) => 
     found: true,
     mode: fields.mode,
     spoken,
-    hasVoice: layered || (await voiceWasUsed(userId, fields.characterId)),
+    hasVoice: layered || (await voiceWasUsed(userId, fields.characterId, fields.voiceId)),
     layered,
   });
 };

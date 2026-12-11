@@ -64,9 +64,9 @@ export const catalogTools = [
     name: "list_voices",
     title: "List voices",
     category: "library",
-    summary: "Voices that can speak: the studio narrator, saved characters with a voice, and the speech library used by productions.",
+    summary: "Voices that can speak: the studio narrator, saved characters with a voice, the premade voices, and the speech library used by productions.",
     whenToUse: [
-      "Before passing characterId for narration, or a voiceId to a production.",
+      "Before passing characterId for narration, or a voiceId to a video or a production.",
       "They ask what voices are available.",
     ],
     avoidWhen: ["They want a new voice. Use design_voice or create_character."],

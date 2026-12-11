@@ -377,7 +377,7 @@ const filmWithModel = async (userId: string, jobId: string, input: JobInput) => 
     await filmSegments(userId, jobId, input, prepared, filmed, skitVoice.audio, skitVoice.spans);
     return;
   }
-  const speech = await speechForCuts(userId, input.characterId, prepared, segments.length > 0 ? segments : [input.length]);
+  const speech = await speechForCuts(userId, input, prepared, segments.length > 0 ? segments : [input.length]);
   if (prepared.reuseUploadAsFootage && prepared.mediaBytes) {
     await storeClip(userId, jobId, input, input.length, prepared.mediaBytes, prepared.transcript ?? prepared.prompt);
     return;
@@ -424,7 +424,7 @@ const skitVoiceFor = async (userId: string, jobId: string, input: JobInput, prep
     beats.map((beat, index) => ({ ...beat, say: said[index] ?? beat.say })),
     input.skitPlan,
   );
-  const voice = await speakSkitVoice(userId, input.characterId, lines);
+  const voice = await speakSkitVoice(userId, input.characterId, lines, input.voiceId);
   if (!voice) return null;
   await putVideoMedia(skitVoiceKey(jobId), voice.audio, "audio/mpeg");
   const current =
@@ -545,7 +545,7 @@ const skitSoundEffects = async (jobId: string, input: JobInput, shown: number[])
  */
 const skitFootage = async (userId: string, jobId: string, input: JobInput, stitched: Uint8Array, speech: Uint8Array, shown: number[]) => {
   if (speaksInClip(skitSpeechOf(input))) {
-    const voice = await resolveCharacterVoice(userId, input.characterId).catch(() => null);
+    const voice = await resolveCharacterVoice(userId, input.characterId, input.voiceId).catch(() => null);
     const revoiced = voice
       ? await revoiceVideo(stitched, voice.providerVoiceId).catch((error) => {
           console.error("Could not re-voice the skit; using the read voice.", { jobId, error });
@@ -579,7 +579,7 @@ const filmTalkingHead = async (userId: string, jobId: string, input: JobInput, p
   if (prepared.stillKey) await rememberStillKey(jobId, prepared.stillKey, prepared.stillBrief);
   const speech =
     (await readVideoMedia(talkingHeadAudioKey(jobId))) ??
-    (await talkingHeadSpeech(userId, input.characterId, prepared.spoken ?? ""));
+    (await talkingHeadSpeech(userId, input.characterId, prepared.spoken ?? "", input.voiceId));
   const audioUrl = await talkingHeadAudioUrl(jobId, speech);
   const speechSeconds = await mediaSeconds(speech, "mp3").catch(() => input.length);
   if (!(await markVideoJobProgress(jobId, "videos", FILMING_PROGRESS))) return;
@@ -862,7 +862,7 @@ const finishKnownFootage = async (userId: string, jobId: string, providerJobId: 
     const durationSec = model.talkingHead
       ? await clipSeconds(bytes, input.length)
       : clipDuration(input.length, model.durations);
-    const speech = model.talkingHead ? null : await narrationAudio(userId, jobInput.characterId, spoken);
+    const speech = model.talkingHead ? null : await narrationAudio(userId, jobInput.characterId, spoken, jobInput.voiceId);
     const voiced = speech ? await storeVoiced(jobId, bytes, speech, durationSec, voicing(jobInput)) : bytes;
     await storeClip(userId, jobId, jobInput, durationSec, voiced, spoken || undefined);
   } catch (error) {
@@ -1685,17 +1685,17 @@ const readSpokenBeats = (artifacts: unknown) => {
 
 const speechForCuts = async (
   userId: string,
-  characterId: string | undefined,
+  { characterId, voiceId }: Pick<JobInput, "characterId" | "voiceId">,
   prepared: PreparedJob,
   seconds: number[],
 ) => {
   const beats = prepared.spokenBeats ?? [];
   const timings = voiceBeatTimings(beats, seconds, prepared.length);
   if (timings.length > 0 && timings.length === seconds.length) {
-    return speakFittedBeats(userId, characterId, timings);
+    return speakFittedBeats(userId, characterId, timings, voiceId);
   }
   const spoken = beats.filter(Boolean).join(" ") || prepared.spoken;
-  return narrationAudio(userId, characterId, spoken);
+  return narrationAudio(userId, characterId, spoken, voiceId);
 };
 
 const rememberSpoken = async (jobId: string, artifacts: unknown, spoken: string, spokenBeats?: string[]) => {
@@ -1745,6 +1745,7 @@ const toJobInput = (input: ReturnType<typeof readJobInput>): JobInput => ({
   directionKeys: input.directionKeys.length > 0 ? input.directionKeys : undefined,
   sceneKeys: input.sceneKeys.length > 0 ? input.sceneKeys : undefined,
   characterId: input.characterId || undefined,
+  voiceId: input.voiceId || undefined,
   characterNote: input.characterNote || undefined,
   characterRefs: input.characterRefs || undefined,
   referenceClipKey: input.referenceClipKey || undefined,

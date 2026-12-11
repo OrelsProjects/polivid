@@ -15,6 +15,7 @@ import { describeEdit, EDIT_MODEL, isEditOp } from "./edit-ops";
 import { LOOP_MODEL, STILLS_MODEL, stillsUseDraft } from "./stills";
 import { toolBySlug } from "./tool-catalog";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "../voice/constants";
+import { premadeVoiceById } from "../voice/premade";
 
 const PROVIDERS: Record<string, string> = {
   openrouter: "OpenRouter",
@@ -101,6 +102,7 @@ export const jobDetailRows = (
   push(rows, "This video", "Director", job.direction);
   push(rows, "This video", "Scene", job.scene);
   push(rows, "This video", "Character", characterLabel(job.characterId, job.characterName ?? ""));
+  push(rows, "This video", "Voice", premadeVoiceById(job.voiceId)?.name ?? "");
   push(rows, "This video", "On-screen words", job.showText ? "Shown" : "Hidden");
   if (job.mode === "lyrics") {
     push(rows, "This video", "Singer lip-sync", job.referenceKeys.length > 0 ? "On" : "Off");

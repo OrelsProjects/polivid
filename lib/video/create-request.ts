@@ -66,7 +66,8 @@ import {
   pickReferenceKeys,
 } from "@/lib/characters/media";
 import { mediaView } from "@/lib/characters/store";
-import { OFF_VOICE_ID, STUDIO_VOICE_ID, modeCanNarrate } from "@/lib/voice/constants";
+import { OFF_VOICE_ID, STUDIO_VOICE_ID, modeCanNarrate, modeTakesPremadeVoice } from "@/lib/voice/constants";
+import { premadeVoiceById } from "@/lib/voice/premade";
 import { readSongDraft, songCharacterId, songDraftFits } from "@/lib/music/song-draft";
 import { normalizeCuts, readSongBrief, type SongCut } from "@/lib/music/song-plan";
 import { planCuts } from "@/lib/music/shot-plan";
@@ -242,7 +243,14 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
     throw new CreateVideoError(`Add ${MAX_DIRECTION_PICTURES} pictures at most.`, 400);
   }
 
-  const characterId = parsed.data.characterId || OFF_VOICE_ID;
+  const premadeVoice = premadeVoiceById(parsed.data.voiceId);
+  if (parsed.data.voiceId && !premadeVoice) throw new CreateVideoError("That voice isn't available. Pick another one.", 400);
+  if (premadeVoice && !modeTakesPremadeVoice(parsed.data.mode)) {
+    throw new CreateVideoError("This video can't use a premade voice. Leave the voice off.", 400);
+  }
+  const requestedCharacter = parsed.data.characterId || OFF_VOICE_ID;
+  // A voice with nobody picked to speak is a narrator.
+  const characterId = premadeVoice && requestedCharacter === OFF_VOICE_ID ? STUDIO_VOICE_ID : requestedCharacter;
   if (characterId !== OFF_VOICE_ID && !modeCanNarrate(parsed.data.mode)) {
     throw new CreateVideoError("This video keeps its own audio. Leave the character off.", 400);
   }
@@ -277,7 +285,10 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   if (characterId !== OFF_VOICE_ID && characterId !== STUDIO_VOICE_ID) {
     const character = await getPickableCharacter(userId, characterId);
     if (!character) throw new CreateVideoError("Pick a character that has a picture.", 400);
-    const skitProblem = skit ? skitCharacterProblem(character) : null;
+    // A premade voice speaks for a character that has none.
+    const skitProblem = skit
+      ? skitCharacterProblem(premadeVoice ? { ...character, providerVoiceId: premadeVoice.providerVoiceId } : character)
+      : null;
     if (skitProblem) throw new CreateVideoError(skitProblem, 400);
     const media = character.media.map(mediaView);
     const look = parsed.data.characterLookId ? character.looks.find((item) => item.id === parsed.data.characterLookId) : null;
@@ -499,6 +510,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
       presetId: direct ? undefined : parsed.data.presetId,
       visualDirection: direct ? undefined : parsed.data.visualDirection,
       characterId,
+      voiceId: premadeVoice?.id,
       characterNote: direct ? undefined : characterNoteText || undefined,
       characterRefs: characterKeys.length || undefined,
       characterLookId,

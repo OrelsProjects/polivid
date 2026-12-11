@@ -13,6 +13,7 @@ export const readCharacterForm = (form: FormData) => {
     imagePrompt: asString(form.get("imagePrompt")),
     voiceMode: asString(form.get("voiceMode")) || "none",
     generatedVoiceId: asString(form.get("generatedVoiceId")),
+    premadeVoiceId: asString(form.get("premadeVoiceId")),
     voiceDescription: asString(form.get("voiceDescription")),
     keepVoice: asString(form.get("keepVoice")) === "yes",
     consent: asString(form.get("consent")),

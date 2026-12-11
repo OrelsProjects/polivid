@@ -1,5 +1,6 @@
 "use client";
 
+import { premadeVoiceLabel } from "@/lib/voice/premade";
 import { LoaderCircle, Pencil, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
@@ -64,6 +65,7 @@ const libraryLabel = (character: CharacterSummary) => {
 const voiceLabel = (character: CharacterSummary) => {
   if (character.voiceSource === "recorded") return "Recorded voice";
   if (character.voiceSource === "designed") return "Designed voice";
+  if (character.voiceSource === "premade") return premadeVoiceLabel(character.premadeVoiceId);
   return "No voice";
 };
 

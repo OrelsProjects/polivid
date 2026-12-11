@@ -100,6 +100,7 @@ export const queueModeVideo = async (ctx: ToolContext, modeId: VideoModeId, inpu
       visualDirection: typeof input.visualDirection === "string" ? input.visualDirection : undefined,
       // A swap puts the character on screen without a voice, so it takes one too.
       characterId: attachedOrRequested(ctx.attachedCharacterId, input.characterId, modeCanNarrate(modeId) || modeId === "swap"),
+      voiceId: text(input.voiceId) || undefined,
       characterLookId: text(input.characterLookId) || undefined,
       useCharacterClip: input.useCharacterClip === true ? true : undefined,
       vo: typeof input.vo === "string" ? input.vo : undefined,

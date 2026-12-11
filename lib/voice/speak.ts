@@ -12,6 +12,7 @@ import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "./constants";
 import { fitNarrationArgs, mixAudioArgs, pausedNarrationArgs, replaceAudioArgs } from "./narration-filter";
 import { getCharacter } from "@/lib/characters/store";
 import { pointHebrew } from "./niqqud";
+import { premadeVoiceById } from "./premade";
 import { timesWithoutNiqqud } from "./niqqud-text";
 
 const execFileAsync = promisify(execFile);
@@ -37,10 +38,15 @@ export const speakText = async (input: { text: string; voiceId: string; cloned: 
   return bytes;
 };
 
-/** Studio stays the built-in narrator. A character id must belong to this user. */
-export const resolveCharacterVoice = async (userId: string, characterId?: string | null) => {
+/**
+ * Studio stays the built-in narrator. A character id must belong to this user. A premade voice picked
+ * for the video speaks in place of either one's own; with no one speaking, it changes nothing.
+ */
+export const resolveCharacterVoice = async (userId: string, characterId?: string | null, premadeVoiceId?: string | null) => {
   const id = characterId?.trim() || OFF_VOICE_ID;
   if (id === OFF_VOICE_ID) return null;
+  const premade = premadeVoiceById(premadeVoiceId);
+  if (premade) return { providerVoiceId: premade.providerVoiceId, cloned: false, name: premade.name };
   if (id === STUDIO_VOICE_ID) return { providerVoiceId: "Maya", cloned: false, name: "Studio narrator" };
   const character = await getCharacter(userId, id);
   if (!character) throw new Error("That character isn't in your library.");
@@ -55,9 +61,14 @@ export const resolveCharacterVoice = async (userId: string, characterId?: string
 export const resolveNarrationVoice = resolveCharacterVoice;
 
 /** Returns speech audio, or null when this video should stay as filmed. */
-export const narrationAudio = async (userId: string, characterId: string | undefined, text: string | undefined) => {
+export const narrationAudio = async (
+  userId: string,
+  characterId: string | undefined,
+  text: string | undefined,
+  premadeVoiceId?: string,
+) => {
   if (!characterId || characterId === OFF_VOICE_ID || !text?.trim()) return null;
-  const voice = await resolveCharacterVoice(userId, characterId);
+  const voice = await resolveCharacterVoice(userId, characterId, premadeVoiceId);
   if (!voice) return null;
   return speakText({ text, voiceId: voice.providerVoiceId, cloned: voice.cloned });
 };
@@ -80,6 +91,7 @@ export const speakFittedBeats = async (
   userId: string,
   characterId: string | undefined,
   beats: readonly { text: string; seconds: number }[],
+  premadeVoiceId?: string,
 ) => {
   if (beats.length === 0) return null;
   const parts: Uint8Array[] = [];
@@ -89,7 +101,7 @@ export const speakFittedBeats = async (
       parts.push(await silentNarration(seconds));
       continue;
     }
-    const speech = await narrationAudio(userId, characterId, beat.text);
+    const speech = await narrationAudio(userId, characterId, beat.text, premadeVoiceId);
     if (!speech) return null;
     parts.push(await fitNarration(speech, seconds));
   }
@@ -109,8 +121,9 @@ export const speakTimedBeats = async (
   afterBeat?: (done: number, total: number) => Promise<void>,
   /** Seconds of silence to hold after each beat. Missing entries mean none. */
   pauses: readonly number[] = [],
+  premadeVoiceId?: string,
 ) => {
-  const voice = await resolveCharacterVoice(userId, characterId);
+  const voice = await resolveCharacterVoice(userId, characterId, premadeVoiceId);
   if (!voice) return null;
   const parts: Uint8Array[] = [];
   const spoken: number[] = [];
@@ -148,9 +161,14 @@ export const speakTimedBeats = async (
  * so the picture is cut to the voice. If the one take can't be timed, each beat is read in turn
  * and joined with no gaps.
  */
-export const speakSkitVoice = async (userId: string, characterId: string | undefined, lines: readonly SkitVoiceLine[]) => {
+export const speakSkitVoice = async (
+  userId: string,
+  characterId: string | undefined,
+  lines: readonly SkitVoiceLine[],
+  premadeVoiceId?: string,
+) => {
   if (lines.length === 0 || lines.every((line) => !line.say.trim())) return null;
-  const voice = await resolveCharacterVoice(userId, characterId);
+  const voice = await resolveCharacterVoice(userId, characterId, premadeVoiceId);
   if (!voice) return null;
   const { text, ranges } = skitVoiceText(lines);
   try {
@@ -175,6 +193,7 @@ export const speakSkitVoice = async (userId: string, characterId: string | undef
     lines.map((line) => line.say),
     undefined,
     lines.map((line) => line.after),
+    premadeVoiceId,
   );
   if (!timed) return null;
   return { audio: timed.audio, spans: timed.seconds.map((seconds, index) => Math.max(0.5, seconds + (timed.pauses[index] ?? 0))) };

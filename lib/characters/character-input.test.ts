@@ -38,6 +38,14 @@ test("a designed voice needs a preview and a description", () => {
   assert.equal(fields.generatedVoiceId, "gen_1");
 });
 
+test("a premade voice has to be one on the list", () => {
+  const base = { name: "Maya", imageKey: "uploads/u/a.png", voiceMode: "premade" };
+  assert.throws(() => parseCharacterFields(base), /premade/);
+  assert.throws(() => parseCharacterFields({ ...base, premadeVoiceId: "nobody" }), /premade/);
+  assert.equal(parseCharacterFields({ ...base, premadeVoiceId: "talia" }).premadeVoiceId, "talia");
+  assert.equal(parseCharacterFields({ ...base, voiceMode: "none", premadeVoiceId: "talia" }).premadeVoiceId, "");
+});
+
 test("recorded samples need every part", () => {
   assert.match(recordedSamplesProblem([]) ?? "", /Record all/);
   const take = (index: number) => ({ size: 8_000, type: "audio/webm", name: `${index}.webm` });

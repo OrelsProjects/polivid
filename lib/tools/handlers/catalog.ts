@@ -15,6 +15,7 @@ import { MAX_LYRICS_REFERENCES, MAX_PROMPT_LENGTH, MAX_REFERENCE_IMAGES, MAX_VID
 import { ATTACHMENT_ROLES } from "@/lib/video/shot-plan";
 import { MAX_FILMED_LENGTH, MAX_LOOP_LENGTH, STILL_MOTIONS, VISUAL_MEDIA } from "@/lib/video/stills";
 import { liveTools, toolMatches } from "@/lib/video/tool-catalog";
+import { PREMADE_VOICES } from "@/lib/voice/premade";
 import { asRecord, text } from "./support";
 
 const makeToolFor = (modeId: string) =>
@@ -141,6 +142,8 @@ export const listVoicesHandler: ToolHandler = async (_input, ctx) => {
           note: character.hasImage ? "Saved character with a voice and a picture." : "Saved character with a voice.",
         })),
     ],
+    premade: PREMADE_VOICES.map(({ id, name, detail, gender, accent }) => ({ voiceId: id, name, detail, gender, accent })),
+    premadeNote: "Pass voiceId to a make tool to speak in this voice for one video, or premadeVoiceId to create_character to keep it.",
     library,
     libraryNote,
   };

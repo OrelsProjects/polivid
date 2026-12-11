@@ -2,6 +2,7 @@ import { capabilityById } from "../capabilities";
 import { toneWav } from "../placeholder-media";
 import type { AdapterJob, MediaAdapter } from "./types";
 import { speechPlan, WIDE_SPEECH_MODEL } from "@/lib/voice/languages";
+import { premadeVoiceById, premadeVoiceByProvider } from "@/lib/voice/premade";
 
 const BASE = "https://api.elevenlabs.io";
 
@@ -57,6 +58,8 @@ export const listVoices = async () => {
 export const resolveVoiceId = async (requested?: string) => {
   const raw = requested?.trim() || "Maya";
   if (/^[a-zA-Z0-9]{16,}$/.test(raw)) return raw;
+  const premade = premadeVoiceById(raw.toLowerCase());
+  if (premade) return premade.providerVoiceId;
   const needle = raw.replace(/-en$/i, "").replace(/^voice[_-]?/i, "").toLowerCase();
   const listed = await listVoices();
   const match =
@@ -189,6 +192,8 @@ export const saveDesignedVoice = async (input: { name: string; description: stri
 };
 
 export const deleteInstantVoice = async (voiceId: string) => {
+  // A premade voice is shared by everyone, so dropping it from one character never deletes it.
+  if (premadeVoiceByProvider(voiceId)) return;
   const response = await fetch(`${BASE}/v1/voices/${encodeURIComponent(voiceId)}`, {
     method: "DELETE",
     headers: { "xi-api-key": key() },
