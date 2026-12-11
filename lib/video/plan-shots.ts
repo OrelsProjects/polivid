@@ -44,6 +44,10 @@ const Schema = z.object({
   songReady: z.boolean().optional().default(false),
   visualDirection: z.string().trim().max(MAX_VISUAL_DIRECTION).optional().default(""),
   presetId: z.string().trim().max(80).optional().default(""),
+  /** A skit that carries on a filmed video from its last frame, and what that frame shows. */
+  continues: z.object({ after: z.string().trim().max(1200).optional() }).optional(),
+  /** The drawn character is already made, so no picture is paid for. */
+  stillReady: z.boolean().optional().default(false),
 });
 
 type PlanInput = z.infer<typeof Schema>;
@@ -120,6 +124,7 @@ const planSkitShots = async (data: PlanInput, model: GenerationModel, resolution
       lookName: drawn?.name ?? null,
       // A model that makes sound says the lines itself, and is given the time to.
       speaks: model.audio,
+      continues: data.continues ?? null,
     });
   } catch (error) {
     if (error instanceof SkitPlanError) throw new PlanShotsError(error.message, 400);
@@ -142,7 +147,7 @@ const planSkitShots = async (data: PlanInput, model: GenerationModel, resolution
       resolution,
       length: seconds,
       cuts,
-      drawsCharacter: skitMayDrawCharacter(look),
+      drawsCharacter: !data.stillReady && skitMayDrawCharacter(look),
     }),
   };
 };

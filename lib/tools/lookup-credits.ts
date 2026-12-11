@@ -3,6 +3,7 @@ import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { videoJobCredits } from "@/lib/billing/estimate";
 import { estimateProductionCredits } from "@/lib/billing/production";
 import { db } from "@/lib/db";
+import { addedShotsCredits, type AddedShotPlan } from "@/lib/editor/add-shot";
 import { refilmCredits } from "@/lib/production/refilm";
 import { getProductionForUser } from "@/lib/production/store";
 import { toolByName } from "@/lib/tools/registry";
@@ -35,6 +36,19 @@ export const lookupCredits = async (userId: string, name: string, input: Record<
   if (name === "apply_layout_style") {
     try {
       return (await quoteLayoutStyle(userId, text(input.videoId), input)).credits;
+    } catch {
+      return null;
+    }
+  }
+  if (name === "edit_add_shot") {
+    const projectId = text(input.projectId);
+    if (!projectId) return null;
+    try {
+      return await addedShotsCredits(userId, projectId, {
+        script: text(input.script),
+        modelId: text(input.model) || undefined,
+        plan: Array.isArray(input.plan) ? (input.plan as AddedShotPlan[]) : undefined,
+      });
     } catch {
       return null;
     }

@@ -101,6 +101,10 @@ export const prepareModeJob = async (
     existingStillKey?: string;
     /** A skit's approved plan: each beat's full shot and its sound. */
     skitPlan?: { shot: string; sound: string; hold?: number }[];
+    /** A shot added in the editor starts on this picture. */
+    startFrameKey?: string;
+    /** An earlier skit's drawn character picture, filmed from again so the character looks the same. */
+    characterStillKey?: string;
   },
 ): Promise<PreparedJob> => {
   const mode = input.mode ? videoModeById(input.mode) : null;
@@ -312,14 +316,16 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
   const beats = skitBeats(input.prompt, model?.durations ?? []);
   if (beats.length === 0) throw new Error("Write the words to say.");
   let pictures = input.referenceKeys ?? [];
-  let stillKey = input.existingStillKey;
+  let stillKey = input.existingStillKey ?? input.characterStillKey;
   let look: SkitDrawnLook | null = null;
   // Seedance takes a face only from a Seedream still, so on Seedance the character is always drawn
   // by Seedream: in the picked look, or as they are when the skit keeps their own look.
   const seedance = isSeedanceModel(input.model);
   if (stillKey && seedance) stillKey = await seedanceReadyKey(userId, stillKey, input.format);
   if (stillKey) {
-    // A retry films from the picture already drawn for this skit.
+    // A retry films from the picture already drawn for this skit, and an added shot from its skit's.
+    // The look is still named, so shots planned now are filmed in the style that picture was drawn in.
+    look = await skitDrawnLook(userId, input.presetId, pictures);
     pictures = [stillKey];
   } else {
     look = await skitDrawnLook(userId, input.presetId, pictures);
@@ -375,12 +381,21 @@ const prepareSkit = async (userId: string, input: Parameters<typeof prepareModeJ
     spoken: spokenBeats.join(" "),
     spokenBeats,
     ...(stillKey ? { stillKey } : {}),
+    // A shot added in the editor picks up on the frame the timeline ends on.
+    ...(input.startFrameKey ? { imageDataUrl: await skitStartFrame(userId, input.startFrameKey, seedance, input.format) } : {}),
     shotReferences: await loadShotReferences(
       userId,
       beats.map(() => pictures),
     ),
   };
 };
+
+/**
+ * The picture an added shot starts on. It is a frame of the timeline, never a Seedream still, so on
+ * Seedance it is redrawn by Seedream first.
+ */
+const skitStartFrame = async (userId: string, key: string, seedance: boolean, format: VideoFormat) =>
+  (await readOwnedMedia(userId, seedance ? await seedanceReadyKey(userId, key, format) : key)).dataUrl;
 
 /**
  * On Seedance, the picture a clip starts on and the character's pictures must be fresh, unmodified

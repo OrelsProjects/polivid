@@ -1,6 +1,6 @@
 "use client";
 
-import { Captions, Film, Music, SlidersHorizontal, Settings, Type, X, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, Film, Music, SlidersHorizontal, Settings, Type, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { setFormat } from "@/lib/editor/operations";
 import type { LibraryVideo } from "@/lib/editor/types";
@@ -17,12 +17,14 @@ import {
 } from "./editor-provider";
 import { InspectorPanel } from "./inspector/inspector-panel";
 import { AudioSection, MediaSection, TextSection } from "./media-panel";
+import { ShotsPanel } from "./shots-panel";
 
-export const EDITOR_SECTIONS = ["media", "text", "audio", "captions", "clip", "settings"] as const;
+export const EDITOR_SECTIONS = ["media", "shots", "text", "audio", "captions", "clip", "settings"] as const;
 export type EditorSection = (typeof EDITOR_SECTIONS)[number];
 
 const SECTION: Record<EditorSection, { label: string; title: string; icon: LucideIcon }> = {
   media: { label: "Media", title: "Media", icon: Film },
+  shots: { label: "Shots", title: "Add shots", icon: Clapperboard },
   text: { label: "Text", title: "Text", icon: Type },
   audio: { label: "Audio", title: "Audio", icon: Music },
   captions: { label: "Captions", title: "Captions", icon: Captions },
@@ -141,6 +143,7 @@ export function EditorSidePanel({
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
         {section === "media" && <MediaSection videos={videos} />}
+        {section === "shots" && <ShotsPanel />}
         {section === "text" && <TextSection />}
         {section === "audio" && <AudioSection />}
         {section === "captions" && <CaptionsPanel />}

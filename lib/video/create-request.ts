@@ -3,6 +3,7 @@ import { z } from "zod";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { videoJobCredits } from "@/lib/billing/estimate";
 import { InsufficientCreditsError } from "@/lib/billing/errors";
+import { db } from "@/lib/db";
 import { isAudioKey, isImageKey, isMediaKey, isOwnedUploadKey, isVideoKey } from "@/lib/storage/upload-key";
 import { isGenerationModelAvailable } from "@/lib/video/available-models";
 import { createQueuedVideoJob } from "@/lib/video/jobs";
@@ -416,6 +417,14 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
     cuts = planned.cuts;
   }
 
+  // A shot added in the editor: it starts on the timeline's last frame, keeps the skit's drawn
+  // character, and lands back in the project when it's done.
+  const ownedPicture = (key: string | undefined) => !key || (isOwnedUploadKey(userId, key) && isImageKey(key));
+  const startFrameKey = skit ? parsed.data.startFrameKey : undefined;
+  const characterStillKey = skit ? parsed.data.characterStillKey : undefined;
+  if (!ownedPicture(startFrameKey) || !ownedPicture(characterStillKey)) {
+    throw new CreateVideoError("That picture is not in your uploads.", 400);
+  }
   // Seedance takes a face only from a fresh, unmodified Seedream still made without references. The pictures the person
   // picked are checked now, before anything is charged. A skit draws its own Seedream still from
   // the character's pictures, so those are left to it.
@@ -426,6 +435,10 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
     ];
     const problem = await seedanceProblem(userId, picked, parsed.data.format);
     if (problem) throw new CreateVideoError(problem.message, 400, undefined, problem.fix ?? undefined);
+  }
+  const appendToProjectId = parsed.data.appendToProjectId;
+  if (appendToProjectId && !(await db.editProject.findFirst({ where: { id: appendToProjectId, userId }, select: { id: true } }))) {
+    throw new CreateVideoError("That project was not found.", 404);
   }
 
   const skitPlan = skit ? parsed.data.skitPlan : undefined;
@@ -463,7 +476,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
       songReady: Boolean(songId),
       cuts,
       clips: parsed.data.clips,
-      drawsCharacter: skit && skitMayDrawCharacter(skitLook),
+      drawsCharacter: skit && !characterStillKey && skitMayDrawCharacter(skitLook),
     });
     const job = await createQueuedVideoJob(userId, {
       prompt,
@@ -514,6 +527,9 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
             })),
           }
         : {}),
+      ...(startFrameKey ? { startFrameKey } : {}),
+      ...(characterStillKey ? { characterStillKey } : {}),
+      ...(appendToProjectId ? { appendToProjectId } : {}),
       creditsHeld: credits,
     });
     kickVideoJob(userId, job.id);

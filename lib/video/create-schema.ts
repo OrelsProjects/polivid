@@ -81,6 +81,12 @@ export const CreateVideoSchema = z.object({
     .min(1)
     .max(MAX_SKIT_BEATS)
     .optional(),
+  /** A shot added in the editor starts on this picture: the frame the timeline ends on. */
+  startFrameKey: z.string().trim().min(1).max(200).optional(),
+  /** The drawn picture of the character an earlier skit was filmed from, so the same one is used. */
+  characterStillKey: z.string().trim().min(1).max(200).optional(),
+  /** The editor project the finished video is added to, at the end of its main track. */
+  appendToProjectId: z.string().trim().min(1).max(80).optional(),
   /** Character swap: re-voice the speech in the character's voice. Defaults to true; needs the character to have a voice. */
   characterVoice: z.boolean().optional(),
   /** Built-in clip behind a `loop` video. */

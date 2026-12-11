@@ -6,6 +6,7 @@ import { resolveModeTier, VIDEO_MODES, videoModeById } from "./modes";
 import { NO_ON_SCREEN_TEXT } from "./on-screen-text";
 import { spokenScript } from "./script-markup";
 import {
+  continuesNote,
   spokenShotSeconds,
   DEFAULT_SKIT_LOOK,
   MAX_SKIT_BEATS,
@@ -306,4 +307,11 @@ test("lines in quotes keep their own notes: an opening quote starts the next lin
     skitBeats(`"Hello there [waves]." Bye.`, KLING).map((beat) => beat.say),
     [`"Hello there." Bye.`],
   );
+});
+
+test("shots that carry a video on are planned from its last frame", () => {
+  const known = continuesNote("Orel stands by the shelf, one finger raised.");
+  assert.match(known, /Shot 1 starts exactly on that video's last frame/);
+  assert.match(known, /That last frame shows: Orel stands by the shelf, one finger raised\.\nShot 1's FIRST FRAME repeats this word for word/);
+  assert.match(continuesNote(), /exactly where the video left them, without inventing a new place/, "with no END line, the frame is taken as it is");
 });

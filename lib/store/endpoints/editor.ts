@@ -4,6 +4,11 @@ import { api } from "../api";
 
 export type SaveEditProjectBody = { id: string; title: string; version: number; timeline: Timeline };
 
+/** One shot to add at the end of an edit, as planned. `say` is the line said over it, if any. */
+export type AddedShot = { shot: string; seconds: number; sound: string; soundAt?: number; hold: number; say: string };
+export type AddedShotsPlan = { kind: "skit" | "motion"; modelId: string; seconds: number; credits: number; shots: AddedShot[] };
+type AddShotsBody = { id: string; script: string; model?: string };
+
 export const editorApi = api.injectEndpoints({
   endpoints: (build) => ({
     /** Creates an edit project, from a finished video when `videoId` is set, and resolves to its id. */
@@ -33,6 +38,15 @@ export const editorApi = api.injectEndpoints({
       }),
       invalidatesTags: ["ActiveJobs", "Credits"],
     }),
+    /** Plans and prices new shots for the end of an edit. Nothing is filmed or charged. */
+    planEditShots: build.mutation<AddedShotsPlan, AddShotsBody>({
+      query: ({ id, ...body }) => ({ url: `editor/projects/${id}/shots`, method: "POST", body: { action: "plan", ...body } }),
+    }),
+    /** Films planned shots. The finished video is added to the end of the edit's main track on the server. */
+    filmEditShots: build.mutation<{ jobId: string; credits: number }, AddShotsBody & { plan?: Omit<AddedShot, "say">[] }>({
+      query: ({ id, ...body }) => ({ url: `editor/projects/${id}/shots`, method: "POST", body: { action: "film", ...body } }),
+      invalidatesTags: ["ActiveJobs", "Credits"],
+    }),
     /** Remembers a finished render so the next Export click can download it. */
     rememberEditExport: build.mutation<
       { videoId: string; version: number },
@@ -49,4 +63,6 @@ export const {
   useRevertEditProjectMutation,
   useExportEditProjectMutation,
   useRememberEditExportMutation,
+  usePlanEditShotsMutation,
+  useFilmEditShotsMutation,
 } = editorApi;

@@ -3,7 +3,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { hasOpenRouterKey, MODEL, openrouter } from "@/lib/ai/openrouter";
 import { filmSecondsFor } from "./shot-plan";
-import { MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND, skitBeats, spokenShotSeconds, type SkitBeat, type SkitPlanShot } from "./skit";
+import { continuesNote, MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND, skitBeats, spokenShotSeconds, type SkitBeat, type SkitPlanShot } from "./skit";
 import { countWords, WORDS_PER_SECOND } from "./stills";
 
 export class SkitPlanError extends Error {}
@@ -95,6 +95,11 @@ export const planSkit = async (input: {
   lookName?: string | null;
   /** Whether the video model says the lines itself, at its own pace. */
   speaks?: boolean;
+  /**
+   * These beats carry on a video already filmed: the first shot starts on its last frame. `after` is
+   * what that frame shows, when it's known.
+   */
+  continues?: { after?: string } | null;
 }): Promise<SkitPlanShot[]> => {
   const beats = skitBeats(input.script, input.durations);
   if (beats.length === 0) throw new SkitPlanError("Write the words to say.");
@@ -111,6 +116,7 @@ export const planSkit = async (input: {
   const prompt = [
     input.direction?.trim() ? `The writer's direction:\n${input.direction.trim()}` : "The writer gave no direction.",
     input.lookName ? `Look: the character is drawn in this style: ${input.lookName}.` : "",
+    input.continues ? continuesNote(input.continues.after) : "",
     "Beats:",
     ...beats.map(
       (beat, index) =>

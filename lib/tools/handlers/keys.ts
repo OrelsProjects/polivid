@@ -100,6 +100,8 @@ export const HANDLER_KEYS = [
   "edit_set_audio",
   "edit_set_image_motion",
   "edit_add_media",
+  "edit_plan_shots",
+  "edit_add_shot",
   "edit_batch",
   "edit_undo",
   "edit_list_revisions",

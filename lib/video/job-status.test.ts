@@ -55,6 +55,9 @@ test("reads the prompt stored on a video job", () => {
       keepSound: true,
       smoothTransitions: null,
       skitPlan: [],
+      startFrameKey: "",
+      characterStillKey: "",
+      appendToProjectId: "",
       characterVoice: true,
       cast: [],
       mediaRanges: [],
@@ -111,6 +114,9 @@ test("reads the prompt stored on a video job", () => {
     keepSound: true,
     smoothTransitions: null,
     skitPlan: [],
+    startFrameKey: "",
+    characterStillKey: "",
+    appendToProjectId: "",
     characterVoice: true,
     cast: [],
     mediaRanges: [],
@@ -282,4 +288,17 @@ test("a job keeps whether its clips run on from one another, and leaves it to th
   assert.equal(readJobInput({ prompt: "Hi", smoothTransitions: false }).smoothTransitions, false);
   assert.equal(readJobInput({ prompt: "Hi" }).smoothTransitions, null);
   assert.equal(readJobInput({ prompt: "Hi", smoothTransitions: "yes" }).smoothTransitions, null);
+});
+
+test("a shot added in the editor keeps its start frame, its skit's drawn character and the project it goes back to", () => {
+  const read = readJobInput({
+    prompt: "[Orel flicks a scroll open] The longer the post, the better.",
+    startFrameKey: "uploads/u1/frame.png",
+    characterStillKey: "uploads/u1/still.png",
+    appendToProjectId: "project-1",
+  });
+  assert.equal(read.startFrameKey, "uploads/u1/frame.png");
+  assert.equal(read.characterStillKey, "uploads/u1/still.png");
+  assert.equal(read.appendToProjectId, "project-1");
+  assert.equal(readJobInput({ prompt: "Hello there" }).appendToProjectId, "", "other jobs go nowhere");
 });

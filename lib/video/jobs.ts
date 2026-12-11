@@ -66,6 +66,12 @@ export interface VideoJobInput {
   smoothTransitions?: boolean;
   /** A skit's approved plan: each beat's full shot, its sound, and any silent hold after its line. */
   skitPlan?: { shot: string; sound: string; seconds?: number; soundAt?: number; hold?: number }[];
+  /** A shot added in the editor starts on this picture: the frame the timeline ends on. */
+  startFrameKey?: string;
+  /** The drawn picture of the character an earlier skit was filmed from, so the same one is used. */
+  characterStillKey?: string;
+  /** The editor project the finished video is added to, at the end of its main track. */
+  appendToProjectId?: string;
   /** Character swap: re-voice the speech in the character's voice. */
   characterVoice?: boolean;
   /** Character swap: every character swapped in, in the order of their pictures. */
@@ -158,6 +164,9 @@ export const createQueuedVideoJob = async (userId: string, input: VideoJobInput)
                 ...(typeof shot.soundAt === "number" ? { soundAt: shot.soundAt } : {}),
               })),
             } : {}),
+          ...(input.startFrameKey ? { startFrameKey: input.startFrameKey } : {}),
+          ...(input.characterStillKey ? { characterStillKey: input.characterStillKey } : {}),
+          ...(input.appendToProjectId ? { appendToProjectId: input.appendToProjectId } : {}),
           ...(input.cast?.length ? { cast: input.cast.map((member) => ({ characterId: member.characterId, characterLookId: member.characterLookId ?? "" })) } : {}),
           ...(input.mediaRanges?.length ? { mediaRanges: input.mediaRanges } : {}),
           backgroundId: input.backgroundId ?? "",

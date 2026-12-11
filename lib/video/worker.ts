@@ -2,7 +2,8 @@ import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { db } from "@/lib/db";
-import { getProjectForUser, rememberProjectExport } from "@/lib/editor/projects";
+import { appendAtMainTrackEnd } from "@/lib/editor/append-shot";
+import { applyProjectEdit, getProjectForUser, rememberProjectExport } from "@/lib/editor/projects";
 import { renderEditProject } from "@/lib/editor/render";
 import { timelineDurationInFrames } from "@/lib/editor/schema";
 import { saveVideoForJob } from "@/lib/videos";
@@ -28,7 +29,7 @@ import { CLIP_ATTEMPTS, clipFailureAction, MODEL_CHOICE_CODE, ModelChoiceNeeded,
 import { lyricsClipDurations, singerModelsFor } from "./singer-models";
 import { modeNeedsUpload, videoModeById } from "./modes";
 import { buildScenePlan, normalizePlan, runResearch, writeScript } from "./pipeline";
-import { FPS, VIDEO_FORMATS, type ScenePlan, type VideoFormat, type VideoRecord } from "./schema";
+import { dimensionsFor, FPS, VIDEO_FORMATS, type ScenePlan, type VideoFormat, type VideoRecord } from "./schema";
 import { shouldHoldAfterClip } from "./job-stages";
 import { mediaSeconds, talkingHeadAudioKey, talkingHeadAudioUrl, talkingHeadSpeech } from "./talking-head";
 import { AUTO_PRESET_ID, withVisualStyle } from "./presets";
@@ -894,6 +895,43 @@ const storeClip = async (
     outputUrl: `/api/videos/${jobId}/file`,
     error: null,
   });
+  if (input.appendToProjectId) await appendToProject(userId, input.appendToProjectId, jobId, input, bytes, durationSec);
+};
+
+/**
+ * Puts a shot made from the editor at the end of its project's main track. The video is already saved,
+ * so a failure here only leaves the shot in My videos, to add by hand.
+ */
+const appendToProject = async (
+  userId: string,
+  projectId: string,
+  jobId: string,
+  input: JobInput,
+  bytes: Uint8Array,
+  durationSec: number,
+) => {
+  try {
+    const seconds = await mediaSeconds(bytes, "mp4").catch(() => durationSec);
+    const size = dimensionsFor(input.format);
+    await applyProjectEdit(
+      userId,
+      projectId,
+      (timeline) =>
+        appendAtMainTrackEnd(timeline, {
+          id: crypto.randomUUID(),
+          kind: "video",
+          source: { type: "video", videoId: jobId },
+          name: "Added shot",
+          // Whole frames the file holds, so the clip never runs past its last picture.
+          durationInFrames: Math.max(1, Math.floor(seconds * FPS)),
+          width: size.width,
+          height: size.height,
+        }).timeline,
+      { reason: "Added shot" },
+    );
+  } catch (error) {
+    console.error("Could not add the shot to its project", { jobId, projectId, error });
+  }
 };
 
 const rememberProviderJob = async (
@@ -1686,6 +1724,9 @@ const toJobInput = (input: ReturnType<typeof readJobInput>): JobInput => ({
   keepSound: input.keepSound,
   smoothTransitions: input.smoothTransitions,
   skitPlan: input.skitPlan.length > 0 ? input.skitPlan : undefined,
+  startFrameKey: input.startFrameKey || undefined,
+  characterStillKey: input.characterStillKey || undefined,
+  appendToProjectId: input.appendToProjectId || undefined,
   characterVoice: input.characterVoice,
   cast: input.cast,
   mediaRanges: input.mediaRanges.length > 0 ? input.mediaRanges : undefined,

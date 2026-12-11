@@ -32,6 +32,7 @@ import { readVideoMedia } from "@/lib/video/media-store";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { getVideoForUser } from "@/lib/videos";
+import { AddShotError, filmAddedShots, planAddedShots, type AddedShotPlan } from "@/lib/editor/add-shot";
 import { asRecord, text } from "./support";
 import { combinePlans, EDIT_BUILDERS, EditInputError, type EditPlan } from "./edit-builders";
 
@@ -377,4 +378,47 @@ export const editRevertToOriginalHandler: ToolHandler = async (input, ctx) => {
   const project = await revertProjectForUser(ctx.userId, target.projectId);
   if (!project) return { error: "This project has no source video to go back to." };
   return { project, changedItemIds: [], summary: "Reverted to the original video. edit_undo brings the edits back." };
+};
+
+const shotInput = (row: Record<string, unknown>) => ({
+  script: text(row.script),
+  modelId: text(row.model) || undefined,
+  plan: Array.isArray(row.plan)
+    ? (row.plan as Record<string, unknown>[]).map((shot) => ({
+        shot: text(shot.shot),
+        seconds: numberOf(shot.seconds) ?? 0,
+        sound: text(shot.sound),
+        hold: numberOf(shot.hold) ?? 0,
+        ...(numberOf(shot.soundAt) != null ? { soundAt: numberOf(shot.soundAt)! } : {}),
+      }) satisfies AddedShotPlan)
+    : undefined,
+});
+
+const shotError = (error: unknown, fallback: string) => {
+  if (error instanceof AddShotError || (error instanceof Error && "status" in error)) return { error: error.message === "Not found." ? "That project was not found." : error.message };
+  console.error(fallback, error);
+  return { error: fallback };
+};
+
+export const editPlanShotsHandler: ToolHandler = async (input, ctx) => {
+  const row = asRecord(input);
+  const projectId = projectIdOf(row, ctx);
+  if (!projectId) return { error: "This chat has no video project yet. Pass projectId from open_in_editor." };
+  try {
+    return await planAddedShots(ctx.userId, projectId, shotInput(row));
+  } catch (error) {
+    return shotError(error, "Couldn't plan the shots.");
+  }
+};
+
+export const editAddShotHandler: ToolHandler = async (input, ctx) => {
+  const row = asRecord(input);
+  const projectId = projectIdOf(row, ctx);
+  if (!projectId) return { error: "This chat has no video project yet. Pass projectId from open_in_editor." };
+  try {
+    const { jobId, credits } = await filmAddedShots(ctx.userId, projectId, shotInput(row));
+    return { jobId, credits, status: "queued", next: "Poll get_video with this jobId. When it's ready, the shots are already at the end of the timeline." };
+  } catch (error) {
+    return shotError(error, "Couldn't film the shots.");
+  }
 };

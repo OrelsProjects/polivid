@@ -27,6 +27,8 @@ export const LOOKUP_CREDIT_TOOLS = [
   "make_character_swap",
   // Priced by the finished video's length.
   "apply_layout_style",
+  // Priced from its plan and the video it continues.
+  "edit_add_shot",
 ] as const;
 
 const ONE_CREDIT_TOOLS = new Set([

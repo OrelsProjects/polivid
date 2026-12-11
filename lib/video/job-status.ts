@@ -168,6 +168,12 @@ export interface JobInputFields {
   smoothTransitions: boolean | null;
   /** A skit's approved plan: each beat's full shot and its sound. Empty when it wasn't planned. */
   skitPlan: { shot: string; sound: string; seconds?: number; soundAt?: number; hold: number }[];
+  /** A shot added in the editor starts on this picture. Empty otherwise. */
+  startFrameKey: string;
+  /** An earlier skit's drawn character picture, reused. Empty otherwise. */
+  characterStillKey: string;
+  /** The editor project the finished video is added to. Empty otherwise. */
+  appendToProjectId: string;
   /** Character swap: re-voice the speech in the character's voice. */
   characterVoice: boolean;
   /**
@@ -239,6 +245,9 @@ const EMPTY_JOB_INPUT: JobInputFields = {
   keepSound: true,
   smoothTransitions: null,
   skitPlan: [],
+  startFrameKey: "",
+  characterStillKey: "",
+  appendToProjectId: "",
   characterVoice: true,
   cast: [],
   mediaRanges: [],
@@ -398,6 +407,9 @@ export const readJobInput = (input: unknown): JobInputFields => {
     keepSound,
     smoothTransitions,
     skitPlan,
+    startFrameKey: typeof record.startFrameKey === "string" ? record.startFrameKey : "",
+    characterStillKey: typeof record.characterStillKey === "string" ? record.characterStillKey : "",
+    appendToProjectId: typeof record.appendToProjectId === "string" ? record.appendToProjectId : "",
     characterVoice,
     cast,
     mediaRanges,

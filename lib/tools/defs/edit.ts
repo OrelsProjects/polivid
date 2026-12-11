@@ -11,7 +11,9 @@ import {
 } from "@/lib/editor/schema";
 import { defineTool } from "@/lib/tools/define";
 import { idField } from "@/lib/tools/fields";
-import { VIDEO_FORMATS } from "@/lib/video/schema";
+import { GENERATION_MODEL_IDS } from "@/lib/video/models";
+import { MAX_PROMPT_LENGTH, VIDEO_FORMATS } from "@/lib/video/schema";
+import { MAX_SKIT_BEATS, MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND } from "@/lib/video/skit";
 
 /** Edit tools that edit_batch can run. They change only the timeline and need no media lookup. */
 export const BATCHABLE_EDITS = [
@@ -498,6 +500,62 @@ export const moreEditTools = [
     approval: "none",
     runsOn: "server",
     surfaces: ["coach", "mcp"],
+  }),
+  defineTool({
+    name: "edit_plan_shots",
+    title: "Plan new shots for the end",
+    category: "editor",
+    summary:
+      "Plan and price new shots that carry the video on from the last frame of the timeline, with the same character, look and model. Free; nothing is filmed.",
+    whenToUse: [
+      "They want the video to go on: more beats, more lines, a new ending.",
+      "Write it like a skit: [what the character does] then the line they say, one beat per shot. A beat with no line, or a video with no character, sets the last frame in motion as described.",
+      "Show them the plan and credits, then film it with edit_add_shot, passing the same script and the plan's shots.",
+    ],
+    avoidWhen: ["They want a clip they already have. Use edit_add_media."],
+    inputSchema: z.object({
+      projectId: projectField(),
+      script: z.string().trim().min(3).max(MAX_PROMPT_LENGTH).describe("What happens next: [action] then the line, one beat per shot."),
+      model: z.enum(GENERATION_MODEL_IDS).optional().describe("Video model id from list_models. Defaults to the one the video was made with."),
+    }),
+    effects: { readOnly: true, spendsCredits: false, destructive: false, longRunning: false },
+    approval: "none",
+    runsOn: "server",
+    surfaces: ["coach", "mcp"],
+  }),
+  defineTool({
+    name: "edit_add_shot",
+    title: "Film new shots at the end",
+    category: "editor",
+    summary:
+      "Film the shots edit_plan_shots planned. The first starts on the last frame of the timeline; the finished shots are added to the end of the main track on their own. Spends credits. Long-running.",
+    whenToUse: [
+      "They approved a plan from edit_plan_shots. Pass the same script, model and its shots.",
+      "Poll get_video with the jobId. When it's ready the shots are already on the timeline; edit_read_timeline shows them.",
+    ],
+    inputSchema: z.object({
+      projectId: projectField(),
+      script: z.string().trim().min(3).max(MAX_PROMPT_LENGTH).describe("The same script edit_plan_shots planned."),
+      model: z.enum(GENERATION_MODEL_IDS).optional().describe("The modelId edit_plan_shots returned."),
+      plan: z
+        .array(
+          z.object({
+            shot: z.string().trim().min(1).max(MAX_SKIT_SHOT),
+            seconds: z.number().int().min(1).max(90),
+            sound: z.string().trim().max(MAX_SKIT_SOUND).optional(),
+            soundAt: z.number().min(0).max(90).optional(),
+            hold: z.number().min(0).max(MAX_SKIT_HOLD).optional(),
+          }),
+        )
+        .max(MAX_SKIT_BEATS)
+        .optional()
+        .describe("The shots edit_plan_shots returned, unchanged or edited. Omit for a shot with no lines."),
+    }),
+    effects: { readOnly: false, spendsCredits: true, destructive: false, longRunning: true },
+    approval: "user",
+    runsOn: "server",
+    surfaces: ["coach", "mcp"],
+    approvalDetail: (input) => `new shots · ${Array.isArray(input.plan) && input.plan.length ? `${input.plan.length} shots` : "1 shot"}`,
   }),
   editTool({
     name: "edit_batch",

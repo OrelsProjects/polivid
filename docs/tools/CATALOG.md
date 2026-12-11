@@ -2291,6 +2291,47 @@ Inputs:
 | trackId | no | Track to put it on. Defaults to the first unlocked track of the right kind. |
 | role | no | For audio: music, sfx, or voice. |
 
+### edit_plan_shots
+
+**Plan new shots for the end.** Plan and price new shots that carry the video on from the last frame of the timeline, with the same character, look and model. Free; nothing is filmed.
+
+Read only.
+
+Use when:
+- They want the video to go on: more beats, more lines, a new ending.
+- Write it like a skit: [what the character does] then the line they say, one beat per shot. A beat with no line, or a video with no character, sets the last frame in motion as described.
+- Show them the plan and credits, then film it with edit_add_shot, passing the same script and the plan's shots.
+
+Don't use when:
+- They want a clip they already have. Use edit_add_media.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| script | yes | What happens next: [action] then the line, one beat per shot. |
+| model | no | Video model id from list_models. Defaults to the one the video was made with. |
+
+### edit_add_shot
+
+**Film new shots at the end.** Film the shots edit_plan_shots planned. The first starts on the last frame of the timeline; the finished shots are added to the end of the main track on their own. Spends credits. Long-running.
+
+Spends credits. Long-running. Needs approval at 200 credits or more.
+
+Use when:
+- They approved a plan from edit_plan_shots. Pass the same script, model and its shots.
+- Poll get_video with the jobId. When it's ready the shots are already on the timeline; edit_read_timeline shows them.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| script | yes | The same script edit_plan_shots planned. |
+| model | no | The modelId edit_plan_shots returned. |
+| plan | no | The shots edit_plan_shots returned, unchanged or edited. Omit for a shot with no lines. |
+
 ### edit_batch
 
 **Several edits at once.** Apply a list of edits in order as one change, so they land together and undo together. Free.

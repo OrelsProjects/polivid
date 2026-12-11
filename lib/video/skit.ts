@@ -371,3 +371,12 @@ export const skitCharacterProblem = (character: { imageKey: string | null; provi
   if (!character.providerVoiceId) return "This character has no voice yet. Give it a voice to make a skit.";
   return null;
 };
+
+/** Tells the planner the beats carry on a filmed video, starting on its last frame. */
+export const continuesNote = (after?: string) =>
+  [
+    "These beats continue a video that is already filmed. Shot 1 starts exactly on that video's last frame: same place, same light, the character in the same spot and pose.",
+    after?.trim()
+      ? `That last frame shows: ${after.trim()}\nShot 1's FIRST FRAME repeats this word for word, and its SCENE is that same place.`
+      : "Shot 1's FIRST FRAME is that last frame as it is: write it as the character exactly where the video left them, without inventing a new place.",
+  ].join("\n");
