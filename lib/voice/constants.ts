@@ -90,7 +90,8 @@ export const modeCanNarrate = (mode?: string | null) =>
   mode === "shorts" ||
   mode === "avatar" ||
   mode === "ugc" ||
-  mode === "skit";
+  mode === "skit" ||
+  mode === "twin";
 
 /** Modes where one of the premade voices can speak in place of the character's own. A lyrics video sings instead. */
 export const modeTakesPremadeVoice = (mode?: string | null) => modeCanNarrate(mode) && mode !== "lyrics";

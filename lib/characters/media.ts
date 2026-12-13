@@ -2,6 +2,7 @@
  * A character's pictures, clips, and looks, and how they are turned into what a video model sees.
  * Pure: safe in the browser, the server, and tests.
  */
+import type { TwinClipReport } from "@/lib/twin/types";
 
 export const MEDIA_KINDS = ["image", "video"] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
@@ -43,6 +44,10 @@ export interface CharacterMediaItem {
   durationSec: number | null;
   sourceMediaId: string | null;
   position: number;
+  /** Twin Video's check of a clip: pass or reject, a score, and what to fix. Null until it has run. */
+  twinCheck?: TwinClipReport | null;
+  /** pending | running | done | failed, or null when the clip was never queued for a check. */
+  twinCheckState?: string | null;
 }
 
 export interface CharacterLookItem {

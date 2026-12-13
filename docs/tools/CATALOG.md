@@ -217,6 +217,7 @@ Use when:
 Don't use when:
 - Nobody is on camera. Use make_voiceover_video.
 - The character should hold a product, like a creator's ad. Use make_ugc_video.
+- The character has verified clips of the account owner and they want their own filmed footage to say it. Use make_twin_video.
 - The photo should only guide a filmed scene. Use make_prompt_video with referenceKeys.
 
 Inputs:
@@ -239,6 +240,44 @@ Examples:
 
 ```json
 {"prompt":"Three things I learned shipping every week for a year.","format":"9:16","tier":"pro"}
+```
+
+### make_twin_video
+
+**Twin Video.** Your own filmed clips say a new script in your voice, lip-synced. Needs a clip of yourself, verified as you.
+
+Spends credits. Long-running. Needs approval at 200 credits or more.
+
+Use when:
+- They want a video of themselves saying a new script, made from their own filmed clips, so it looks like them on camera rather than an animated photo.
+- The character's clips are lip-synced by sync.so to the script in the character's own voice. The script is spoken word for word and sets the length, up to 60 seconds.
+- Pass characterId. The character must be verified for Twin Video: at least one clip that passed the check, and the owner's on-camera statement matched to it. get_character shows twin.ready and, when it isn't, twin.blocker says what is missing.
+- voiceId is a premade voice to use instead of the character's own, for this video only. Omit it to use the character's voice.
+- format can be 9:16, 1:1 or 16:9 when the clips are large enough for it. Vertical clips make 9:16 and 1:1.
+- Tiers: low is 720p, pro is 1080p, ultra is lipsync-2-pro at 1080p. Low and pro cost the same.
+- The result is one continuous take of the speaker, so apply_layout_style accepts it like a Talking Avatar video.
+
+Don't use when:
+- The character has no verified clips of the account owner. Twin Video is only for the owner's own footage. Use make_avatar_video with the character's picture instead.
+- They want a photo to speak. Use make_avatar_video.
+- They want the character to act out a scene. Use make_skit_video.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| prompt | yes | The words to say to camera, word for word. |
+| characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
+| format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
+| tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
+
+Examples:
+
+> Make a Twin Video of me saying this, vertical.
+
+```json
+{"prompt":"Three things I learned shipping every week for a year.","characterId":"8a3f2c1e-5b7d-4e9a-9c2b-1d4e6f8a0b3c","format":"9:16","tier":"pro"}
 ```
 
 ### make_ugc_video
@@ -616,25 +655,25 @@ Examples:
 
 ### apply_layout_style
 
-**Apply a layout style.** Re-edit a finished Talking Avatar or UGC video in a layout style, the way Shorts creators cut. Its own take is reused, so nothing is filmed again. Spends credits for the pictures it draws.
+**Apply a layout style.** Re-edit a finished Talking Avatar, UGC or Twin video in a layout style, the way Shorts creators cut. Its own take is reused, so nothing is filmed again. Spends credits for the pictures it draws.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 
 Use when:
-- They have a finished Talking Avatar or UGC video and want it edited like a creator's Short: split screen, punch-ins, a bubble over a screenshot, and so on.
+- They have a finished Talking Avatar, UGC or Twin video and want it edited like a creator's Short: split screen, punch-ins, a bubble over a screenshot, and so on.
 - Styles: split-presenter (picture over speaker), punch-in (close-ups and cutaways), source-reader (a post with the speaker in a bubble; needs a post), framed-post (name, headline, band, end card), screen-demo (screen in a window; needs a recording or screenshot), sketch-explainer (drawn charts on paper; any video with a voice).
 - Pass media for files they uploaded for it: role post or screenshot for pictures of a post or page, recording for a screen recording, picture for any other photo. Uploads are shown before anything is drawn, and each one lowers the price.
 - The result is a new video, linked to the original, that opens in the editor with every layer.
 
 Don't use when:
 - They want a new video. Use make_avatar_video or make_ugc_video first, then this.
-- The video is not a Talking Avatar or UGC video, and the style is not sketch-explainer. Only those videos have one take of the speaker to cut.
+- The video is not a Talking Avatar, UGC or Twin video, and the style is not sketch-explainer. Only those videos have one take of the speaker to cut.
 
 Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| videoId | yes | The finished Talking Avatar or UGC video to lay out. |
+| videoId | yes | The finished Talking Avatar, UGC or Twin video to lay out. |
 | style | yes | The layout style. |
 | media | no | Files they uploaded to show in the video. Omit when there are none. |
 | showText | no | Captions on or off. Defaults to on. |

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ClipboardEvent } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { Button } from "@/components/ui/button";
 import { VoiceUploadAgreement } from "./voice-upload-agreement";
+import { TwinClipCheck, TwinPanel } from "./twin-panel";
 import { clipDuration, extractSharpFrames, MIN_VOICE_SAMPLE_SECONDS, VOICE_SAMPLE_RATE, voiceSampleFrom } from "@/lib/characters/clip-tools";
 import { MAX_VOICE_FILES, MAX_VOICE_REQUEST_BYTES, MAX_VOICE_TOTAL_SECONDS } from "@/lib/voice/constants";
 import {
@@ -443,6 +444,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
                     </Button>
                   </div>
                 ) : null}
+                <TwinClipCheck item={item} />
                 {item.kind === "image" ? (
                   <select
                     value={item.label}
@@ -536,6 +538,8 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
           })}
         </ul>
       </div>
+
+      <TwinPanel character={character} />
 
       <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

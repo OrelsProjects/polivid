@@ -17,6 +17,7 @@ import {
   type CharacterMediaItem,
 } from "./media";
 import type { CharacterSummary } from "./types";
+import { twinClipReport, twinStatusFor } from "@/lib/twin/types";
 
 export interface ProfileInput {
   description?: unknown;
@@ -58,6 +59,8 @@ type MediaRow = {
   durationSec: number | null;
   sourceMediaId: string | null;
   position: number;
+  twinCheck?: unknown;
+  twinCheckState?: string | null;
 };
 
 type LookRow = { id: string; name: string; wardrobe: string | null; position: number };
@@ -75,6 +78,9 @@ type CharacterRow = {
   personality: string | null;
   speakingStyle: string | null;
   consentAt: Date | null;
+  twinVerifiedAt?: Date | null;
+  twinConsentState?: string | null;
+  twinConsentNote?: string | null;
   createdAt: Date;
   updatedAt: Date;
   media?: MediaRow[];
@@ -98,6 +104,7 @@ export const mediaView = (row: MediaRow): CharacterMediaItem => ({
   durationSec: row.durationSec,
   sourceMediaId: row.sourceMediaId,
   position: row.position,
+  ...(row.kind === "video" ? { twinCheck: twinClipReport(row.twinCheck), twinCheckState: row.twinCheckState ?? null } : {}),
 });
 
 export const lookView = (row: LookRow): CharacterLookItem => ({
@@ -124,6 +131,12 @@ const toView = (row: CharacterRow, seedanceKeys: ReadonlySet<string> = new Set()
   personality: row.personality,
   speakingStyle: row.speakingStyle,
   consented: Boolean(row.consentAt),
+  twin: twinStatusFor({
+    verifiedAt: row.twinVerifiedAt,
+    consentState: row.twinConsentState,
+    consentNote: row.twinConsentNote,
+    clips: (row.media ?? []).filter((item) => item.kind === "video").map((item) => ({ check: item.twinCheck, checkState: item.twinCheckState })),
+  }),
   media: (row.media ?? []).map(mediaView),
   looks: (row.looks ?? []).map(lookView),
   createdAt: row.createdAt.toISOString(),

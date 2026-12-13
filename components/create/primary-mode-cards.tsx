@@ -11,12 +11,12 @@ const PICTURES: Partial<Record<VideoModeId, string>> = {
 };
 
 /**
- * The three things PoliVid makes first: one large card each, straight to its form.
+ * The things PoliVid makes first: one large card each, straight to its form.
  * The home screen and the Create chooser both show this, so they always match the top bar.
  */
 export function PrimaryModeCards({ className }: { className?: string }) {
   return (
-    <ul className={cn("grid gap-4 sm:grid-cols-3", className)}>
+    <ul className={cn("grid gap-4 sm:grid-cols-2 lg:grid-cols-4", className)}>
       {PRIMARY_MODES.map((mode) => {
         const Icon = mode.icon;
         const picture = PICTURES[mode.id];
@@ -32,7 +32,7 @@ export function PrimaryModeCards({ className }: { className?: string }) {
                     src={picture}
                     alt=""
                     fill
-                    sizes="(min-width: 640px) 33vw, 100vw"
+                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
                     className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 ) : null}

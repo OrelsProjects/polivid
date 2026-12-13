@@ -71,6 +71,7 @@ import { cutUpload } from "./compose/clip-cut";
 import { planSwapParts, swapPartKey, swapPartTaskSeconds, swapPartUrls } from "./compose/swap-parts";
 import { WORKER_HANDOFF } from "@/lib/jobs/dispatch";
 import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "./worker-support";
+import { makeTwinVideo, TwinStopped } from "@/lib/twin/film";
 
 /** One under the images band, so skipped script and image steps stay unchecked. */
 const FILMING_PROGRESS = progressFor("images") - 1;
@@ -147,8 +148,9 @@ type OpenJob = Prisma.VideoJobGetPayload<{ include: { providerJobs: true } }>;
 const resumeLoadedJob = (job: OpenJob) => {
   const { userId } = job;
   if (runs.has(job.id)) return;
-  // A swap is not a footage model. Its own runner resumes the Kling task it already started.
-  if (readJobInput(job.input).mode === "swap") {
+  // A swap and a Twin Video are not footage models. Their own runners resume the task they already started.
+  const ownRunner = readJobInput(job.input).mode;
+  if (ownRunner === "swap" || ownRunner === "twin") {
     track(job.id, job.status === "running" ? filmRunningJob(userId, job.id) : filmQueuedJob(userId, job.id));
     return;
   }
@@ -225,6 +227,8 @@ const runJob = async (userId: string, jobId: string, input: JobInput) => {
   if (input.mode === "editor-export") return filmEditorExport(userId, jobId, input);
   if (input.mode === "edit") return composeEdit(userId, jobId, input);
   if (input.mode === "captions") return composeCaptions(userId, jobId, input);
+  // Twin Video uses sync.so, not OpenRouter, and has no demo: the request is turned down without a sync.so key.
+  if (input.mode === "twin") return filmTwin(userId, jobId, input);
   if (!hasOpenRouterKey()) return filmDemo(userId, jobId, input);
   if (input.mode === LAYOUT_JOB_MODE) return composeLayout(userId, jobId, input);
   if (input.media === "stills") return composeStills(userId, jobId, input);
@@ -592,6 +596,21 @@ const filmTalkingHead = async (userId: string, jobId: string, input: JobInput, p
   );
   const seconds = await clipSeconds(clip.bytes, speechSeconds);
   await storeClip(userId, jobId, input, seconds, clip.bytes, prepared.spoken?.trim() || prepared.prompt);
+};
+
+/**
+ * The character's own clips, lip-synced by sync.so to the script in their voice (lib/twin/film.ts).
+ * The file comes back with the voice as its sound, as one continuous take, so every layout style takes it.
+ */
+const filmTwin = async (userId: string, jobId: string, input: JobInput) => {
+  let made: Awaited<ReturnType<typeof makeTwinVideo>>;
+  try {
+    made = await makeTwinVideo(userId, jobId, input, () => isStillRunning(userId, jobId));
+  } catch (error) {
+    if (error instanceof TwinStopped) throw new FootageStopped();
+    throw error;
+  }
+  await storeClip(userId, jobId, input, Math.max(1, Math.round(made.durationSec)), made.bytes, made.script);
 };
 
 /** Whole seconds the clip runs, measured from the file. */

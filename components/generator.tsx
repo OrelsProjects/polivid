@@ -287,7 +287,17 @@ export function Generator({
   }
   /** Character swap: re-voice the speech in the character's own voice. Kling only changes the picture. */
   const [swapVoice, setSwapVoice] = useState(true);
-  const { data: savedCharacters } = useGetCharactersQuery(undefined, { skip: !swap && !skitMode });
+  /** Twin Video: the character's own verified clips say the script. Locked until the owner has verified them. */
+  const twinMode = videoMode?.id === "twin";
+  const { data: savedCharacters } = useGetCharactersQuery(undefined, { skip: !swap && !skitMode && !twinMode });
+  const twinCharacter = twinMode ? savedCharacters?.find((item) => item.id === characterId) : undefined;
+  const twinBlocker = !twinMode
+    ? null
+    : !isPresenterCharacter(characterId)
+      ? "Pick yourself: type / in the box, or use the character picker."
+      : twinCharacter?.twin?.ready
+        ? null
+        : (twinCharacter?.twin?.blocker ?? "Add a video of yourself to unlock Twin Video.");
   const swapCharacter = swap ? savedCharacters?.find((item) => item.id === characterId) : undefined;
   /**
    * Replace in video: the characters swapped in after the first, each named in the prompt with /.
@@ -335,7 +345,8 @@ export function Generator({
   const canHideText = spec.sections.has("showText");
   const resolvedTier = videoMode ? resolveModeTier(videoMode.id, tier) : null;
   // A swap always runs on Kling Motion Control, so there is no footage model to pick.
-  const usesVideoModel = !resolvedTier?.chatModel && !composed && videoMode?.engine !== "compose" && videoMode?.engine !== "swap";
+  const usesVideoModel =
+    !resolvedTier?.chatModel && !composed && videoMode?.engine !== "compose" && videoMode?.engine !== "swap" && videoMode?.engine !== "twin";
   const videoModelChoices = models.filter((id) => {
     const entry = generationModelById(id);
     if (!entry) return false;
@@ -557,6 +568,7 @@ export function Generator({
     needsVoice ||
     needsSwapCharacter ||
     Boolean(swapProblem) ||
+    Boolean(twinBlocker) ||
     needsUpgrade ||
     (songFirst && !approvedTake);
 
@@ -566,7 +578,7 @@ export function Generator({
     if (busy || !lengthValid || !promptReady) return;
     if (!videoMode?.promptOptional && !value) return;
     if (uploadMissing) return;
-    if (needsPresenter || needsVoice || needsSwapCharacter || swapProblem) return;
+    if (needsPresenter || needsVoice || needsSwapCharacter || swapProblem || twinBlocker) return;
     if (songFirst && !approvedTake) return;
 
     if (skitMode && !activeSkitPlan && !options.withoutPlan) {
@@ -1605,6 +1617,10 @@ export function Generator({
                     ? needsPresenter
                       ? "Pick a saved character. They are on camera, and their voice says the script."
                       : "This character is on camera and says the script in their voice, lip-synced."
+                    : twinMode
+                    ? twinBlocker
+                      ? twinBlocker
+                      : "Your own clips say the script in this character's voice, lip-synced."
                     : videoMode?.id === "avatar"
                     ? isPresenterCharacter(characterId)
                       ? mediaKey
@@ -1855,6 +1871,8 @@ export function Generator({
             {needsUpgrade ? "You need more credits. " : ""}
             {swapProblem
               ? swapProblem
+              : twinBlocker
+              ? twinBlocker
               : needsSwapCharacter
               ? "Pick who appears: type / in the box, or use the character picker."
               : needsVoice

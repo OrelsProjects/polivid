@@ -129,6 +129,7 @@ const MODE_CATEGORY: Record<VideoModeId, ToolCategoryId> = {
   swap: "creation",
   ugc: "marketing",
   skit: "social",
+  twin: "social",
 };
 
 const MODE_KEYWORDS: Record<VideoModeId, readonly string[]> = {
@@ -147,6 +148,7 @@ const MODE_KEYWORDS: Record<VideoModeId, readonly string[]> = {
   swap: ["swap", "replace person", "motion control", "copy moves", "dance", "performance", "video to video"],
   ugc: ["ugc", "creator", "testimonial", "review", "product", "selfie", "ad", "tiktok ad", "heygen"],
   skit: ["skit", "act out", "cartoon", "funny", "character"],
+  twin: ["twin", "my own video", "my footage", "clone", "lip sync", "re-voice", "new script", "myself", "talking head"],
 };
 
 const FEATURED_MODES: readonly VideoModeId[] = ["prompt", "voiceover", "shorts"];

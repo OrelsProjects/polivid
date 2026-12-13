@@ -242,6 +242,7 @@ export const makeTools = [
     avoidWhen: [
       "Nobody is on camera. Use make_voiceover_video.",
       "The character should hold a product, like a creator's ad. Use make_ugc_video.",
+      "The character has verified clips of the account owner and they want their own filmed footage to say it. Use make_twin_video.",
       "The photo should only guide a filmed scene. Use make_prompt_video with referenceKeys.",
     ],
     inputSchema: z.object({
@@ -260,6 +261,43 @@ export const makeTools = [
       {
         request: "Have Orel say this to camera as a vertical video.",
         input: { prompt: "Three things I learned shipping every week for a year.", format: "9:16", tier: "pro" },
+      },
+    ],
+  }),
+  defineModeTool({
+    modeId: "twin",
+    name: "make_twin_video",
+    whenToUse: [
+      "They want a video of themselves saying a new script, made from their own filmed clips, so it looks like them on camera rather than an animated photo.",
+      "The character's clips are lip-synced by sync.so to the script in the character's own voice. The script is spoken word for word and sets the length, up to 60 seconds.",
+      "Pass characterId. The character must be verified for Twin Video: at least one clip that passed the check, and the owner's on-camera statement matched to it. get_character shows twin.ready and, when it isn't, twin.blocker says what is missing.",
+      "voiceId is a premade voice to use instead of the character's own, for this video only. Omit it to use the character's voice.",
+      "format can be 9:16, 1:1 or 16:9 when the clips are large enough for it. Vertical clips make 9:16 and 1:1.",
+      "Tiers: low is 720p, pro is 1080p, ultra is lipsync-2-pro at 1080p. Low and pro cost the same.",
+      "The result is one continuous take of the speaker, so apply_layout_style accepts it like a Talking Avatar video.",
+    ],
+    avoidWhen: [
+      "The character has no verified clips of the account owner. Twin Video is only for the owner's own footage. Use make_avatar_video with the character's picture instead.",
+      "They want a photo to speak. Use make_avatar_video.",
+      "They want the character to act out a scene. Use make_skit_video.",
+    ],
+    inputSchema: z.object({
+      prompt: promptField("The words to say to camera, word for word."),
+      characterId: characterField(),
+      voiceId: premadeVoiceField(),
+      format: formatField(),
+      tier: tierField(),
+    }),
+    approvalDetail: videoApprovalDetail("twin"),
+    examples: [
+      {
+        request: "Make a Twin Video of me saying this, vertical.",
+        input: {
+          prompt: "Three things I learned shipping every week for a year.",
+          characterId: "8a3f2c1e-5b7d-4e9a-9c2b-1d4e6f8a0b3c",
+          format: "9:16",
+          tier: "pro",
+        },
       },
     ],
   }),
@@ -689,19 +727,19 @@ export const layoutTools = [
     title: "Apply a layout style",
     category: "make",
     summary:
-      "Re-edit a finished Talking Avatar or UGC video in a layout style, the way Shorts creators cut. Its own take is reused, so nothing is filmed again. Spends credits for the pictures it draws.",
+      "Re-edit a finished Talking Avatar, UGC or Twin video in a layout style, the way Shorts creators cut. Its own take is reused, so nothing is filmed again. Spends credits for the pictures it draws.",
     whenToUse: [
-      "They have a finished Talking Avatar or UGC video and want it edited like a creator's Short: split screen, punch-ins, a bubble over a screenshot, and so on.",
+      "They have a finished Talking Avatar, UGC or Twin video and want it edited like a creator's Short: split screen, punch-ins, a bubble over a screenshot, and so on.",
       "Styles: split-presenter (picture over speaker), punch-in (close-ups and cutaways), source-reader (a post with the speaker in a bubble; needs a post), framed-post (name, headline, band, end card), screen-demo (screen in a window; needs a recording or screenshot), sketch-explainer (drawn charts on paper; any video with a voice).",
       "Pass media for files they uploaded for it: role post or screenshot for pictures of a post or page, recording for a screen recording, picture for any other photo. Uploads are shown before anything is drawn, and each one lowers the price.",
       "The result is a new video, linked to the original, that opens in the editor with every layer.",
     ],
     avoidWhen: [
       "They want a new video. Use make_avatar_video or make_ugc_video first, then this.",
-      "The video is not a Talking Avatar or UGC video, and the style is not sketch-explainer. Only those videos have one take of the speaker to cut.",
+      "The video is not a Talking Avatar, UGC or Twin video, and the style is not sketch-explainer. Only those videos have one take of the speaker to cut.",
     ],
     inputSchema: z.object({
-      videoId: z.string().trim().uuid().describe("The finished Talking Avatar or UGC video to lay out."),
+      videoId: z.string().trim().uuid().describe("The finished Talking Avatar, UGC or Twin video to lay out."),
       style: z.enum(LAYOUT_STYLE_IDS).describe("The layout style."),
       media: z
         .array(

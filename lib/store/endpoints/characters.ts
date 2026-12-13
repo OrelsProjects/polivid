@@ -161,6 +161,23 @@ export const charactersApi = api.injectEndpoints({
       transformResponse: characterOf,
       onQueryStarted: patchCharacter(),
     }),
+    /** Queues the Twin Video check for clips added before there was one. */
+    checkTwinClips: build.mutation<CharacterSummary, string>({
+      query: (id) => ({ url: `characters/${id}/twin-check`, method: "POST" }),
+      transformResponse: characterOf,
+      onQueryStarted: patchCharacter(),
+    }),
+    /** Sends the statement recorded on camera. Its face is matched to the clips in the background. */
+    submitTwinStatement: build.mutation<CharacterSummary, { id: string; key: string }>({
+      query: ({ id, key }) => ({ url: `characters/${id}/twin-statement`, method: "POST", body: { key } }),
+      transformResponse: characterOf,
+      onQueryStarted: patchCharacter(),
+    }),
+    withdrawTwinStatement: build.mutation<CharacterSummary, string>({
+      query: (id) => ({ url: `characters/${id}/twin-statement`, method: "DELETE" }),
+      transformResponse: characterOf,
+      onQueryStarted: patchCharacter(),
+    }),
     designVoices: build.mutation<VoicePreview[], string>({
       query: (description) => ({ url: "characters/voice-previews", method: "POST", body: { description } }),
       transformResponse: (body: { previews?: VoicePreview[] }) => body.previews ?? [],
@@ -186,4 +203,7 @@ export const {
   useUpdateCharacterLookMutation,
   useRemoveCharacterLookMutation,
   useVoiceFromClipMutation,
+  useCheckTwinClipsMutation,
+  useSubmitTwinStatementMutation,
+  useWithdrawTwinStatementMutation,
 } = charactersApi;

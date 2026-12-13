@@ -50,6 +50,12 @@ export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null): F
     // The video sets the moves, shape, and length. Only who appears and the quality are asked.
     sections.add("character");
     sections.add("tier");
+  } else if (mode?.engine === "twin") {
+    // The character's own clips are the picture and the script is said word for word over them, so
+    // only who, which voice, the shape and the quality are asked. No look, no model, no direction.
+    sections.add("format");
+    sections.add("tier");
+    sections.add("character");
   } else if (isDirectMode(mode?.id)) {
     // The prompt is sent as typed. Only what the model itself needs is asked: shape, length, and which model.
     sections.add("format");

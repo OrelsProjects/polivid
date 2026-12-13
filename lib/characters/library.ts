@@ -15,6 +15,7 @@ import {
   type MediaLabel,
 } from "./media";
 import { getCharacterView, profileData, releaseVoice, type ProfileInput } from "./store";
+import { kickTwinChecks } from "@/lib/jobs/dispatch";
 
 /** Problems the person or the agent can fix. Routes turn these into 400s. */
 export class CharacterLibraryError extends Error {}
@@ -61,6 +62,7 @@ export const addCharacterMedia = async (userId: string, characterId: string, ite
     durationSec: number | null;
     sourceMediaId: string | null;
     position: number;
+    twinCheckState: string | null;
   }[] = [];
   for (const item of items) {
     const key = typeof item.key === "string" ? item.key.trim() : "";
@@ -92,9 +94,12 @@ export const addCharacterMedia = async (userId: string, characterId: string, ite
       durationSec: kind === "video" ? durationSec : null,
       sourceMediaId,
       position: ++position,
+      // Every clip is checked for Twin Video in the background.
+      twinCheckState: kind === "video" ? "pending" : null,
     });
   }
   if (rows.length > 0) await db.characterMedia.createMany({ data: rows });
+  if (rows.some((row) => row.kind === "video")) kickTwinChecks();
   return getCharacterView(userId, characterId);
 };
 
@@ -231,5 +236,44 @@ export const voiceFromClipAudio = async (
   if (character.providerVoiceId && character.providerVoiceId !== providerVoiceId) {
     await releaseVoice(character.providerVoiceId);
   }
+  return getCharacterView(userId, characterId);
+};
+
+/**
+ * Queues the Twin Video check for this character's clips that were never checked, or were checked by
+ * an older version of it. Added clips are queued on their own; this is for clips from before.
+ */
+export const checkTwinClips = async (userId: string, characterId: string) => {
+  await owned(userId, characterId);
+  const { recheckOutdatedClips } = await import("@/lib/twin/checks");
+  if ((await recheckOutdatedClips(characterId)) > 0) kickTwinChecks();
+  return getCharacterView(userId, characterId);
+};
+
+/**
+ * Saves the on-camera statement the owner recorded to confirm the clips are them, and queues the
+ * face match. Until it passes, Twin Video stays locked for this character.
+ */
+export const submitTwinStatement = async (userId: string, characterId: string, key: unknown) => {
+  await owned(userId, characterId);
+  const upload = typeof key === "string" ? key.trim() : "";
+  if (!upload || !isOwnedUploadKey(userId, upload) || !isVideoKey(upload)) {
+    throw new CharacterLibraryError("Record the statement on camera first.");
+  }
+  await db.character.update({
+    where: { id: characterId },
+    data: { twinConsentKey: upload, twinConsentState: "pending", twinConsentNote: null, twinConsentAt: new Date(), twinVerifiedAt: null, twinFace: [] },
+  });
+  kickTwinChecks();
+  return getCharacterView(userId, characterId);
+};
+
+/** Withdraws the statement. Twin Video locks again until a new one is recorded. */
+export const withdrawTwinStatement = async (userId: string, characterId: string) => {
+  await owned(userId, characterId);
+  await db.character.update({
+    where: { id: characterId },
+    data: { twinConsentKey: null, twinConsentState: null, twinConsentNote: null, twinConsentAt: null, twinVerifiedAt: null, twinFace: [] },
+  });
   return getCharacterView(userId, characterId);
 };

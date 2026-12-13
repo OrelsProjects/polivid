@@ -46,6 +46,17 @@ export const kickVideoJobIfFree = (userId: string, jobId: string) => {
     });
 };
 
+/**
+ * Runs waiting Twin Video clip and statement checks in this process. With a separate worker, the
+ * worker picks them up on its own.
+ */
+export const kickTwinChecks = () => {
+  if (!runsJobsHere()) return;
+  void import("@/lib/twin/checks")
+    .then(({ runTwinChecks }) => runTwinChecks())
+    .catch((error) => console.error("Could not run the Twin Video checks", error));
+};
+
 /** Picks up this person's open videos in this process, unless a separate worker makes videos. */
 export const kickOpenVideos = (userId: string) => {
   if (!runsJobsHere()) return;

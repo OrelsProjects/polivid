@@ -82,15 +82,21 @@ export interface GenerationModel {
   talkingHead?: boolean;
 }
 
-/** Modes that put a picture on camera speaking a voice track, filmed by a talking-head model. */
-export const TALKING_HEAD_MODE_IDS = ["avatar", "ugc"] as const;
+/**
+ * Modes that put one speaker on camera saying a voice track, as one continuous take. Avatar and UGC
+ * film a picture with a talking-head model; Twin lip-syncs the character's own clips with sync.so.
+ */
+export const TALKING_HEAD_MODE_IDS = ["avatar", "ugc", "twin"] as const;
 
 export const isTalkingHeadMode = (mode?: string | null) =>
   Boolean(mode) && (TALKING_HEAD_MODE_IDS as readonly string[]).includes(mode as string);
 
-/** Talking-head models film only talking-head modes, and those modes film with nothing else. */
+/**
+ * Talking-head models film only talking-head modes, and those modes film with nothing else.
+ * Twin Video is lip-synced by sync.so, so no model on this list films it.
+ */
 export const modelFitsMode = (model: GenerationModel, mode?: string | null) =>
-  isTalkingHeadMode(mode) === (model.talkingHead === true);
+  mode !== "twin" && isTalkingHeadMode(mode) === (model.talkingHead === true);
 
 export const GENERATION_MODELS: readonly GenerationModel[] = [
   {

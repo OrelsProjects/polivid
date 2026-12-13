@@ -29,6 +29,26 @@ if ! command -v node >/dev/null || [[ "$(node -v)" != v24* ]]; then
   apt-get install -y nodejs
 fi
 
+# Twin Video's clip check finds and matches faces with OpenCV (YuNet and SFace) in its own Python.
+# The models are pinned by hash in lib/twin/clip-check.ts and downloaded here once.
+log "Installing the face check"
+apt-get install -y python3-venv
+if [[ ! -x /opt/polivid/py/bin/python ]]; then
+  mkdir -p /opt/polivid
+  python3 -m venv /opt/polivid/py
+fi
+/opt/polivid/py/bin/pip install --quiet --upgrade "opencv-python-headless==4.10.0.84" "numpy<3"
+mkdir -p /opt/polivid/models
+fetch_model() {
+  local file="$1" url="$2" sha="$3"
+  if [[ -f "/opt/polivid/models/$file" ]] && echo "$sha  /opt/polivid/models/$file" | sha256sum -c --status; then return; fi
+  curl -fsSL -o "/opt/polivid/models/$file.part" "$url"
+  echo "$sha  /opt/polivid/models/$file.part" | sha256sum -c --status
+  mv "/opt/polivid/models/$file.part" "/opt/polivid/models/$file"
+}
+fetch_model yunet.onnx https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx 8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4
+fetch_model sface.onnx https://github.com/opencv/opencv_zoo/raw/main/models/face_recognition_sface/face_recognition_sface_2021dec.onnx 0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79
+
 if ! command -v aws >/dev/null; then
   log "Installing the AWS CLI"
   snap install aws-cli --classic

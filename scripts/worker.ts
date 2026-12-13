@@ -68,6 +68,13 @@ const main = async () => {
   }, PRODUCTION_TICK_MS);
   webhookTimer.unref();
 
+  // Twin Video clip and statement checks, one at a time.
+  const { runTwinChecks } = await import("@/lib/twin/checks");
+  const twinTimer = setInterval(() => {
+    if (!stopping) void runTwinChecks().catch((error) => console.error("Twin Video checks failed", error));
+  }, POLL_MS);
+  twinTimer.unref();
+
   let lastStatus = 0;
   while (!stopping) {
     try {

@@ -81,6 +81,11 @@ import { kickVideoJob } from "@/lib/jobs/dispatch";
 import { clipRangesProblem, keepsEverything, keptSeconds, type ClipRange } from "@/lib/video/clip-edit";
 import { isSeedanceModel, type SeedanceFix } from "@/lib/video/seedance-guard";
 import { seedanceProblem } from "@/lib/video/seedance-check";
+import { clipsForFormat, loadTwinCharacter } from "@/lib/twin/character";
+import { twinTier } from "@/lib/twin/pricing";
+import { hasSyncKey } from "@/lib/twin/sync";
+import { TWIN_MAX_SECONDS } from "@/lib/twin/types";
+import { hasS3Config } from "@/lib/storage/s3";
 
 export { CreateVideoSchema, type CreateVideoInput } from "@/lib/video/create-schema";
 
@@ -139,6 +144,18 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
 
   if (resolved?.mode.id === "captions") {
     return queueCaptions(userId, { key: mediaKey ?? "", tool: tool?.slug });
+  }
+
+  if (resolved?.mode.id === "twin") {
+    return queueTwin(userId, {
+      prompt,
+      tier: resolved.tier,
+      format: parsed.data.format,
+      characterId: parsed.data.characterId,
+      voiceId: parsed.data.voiceId,
+      showText: parsed.data.showText,
+      tool: tool?.slug,
+    });
   }
 
   if (resolved?.mode.id === "swap") {
@@ -796,6 +813,70 @@ const queueSwap = async (
     if (error instanceof InsufficientCreditsError) throw error;
     console.error("Could not start the character swap", error);
     throw new CreateVideoError("Couldn't start the character swap. Try again.", 500);
+  }
+};
+
+/**
+ * Twin Video: the character's own verified clips say the script in their voice. Every check that can
+ * fail is made here, before credits are held: the server is set up, the character is verified as the
+ * owner, the clips fit the shape, there is a voice, and the script fits sync.so's length limit.
+ */
+const queueTwin = async (
+  userId: string,
+  input: {
+    prompt: string;
+    tier: "low" | "pro" | "ultra";
+    format: VideoFormat;
+    characterId: string | undefined;
+    voiceId: string | undefined;
+    showText: boolean | undefined;
+    tool: string | undefined;
+  },
+) => {
+  if (!hasSyncKey()) throw new CreateVideoError("Twin Video isn't set up on this server yet.", 400);
+  if (!hasS3Config()) throw new CreateVideoError("Twin Video needs file storage (S3) on this server, so the lip-sync service can read the footage.", 400);
+  if (!input.characterId || input.characterId === OFF_VOICE_ID || input.characterId === STUDIO_VOICE_ID) {
+    throw new CreateVideoError("Pick the character whose clips to use.", 400);
+  }
+  const twin = await loadTwinCharacter(userId, input.characterId);
+  if (!twin) throw new CreateVideoError("That character was not found.", 404);
+  if (!twin.status.ready) throw new CreateVideoError(twin.status.blocker ?? "This character can't make a Twin Video yet.", 400);
+  const fit = clipsForFormat(twin.usable, input.format, input.tier);
+  if (fit.problem) throw new CreateVideoError(fit.problem, 400);
+  const premadeVoice = premadeVoiceById(input.voiceId);
+  if (input.voiceId && !premadeVoice) throw new CreateVideoError("That voice isn't available. Pick another one.", 400);
+  if (!premadeVoice && !twin.character.providerVoiceId) {
+    throw new CreateVideoError("This character has no voice yet. Record or clone it on the Characters page, or pick a premade voice.", 400);
+  }
+  const size = scriptSize(input.prompt);
+  if (size.words === 0) throw new CreateVideoError("Write the words to say. Notes in brackets are not read aloud.", 400);
+  if (size.seconds > TWIN_MAX_SECONDS) {
+    throw new CreateVideoError(`That script takes about ${size.seconds} seconds to say. Twin Video goes up to ${TWIN_MAX_SECONDS}. Shorten it.`, 400);
+  }
+  const length = Math.max(MIN_VIDEO_LENGTH, size.seconds);
+  const tier = twinTier(input.tier);
+  try {
+    const credits = videoJobCredits({ demo: false, mode: "twin", length, tier: input.tier });
+    const job = await createQueuedVideoJob(userId, {
+      prompt: input.prompt,
+      format: input.format,
+      length,
+      model: tier.slug,
+      mode: "twin",
+      tool: input.tool,
+      tier: input.tier,
+      resolution: tier.resolution,
+      characterId: twin.character.id,
+      voiceId: premadeVoice?.id,
+      showText: input.showText,
+      creditsHeld: credits,
+    });
+    kickVideoJob(userId, job.id, "Twin Video stopped");
+    return { jobId: job.id, credits };
+  } catch (error) {
+    if (error instanceof InsufficientCreditsError) throw error;
+    console.error("Could not start the Twin Video", error);
+    throw new CreateVideoError("Couldn't start the Twin Video. Try again.", 500);
   }
 };
 

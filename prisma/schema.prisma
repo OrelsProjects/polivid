@@ -475,6 +475,17 @@ model Character {
   speakingStyle    String?
   /// When the owner confirmed the person in the pictures is them, or agreed to be shown.
   consentAt        DateTime?
+  /// Twin Video: the on-camera statement the owner recorded to confirm the clips are them (an upload key).
+  twinConsentKey   String?
+  /// pending | running | verified | rejected
+  twinConsentState String?
+  /// Why the statement was turned down.
+  twinConsentNote  String?
+  twinConsentAt    DateTime?
+  /// When the statement's face matched the character's clips. Twin Video needs this.
+  twinVerifiedAt   DateTime?
+  /// The face in the statement (SFace embedding), so clips added later are matched to it.
+  twinFace         Float[]
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   media            CharacterMedia[]
@@ -486,24 +497,30 @@ model Character {
 
 /// A picture or short clip of a character. The character's imageKey is the main picture.
 model CharacterMedia {
-  id            String         @id @default(uuid())
-  characterId   String
-  character     Character      @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  id             String         @id @default(uuid())
+  characterId    String
+  character      Character      @relation(fields: [characterId], references: [id], onDelete: Cascade)
   /// image or video
-  kind          String
-  key           String
+  kind           String
+  key            String
   /// face, profile, full_body, expression, outfit, or other
-  label         String         @default("other")
-  lookId        String?
-  look          CharacterLook? @relation(fields: [lookId], references: [id], onDelete: SetNull)
-  caption       String?
-  durationSec   Float?
+  label          String         @default("other")
+  lookId         String?
+  look           CharacterLook? @relation(fields: [lookId], references: [id], onDelete: SetNull)
+  caption        String?
+  durationSec    Float?
   /// The clip a picture was pulled from.
-  sourceMediaId String?
-  position      Int            @default(0)
-  createdAt     DateTime       @default(now())
+  sourceMediaId  String?
+  position       Int            @default(0)
+  /// Twin Video clip check (lib/twin/types.ts TwinClipCheck), with the face embedding.
+  twinCheck      Json?
+  /// pending | running | done | failed. Null for pictures.
+  twinCheckState String?
+  twinCheckAt    DateTime?
+  createdAt      DateTime       @default(now())
 
   @@index([characterId, position])
+  @@index([twinCheckState])
   @@map("character_media")
 }
 

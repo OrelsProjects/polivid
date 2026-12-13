@@ -108,7 +108,7 @@ export const quoteLayoutStyle = async (userId: string, videoId: string, raw: unk
 };
 
 /**
- * Applies a layout style to a finished avatar or UGC video. The video's own take is reused, so
+ * Applies a layout style to a finished avatar, UGC or Twin video. The video's own take is reused, so
  * nothing is filmed again. The result is a new video, with its own edit, linked to the original.
  */
 export const queueLayoutStyle = async (userId: string, videoId: string, raw: unknown) => {
@@ -117,7 +117,7 @@ export const queueLayoutStyle = async (userId: string, videoId: string, raw: unk
   const style = layoutStyleById(parsed.data.style)!;
   const { video, input } = await loadSource(userId, videoId);
   if (style.avatar && !isTalkingHeadMode(input?.mode)) {
-    throw new LayoutRequestError("Layout styles work on Talking Avatar and UGC videos, which have one take of the speaker.", 400);
+    throw new LayoutRequestError("Layout styles work on Talking Avatar, UGC and Twin videos, which have one take of the speaker.", 400);
   }
   const media = checkLayoutMedia(userId, parsed.data.media);
   assertStyleNeeds(style, media);

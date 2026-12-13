@@ -1,5 +1,6 @@
 import {
   Captions,
+  ScanFace,
   Clapperboard,
   Image,
   Mic,
@@ -28,6 +29,8 @@ import {
 } from "./models";
 import type { VisualMedia } from "./stills";
 import { MAX_SWAP_SECONDS, SWAP_DEFAULT_PROMPT, SWAP_USD_PER_SECOND } from "./swap";
+import { TWIN_TIERS } from "@/lib/twin/pricing";
+import { TWIN_MAX_SECONDS } from "@/lib/twin/types";
 
 export { SWAP_DEFAULT_PROMPT } from "./swap";
 
@@ -50,14 +53,16 @@ export const VIDEO_MODE_IDS = [
   "swap",
   "ugc",
   "skit",
+  "twin",
 ] as const;
 export type VideoModeId = (typeof VIDEO_MODE_IDS)[number];
 
 /**
  * `compose` modes film nothing: they cut, caption, or assemble what the person already has.
  * `swap` puts a character into an uploaded video with one Motion Control call.
+ * `twin` lip-syncs the character's own clips to a new script with sync.so.
  */
-export type ModeEngine = "video" | "motion" | "compose" | "swap";
+export type ModeEngine = "video" | "motion" | "compose" | "swap" | "twin";
 export type ModeUpload = "none" | "image" | "audio" | "video" | "media";
 
 export interface ModeTier {
@@ -152,6 +157,19 @@ const swapTier = (resolution: "720p" | "1080p", strength: string): ModeTier => (
   strength,
   fixed: { name: "Kling 3.0", usdPerSecond: SWAP_USD_PER_SECOND[resolution], maxLength: MAX_SWAP_SECONDS.video },
 });
+
+/** sync.so is not a footage model, so each tier is a fixed price by the second, like a swap. */
+const twinModeTier = (tier: VideoTier): ModeTier => ({
+  resolution: TWIN_TIERS[tier].resolution,
+  strength: TWIN_TIERS[tier].strength,
+  fixed: { name: TWIN_TIERS[tier].name, usdPerSecond: TWIN_TIERS[tier].usdPerSecond, maxLength: TWIN_MAX_SECONDS },
+});
+
+const TWIN_MODE_TIERS: Record<VideoTier, ModeTier> = {
+  low: twinModeTier("low"),
+  pro: twinModeTier("pro"),
+  ultra: twinModeTier("ultra"),
+};
 
 const SWAP_TIERS: Record<VideoTier, ModeTier> = {
   low: swapTier("720p", "720p, the cheapest swap."),
@@ -253,6 +271,19 @@ export const VIDEO_MODES: readonly VideoMode[] = [
     uploadOptional: true,
     placeholder: "Paste the words to say to camera. They are spoken exactly as written.",
     tiers: AVATAR_TIERS,
+  },
+  {
+    id: "twin",
+    title: "Twin Video",
+    description: "Your own filmed clips say a new script in your voice, lip-synced. Needs a clip of yourself, verified as you.",
+    icon: ScanFace,
+    tint: "from-sky-200 to-amber-50",
+    status: "live",
+    phase: 4,
+    engine: "twin",
+    upload: "none",
+    placeholder: "Paste the words to say to camera. They are spoken exactly as written, over your own footage.",
+    tiers: TWIN_MODE_TIERS,
   },
   {
     id: "ugc",
@@ -408,7 +439,7 @@ export const videoModeById = (id: string) => VIDEO_MODES.find((mode) => mode.id 
  * screen, the Create chooser and the starting-point bar all read this list, in this order, so they
  * cannot drift apart. Every other mode still works and is reached through More tools.
  */
-export const PRIMARY_MODE_IDS = ["ugc", "avatar", "skit"] as const satisfies readonly VideoModeId[];
+export const PRIMARY_MODE_IDS = ["ugc", "avatar", "twin", "skit"] as const satisfies readonly VideoModeId[];
 
 export const isPrimaryMode = (id: string | null | undefined) =>
   (PRIMARY_MODE_IDS as readonly string[]).includes(id ?? "");
@@ -463,8 +494,8 @@ export const resolveModeTier = (modeId: string, tier: string): ResolvedModeTier 
   }
   if (!mode.tiers) return null;
   const mapping = mode.tiers[tier];
-  // Motion Control is not a footage model, so the tier only sets the resolution.
-  if (mode.engine === "swap") return { mode, tier, mapping, model: null, resolution: mapping.resolution };
+  // Motion Control and sync.so are not footage models, so the tier only sets the resolution.
+  if (mode.engine === "swap" || mode.engine === "twin") return { mode, tier, mapping, model: null, resolution: mapping.resolution };
   const model = mapping.model ? generationModelById(mapping.model) : null;
   if (!model && !mapping.chatModel) return null;
   const resolution =

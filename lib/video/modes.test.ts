@@ -11,10 +11,10 @@ import {
   VIDEO_TIERS,
 } from "./modes";
 
-test("the primary modes are UGC, talking avatar and skit, in that order, and all are live", () => {
+test("the primary modes are UGC, talking avatar, twin and skit, in that order, and all are live", () => {
   assert.deepEqual(
     PRIMARY_MODES.map((mode) => mode.id),
-    ["ugc", "avatar", "skit"],
+    ["ugc", "avatar", "twin", "skit"],
   );
   for (const mode of PRIMARY_MODES) assert.equal(mode.status, "live", mode.id);
   assert.equal(isPrimaryMode("skit"), true);

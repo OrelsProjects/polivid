@@ -1,4 +1,5 @@
 import type { CharacterLookItem, CharacterMediaItem } from "./media";
+import type { TwinStatus } from "@/lib/twin/types";
 
 export interface CharacterSummary {
   id: string;
@@ -20,6 +21,8 @@ export interface CharacterSummary {
   speakingStyle: string | null;
   /** The owner confirmed the person shown is them, or agreed to be shown. */
   consented: boolean;
+  /** Whether this character can make a Twin Video from its own clips, and why not. */
+  twin?: TwinStatus;
   media: CharacterMediaItem[];
   looks: CharacterLookItem[];
   createdAt: string;
