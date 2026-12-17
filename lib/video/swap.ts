@@ -3,7 +3,7 @@ import { nameAsPicture } from "@/lib/characters/slash";
 
 /**
  * Character swap puts a saved character into a video the person uploads, two ways:
- * - `replace` edits the video itself with Kling 3.0 Omni. The scene, the other people,
+ * - `replace` edits the video itself with Kling 3.0 Omni, or Kling 4.0 when picked. The scene, the other people,
  *   and the sound stay. Only what the prompt names is replaced with the character.
  * - `moves` uses Kling 3.0 Motion Control. The character performs the video's moves
  *   in a new clip built around the character's picture. The scene is not kept.
@@ -28,6 +28,18 @@ export const SWAP_METHOD_LABELS: Record<SwapMethod, { title: string; detail: str
   },
 };
 
+/** The Kling version that edits the video. Only Replace has a choice: Motion Control has no 4.0. */
+export const SWAP_ENGINES = ["kling-3.0", "kling-4.0"] as const;
+export type SwapEngine = (typeof SWAP_ENGINES)[number];
+export const DEFAULT_SWAP_ENGINE: SwapEngine = "kling-3.0";
+
+export const isSwapEngine = (value: unknown): value is SwapEngine =>
+  typeof value === "string" && (SWAP_ENGINES as readonly string[]).includes(value);
+
+/** The engine a swap really runs on. Copying the moves is always Kling 3.0. */
+export const swapEngineFor = (method: SwapMethod, engine?: SwapEngine): SwapEngine =>
+  method === "replace" ? (engine ?? DEFAULT_SWAP_ENGINE) : "kling-3.0";
+
 /**
  * Kling 3.0 Omni takes up to four pictures next to the video it edits, so Replace can swap in that many
  * characters at once. Motion Control takes one picture, so Copy the moves takes one character.
@@ -41,8 +53,16 @@ export const SWAP_LABEL = "Kling 3.0 Motion Control";
 export const SWAP_EDIT_MODEL = "kling-3.0-omni-edit";
 export const SWAP_EDIT_LABEL = "Kling 3.0 Omni video edit";
 
-export const swapModelFor = (method: SwapMethod) => (method === "replace" ? SWAP_EDIT_MODEL : SWAP_MODEL);
-export const swapMethodForModel = (model: string): SwapMethod => (model === SWAP_EDIT_MODEL ? "replace" : "moves");
+export const SWAP_EDIT_4_MODEL = "kling-4.0-omni-edit";
+export const SWAP_EDIT_4_LABEL = "Kling 4.0 video edit";
+
+export const swapModelFor = (method: SwapMethod, engine?: SwapEngine) => {
+  if (method === "moves") return SWAP_MODEL;
+  return swapEngineFor(method, engine) === "kling-4.0" ? SWAP_EDIT_4_MODEL : SWAP_EDIT_MODEL;
+};
+export const swapMethodForModel = (model: string): SwapMethod =>
+  model === SWAP_EDIT_MODEL || model === SWAP_EDIT_4_MODEL ? "replace" : "moves";
+export const swapEngineForModel = (model: string): SwapEngine => (model === SWAP_EDIT_4_MODEL ? "kling-4.0" : "kling-3.0");
 
 /**
  * Copy the moves only. `video` follows the performance video's framing and runs up to 30 seconds.
@@ -123,14 +143,25 @@ export const SWAP_PROMPT_LIMIT = 2500;
 /** Kling 3.0 Motion Control and Omni with a video both cost this, on the Advanced package. */
 export const SWAP_USD_PER_SECOND: Record<string, number> = { "720p": 0.126, "1080p": 0.168 };
 
+/**
+ * Kling 4.0 with a video bills the seconds that go in as well as the seconds that come out, so each second
+ * of a swap is two at its with-video rate: 0.6 units at 720p and 0.9 at 1080p, at $0.157 a unit.
+ */
+export const SWAP_4_USD_PER_SECOND: Record<string, number> = { "720p": 0.1884, "1080p": 0.2826 };
+
+export const swapUsdPerSecond = (engine: SwapEngine, resolution?: string) => {
+  const prices = engine === "kling-4.0" ? SWAP_4_USD_PER_SECOND : SWAP_USD_PER_SECOND;
+  return prices[resolution ?? ""] ?? prices["720p"]!;
+};
+
 /** Ultra makes 1080p. Low and pro make 720p. */
 export const swapResolutionFor = (tier?: string) => (tier === "ultra" ? "1080p" : "720p");
 
 /** Whole seconds billed for a video of this length. */
 export const swapSeconds = (sourceSeconds: number) => Math.ceil(Math.max(0, sourceSeconds));
 
-export const swapCredits = (sourceSeconds: number, resolution?: string) =>
-  jobCreditsFromUsd(swapSeconds(sourceSeconds) * (SWAP_USD_PER_SECOND[resolution ?? ""] ?? SWAP_USD_PER_SECOND["720p"]));
+export const swapCredits = (sourceSeconds: number, resolution?: string, engine: SwapEngine = DEFAULT_SWAP_ENGINE) =>
+  jobCreditsFromUsd(swapSeconds(sourceSeconds) * swapUsdPerSecond(engine, resolution));
 
 /** Why this video can't be used, or null when it can. A long one is swapped in parts, so only the total is capped. */
 export const swapLengthProblem = (sourceSeconds: number) => {

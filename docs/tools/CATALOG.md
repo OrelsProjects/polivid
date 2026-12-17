@@ -569,6 +569,7 @@ Use when:
 - They want their character in a video they uploaded. mediaKey is that video; omit it to use the attached one, but pass it when known so the price shows before approval.
 - method replace (default) edits their video and keeps everything else. The prompt says what to replace, naming the character: 'Replace the monkey with Greg'.
 - method moves makes a new clip of the character doing the video's moves. The scene is not kept.
+- Pass swapModel kling-4.0 only if they ask for it; it costs at least half more. Kling 4.5 can't swap.
 - Pass characterId (and characterLookId), or one picture key in referenceKeys for someone not saved.
 - To swap in several saved characters at once (replace only, up to 4), pass cast and name each one in the prompt: 'Replace the monkey with Greg and the man with Dana'. With several, the video keeps its own voices.
 - Lengths: 3 to 10 seconds for now. For a longer video, pass keep with the parts to use (they are joined in order); ask the person which part they want if it isn't clear. The price follows the seconds used. Its sound is kept unless keepSound is false.
@@ -588,6 +589,7 @@ Inputs:
 | cast | no | replace only: every saved character to swap in, up to 4, each named in the prompt. Takes the place of characterId. |
 | referenceKeys | no | One picture key of who should appear, when they are not a saved character. |
 | method | no | replace edits their video and swaps in the character (15s per part). moves makes a new clip of the character doing the video's moves (30s per part). Longer videos are done in parts and joined. Defaults to replace. |
+| swapModel | no | replace only: the Kling version that edits the video. moves always runs on Kling 3.0. Defaults to kling-3.0. |
 | prompt | no | For replace: what to replace, naming the character, e.g. 'Replace the monkey with Greg'. Empty replaces the main person. For moves: optional wardrobe or style notes. |
 | orientation | no | moves only. video follows the video's framing, 30s per part. image keeps the picture's framing, 10s per part. Defaults to video. |
 | keep | no | Parts of the video to use, in seconds, in order and not overlapping, e.g. [{"start": 2, "end": 9}]. They are joined into one clip. Use it to cut a longer video down: together they must be 3 to 10 seconds. Leave it out to use the whole video. |

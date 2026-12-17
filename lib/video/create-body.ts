@@ -16,7 +16,7 @@ import {
 import type { VideoFormat } from "./schema";
 import type { AttachmentAssignment, PromptBrief } from "./shot-plan";
 import type { VisualMedia } from "./stills";
-import type { SwapMethod } from "./swap";
+import type { SwapEngine, SwapMethod } from "./swap";
 import type { z } from "zod";
 
 export type CreateVideoBody = z.input<typeof CreateVideoSchema>;
@@ -58,6 +58,8 @@ export interface CreateFormValues {
   opValue?: string;
   /** Character swap: replace someone in the video, or copy its moves. */
   swapMethod?: SwapMethod;
+  /** Character swap, replacing in the video: the Kling version that edits it. */
+  swapModel?: SwapEngine;
   /** Character swap: re-voice the speech in the character's voice. Left out means yes. */
   characterVoice?: boolean;
   /** The parts of the upload to use, from the clip editor. Left out uses all of it. */
@@ -139,6 +141,7 @@ export const buildCreateBody = (input: {
       characterId: values.characterId,
       ...(values.characterLookId ? { characterLookId: values.characterLookId } : {}),
       ...(values.swapMethod ? { swapMethod: values.swapMethod } : {}),
+      ...(values.swapModel && values.swapMethod !== "moves" ? { swapModel: values.swapModel } : {}),
       ...(values.characterVoice === false ? { characterVoice: false } : {}),
       ...(values.mediaRanges && values.mediaRanges.length > 0 ? { mediaRanges: values.mediaRanges } : {}),
       ...(values.cast && values.cast.length > 1 ? { cast: values.cast } : {}),

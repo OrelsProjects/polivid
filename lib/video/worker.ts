@@ -57,6 +57,7 @@ import {
   isSwapOrientation,
   swapEditDuration,
   swapEditPrompt,
+  swapEngineForModel,
   swapMethodForModel,
   swapMovesPrompt,
   swapPartCount,
@@ -669,7 +670,7 @@ const filmMotion = async (userId: string, jobId: string, input: JobInput) => {
 const SWAP_LINK_SECONDS = 2 * 60 * 60;
 
 /**
- * Character swap: one Kling task. Replacing edits the video with Kling 3.0 Omni. Copying the
+ * Character swap: one Kling task. Replacing edits the video with Kling 3.0 Omni or 4.0. Copying the
  * moves uses Motion Control. A task this job already started is polled again instead of sent
  * twice, so a restart does not pay for a second swap.
  */
@@ -705,6 +706,7 @@ const filmSwap = async (userId: string, jobId: string, input: JobInput) => {
     const keepSound = input.keepSound !== false;
     taskId = replace
       ? await submitKlingSwapEdit({
+          engine: swapEngineForModel(input.model),
           imageUrls,
           videoUrl,
           prompt: swapEditPrompt(input.prompt, names, imageUrls.length),
@@ -724,7 +726,7 @@ const filmSwap = async (userId: string, jobId: string, input: JobInput) => {
   }
   const bytes = await finishKlingVideo(taskId, () => isStillRunning(userId, jobId));
   await finishProviderClip(taskId, "completed", input.model);
-  const finished = revoices(input) ? await withCharacterVoice(userId, jobId, input, bytes) : bytes;
+  const finished = await withSwapSound(userId, jobId, input, bytes);
   await storeClip(userId, jobId, input, input.length, finished, "");
 };
 
@@ -765,6 +767,7 @@ const filmSwapParts = async (
       const videoUrl = videoUrls.get(index)!;
       const taskId = replace
         ? await submitKlingSwapEdit({
+            engine: swapEngineForModel(input.model),
             imageUrls,
             videoUrl,
             prompt: swapEditPrompt(input.prompt, names, imageUrls.length),
@@ -798,11 +801,17 @@ const filmSwapParts = async (
   if (!(await markVideoJobProgress(jobId, "render", RENDER_PROGRESS))) return;
   // Each part is trimmed back to its own length, which drops the frames held to fill Kling's whole seconds.
   const joined = await stitchClips(clips, parts.map((part) => part.seconds));
-  const finished = revoices(input) ? await withCharacterVoice(userId, jobId, input, joined) : joined;
+  const finished = await withSwapSound(userId, jobId, input, joined);
   await storeClip(userId, jobId, input, input.length, finished, "");
   await Promise.all(
     parts.flatMap((_, index) => [deleteVideoMedia(segmentKey(jobId, index)), deleteVideoMedia(swapPartKey(jobId, index))].map((done) => done.catch(() => undefined))),
   );
+};
+
+/** The swapped clip with the sound they asked for. Kling 4.0 always returns sound, so a silent swap is muted here. */
+const withSwapSound = async (userId: string, jobId: string, input: JobInput, video: Uint8Array) => {
+  if (input.keepSound === false) return muteClip(video);
+  return revoices(input) ? withCharacterVoice(userId, jobId, input, video) : video;
 };
 
 /**

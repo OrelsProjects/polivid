@@ -53,6 +53,7 @@ import {
   swapLengthProblem,
   swapResolutionFor,
   swapSeconds,
+  type SwapEngine,
   type SwapMethod,
   type SwapOrientation,
 } from "@/lib/video/swap";
@@ -164,6 +165,7 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
       prompt,
       tier: resolved.tier,
       method: parsed.data.swapMethod ?? DEFAULT_SWAP_METHOD,
+      engine: parsed.data.swapModel,
       orientation: parsed.data.orientation ?? DEFAULT_SWAP_ORIENTATION,
       keepSound: parsed.data.keepSound !== false,
       characterVoice: parsed.data.characterVoice !== false,
@@ -735,6 +737,8 @@ const queueSwap = async (
     prompt: string;
     tier: string;
     method: SwapMethod;
+    /** The Kling version that edits the video, when they picked one. */
+    engine: SwapEngine | undefined;
     orientation: SwapOrientation;
     keepSound: boolean;
     characterVoice: boolean;
@@ -748,6 +752,9 @@ const queueSwap = async (
     tool: string | undefined;
   },
 ) => {
+  if (input.method === "moves" && input.engine === "kling-4.0") {
+    throw new CreateVideoError("Copy the moves runs on Kling 3.0 only. Use Replace in video for Kling 4.0.", 400);
+  }
   const pictures = await swapPictures(userId, input);
   const [picture] = pictures as [SwapPicture, ...SwapPicture[]];
   const several = pictures.length > 1;
@@ -783,13 +790,14 @@ const queueSwap = async (
   const length = Math.max(MIN_VIDEO_LENGTH, swapSeconds(seconds));
   const resolution = swapResolutionFor(input.tier);
   try {
-    const credits = videoJobCredits({ demo: !hasOpenRouterKey(), mode: "swap", length, resolution });
+    // The model says which way the swap is made and on which Kling version, and sets the price.
+    const model = swapModelFor(input.method, input.engine);
+    const credits = videoJobCredits({ demo: !hasOpenRouterKey(), mode: "swap", modelSlug: model, length, resolution });
     const job = await createQueuedVideoJob(userId, {
       prompt: input.prompt,
       format,
       length,
-      // The model says which way the swap is made.
-      model: swapModelFor(input.method),
+      model,
       mode: "swap",
       tool: input.tool,
       tier: input.tier,

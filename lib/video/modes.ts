@@ -28,7 +28,7 @@ import {
   type GenerationModelId,
 } from "./models";
 import type { VisualMedia } from "./stills";
-import { MAX_SWAP_SECONDS, SWAP_DEFAULT_PROMPT, SWAP_USD_PER_SECOND } from "./swap";
+import { DEFAULT_SWAP_ENGINE, MAX_SWAP_SECONDS, SWAP_DEFAULT_PROMPT, swapUsdPerSecond, type SwapEngine } from "./swap";
 import { TWIN_TIERS } from "@/lib/twin/pricing";
 import { TWIN_MAX_SECONDS } from "@/lib/twin/types";
 
@@ -152,10 +152,10 @@ const REFERENCE_TIERS: Record<VideoTier, ModeTier> = {
   ultra: { model: "seedance", resolution: "720p", strength: "Longer reference-driven clips." },
 };
 
-const swapTier = (resolution: "720p" | "1080p", strength: string): ModeTier => ({
+const swapTier = (engine: SwapEngine, resolution: "720p" | "1080p", strength: string): ModeTier => ({
   resolution,
   strength,
-  fixed: { name: "Kling 3.0", usdPerSecond: SWAP_USD_PER_SECOND[resolution], maxLength: MAX_SWAP_SECONDS.video },
+  fixed: { name: engine === "kling-4.0" ? "Kling 4.0" : "Kling 3.0", usdPerSecond: swapUsdPerSecond(engine, resolution), maxLength: MAX_SWAP_SECONDS.video },
 });
 
 /** sync.so is not a footage model, so each tier is a fixed price by the second, like a swap. */
@@ -171,11 +171,14 @@ const TWIN_MODE_TIERS: Record<VideoTier, ModeTier> = {
   ultra: twinModeTier("ultra"),
 };
 
-const SWAP_TIERS: Record<VideoTier, ModeTier> = {
-  low: swapTier("720p", "720p, the cheapest swap."),
-  pro: swapTier("720p", "720p, keeps the video's sound."),
-  ultra: swapTier("1080p", "Sharper 1080p swap."),
-};
+/** A swap's quality tiers on the Kling version picked, so the cards show its name and price. */
+export const swapTiersFor = (engine: SwapEngine): Record<VideoTier, ModeTier> => ({
+  low: swapTier(engine, "720p", "720p, the cheapest swap."),
+  pro: swapTier(engine, "720p", "720p, keeps the video's sound."),
+  ultra: swapTier(engine, "1080p", "Sharper 1080p swap."),
+});
+
+const SWAP_TIERS = swapTiersFor(DEFAULT_SWAP_ENGINE);
 
 const MOTION_TIERS: Record<VideoTier, ModeTier> = {
   low: { chatModel: "anthropic/claude-sonnet-5.5", resolution: "preview", strength: "Fast scripted scenes." },

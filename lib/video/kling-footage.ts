@@ -83,7 +83,7 @@ export const submitKlingVideo = (request: KlingVideoRequest) => submitKlingCall(
 /** Starts a Motion Control character swap and returns the task id. */
 export const submitKlingSwap = (request: KlingSwapRequest) => submitKlingCall(klingSwapCall(request));
 
-/** Starts a Kling 3.0 Omni edit that replaces a subject in the video, and returns the task id. */
+/** Starts a Kling 3.0 Omni or 4.0 edit that replaces a subject in the video, and returns the task id. */
 export const submitKlingSwapEdit = (request: KlingSwapEditRequest) => submitKlingCall(klingSwapEditCall(request));
 
 const submitKlingCall = async (call: KlingCall) => {

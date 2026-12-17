@@ -12,7 +12,7 @@ import { readJobInput } from "@/lib/video/job-status";
 import { quoteLayoutStyle } from "@/lib/video/layout/request";
 import { stillPictureCount } from "@/lib/video/script-markup";
 import { probeUpload } from "@/lib/video/compose/upload-file";
-import { swapCredits, swapResolutionFor } from "@/lib/video/swap";
+import { DEFAULT_SWAP_METHOD, isSwapEngine, isSwapMethod, swapCredits, swapEngineFor, swapResolutionFor } from "@/lib/video/swap";
 import { keptSeconds, type ClipRange } from "@/lib/video/clip-edit";
 
 const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
@@ -31,7 +31,11 @@ export const lookupCredits = async (userId: string, name: string, input: Record<
     if (!probe.hasVideo || !(probe.durationSec > 0)) return null;
     const keep = Array.isArray(input.keep) ? (input.keep as ClipRange[]) : null;
     const seconds = keep && keep.length > 0 ? keptSeconds(keep) : probe.durationSec;
-    return swapCredits(seconds, swapResolutionFor(text(input.tier) || undefined));
+    const engine = swapEngineFor(
+      isSwapMethod(input.method) ? input.method : DEFAULT_SWAP_METHOD,
+      isSwapEngine(input.swapModel) ? input.swapModel : undefined,
+    );
+    return swapCredits(seconds, swapResolutionFor(text(input.tier) || undefined), engine);
   }
   if (name === "apply_layout_style") {
     try {

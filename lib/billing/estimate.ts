@@ -1,7 +1,7 @@
 import { estimatedPictures, type LayoutStyle } from "@/lib/video/layout/styles";
 import { lyricsCreditBreakdown } from "@/lib/music/song-plan";
 import { EDIT_CREDITS } from "@/lib/video/edit-ops";
-import { swapCredits } from "@/lib/video/swap";
+import { swapCredits, swapEngineForModel } from "@/lib/video/swap";
 import { twinUsd } from "@/lib/twin/pricing";
 import { filmedSecondsForCuts } from "@/lib/video/shot-plan";
 import {
@@ -90,7 +90,7 @@ export const videoJobCredits = (input: VideoCreditEstimateInput) => {
   if (input.mode === "captions") return CAPTIONS_CREDITS;
   if (input.mode === "edit") return EDIT_CREDITS;
   // Billed per second of the performance video, which the queue reads from the upload.
-  if (input.mode === "swap") return swapCredits(input.length, input.resolution);
+  if (input.mode === "swap") return swapCredits(input.length, input.resolution, swapEngineForModel(input.modelSlug ?? ""));
   // sync.so bills per second of the speech, by tier.
   if (input.mode === "twin") return jobCreditsFromUsd(twinUsd(input.length, input.tier));
   if (input.media === "stills" || input.modelSlug === STILLS_MODEL) {

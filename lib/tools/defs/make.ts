@@ -42,6 +42,7 @@ import {
   MAX_SWAP_TOTAL_SECONDS,
   MAX_SWAP_SECONDS,
   MIN_SWAP_SECONDS,
+  SWAP_ENGINES,
   SWAP_METHODS,
   SWAP_ORIENTATIONS,
   SWAP_PROMPT_LIMIT,
@@ -553,6 +554,7 @@ export const makeTools = [
       "They want their character in a video they uploaded. mediaKey is that video; omit it to use the attached one, but pass it when known so the price shows before approval.",
       "method replace (default) edits their video and keeps everything else. The prompt says what to replace, naming the character: 'Replace the monkey with Greg'.",
       "method moves makes a new clip of the character doing the video's moves. The scene is not kept.",
+      "Pass swapModel kling-4.0 only if they ask for it; it costs at least half more. Kling 4.5 can't swap.",
       "Pass characterId (and characterLookId), or one picture key in referenceKeys for someone not saved.",
       `To swap in several saved characters at once (replace only, up to ${MAX_SWAP_CHARACTERS}), pass cast and name each one in the prompt: 'Replace the monkey with Greg and the man with Dana'. With several, the video keeps its own voices.`,
       `Lengths: ${MIN_SWAP_SECONDS} to ${MAX_SWAP_TOTAL_SECONDS} seconds for now. For a longer video, pass keep with the parts to use (they are joined in order); ask the person which part they want if it isn't clear. The price follows the seconds used. Its sound is kept unless keepSound is false.`,
@@ -586,6 +588,10 @@ export const makeTools = [
         .enum(SWAP_METHODS)
         .optional()
         .describe("replace edits their video and swaps in the character (15s per part). moves makes a new clip of the character doing the video's moves (30s per part). Longer videos are done in parts and joined. Defaults to replace."),
+      swapModel: z
+        .enum(SWAP_ENGINES)
+        .optional()
+        .describe("replace only: the Kling version that edits the video. moves always runs on Kling 3.0. Defaults to kling-3.0."),
       prompt: z
         .string()
         .trim()
@@ -613,6 +619,7 @@ export const makeTools = [
         input.method === "moves" ? "Character swap, copying the moves" : "Character swap, replacing in the video",
         swapResolutionFor(typeof input.tier === "string" ? input.tier : undefined),
       ];
+      if (input.method !== "moves" && input.swapModel === "kling-4.0") parts.push("Kling 4.0");
       if (input.method === "moves" && input.orientation === "image") parts.push("picture framing");
       if (input.keepSound === false) parts.push("no sound");
       else if (input.characterVoice === false) parts.push("original voice");

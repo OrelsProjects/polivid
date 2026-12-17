@@ -3,7 +3,7 @@
  * so the shape each model is sent can be tested.
  */
 
-import { MAX_SWAP_CHARACTERS, SWAP_PROMPT_LIMIT, type SwapOrientation } from "./swap";
+import { MAX_SWAP_CHARACTERS, SWAP_PROMPT_LIMIT, type SwapEngine, type SwapOrientation } from "./swap";
 
 export const KLING_API = "https://api-singapore.klingai.com";
 
@@ -196,6 +196,7 @@ export const klingSwapCall = (request: KlingSwapRequest): KlingCall => {
 };
 
 export interface KlingSwapEditRequest {
+  engine: SwapEngine;
   /** The character pictures, in order, cited in the prompt as @image_1, @image_2 and on. Kling takes up to four. */
   imageUrls: readonly string[];
   /** The video to edit, cited in the prompt as @video_1. */
@@ -205,26 +206,31 @@ export interface KlingSwapEditRequest {
   resolution: string;
   /** Seconds to make. Kling takes 3 to 15. */
   duration: number;
-  /** Keep the video's sound. */
+  /** Keep the video's sound. Kling 4.0 can't leave it out, so the worker mutes that clip afterwards. */
   keepSound: boolean;
 }
 
-/** Kling 3.0 Omni edits the video itself: what the prompt names is replaced, the rest is kept. */
+const swapEditSettings = (request: KlingSwapEditRequest) => {
+  const settings = {
+    resolution: request.resolution,
+    duration: Math.min(15, Math.max(3, Math.round(request.duration))),
+  };
+  // Kling 4.0 only keeps the original sound or makes new sound, and plans its own shots.
+  if (request.engine === "kling-4.0") return { ...settings, audio: "original" };
+  // An edited video can't make new sound. It keeps the original or has none.
+  return { ...settings, audio: request.keepSound ? "original" : "off", multi_shot: false };
+};
+
+/** Kling 3.0 Omni or 4.0 edits the video itself: what the prompt names is replaced, the rest is kept. */
 export const klingSwapEditCall = (request: KlingSwapEditRequest): KlingCall => ({
-  url: `${KLING_API}/omni-video/kling-3.0-omni`,
+  url: `${KLING_API}/omni-video/${request.engine === "kling-4.0" ? "kling-4.0" : "kling-3.0-omni"}`,
   body: {
     contents: [
       { type: "prompt", text: request.prompt.slice(0, SWAP_PROMPT_LIMIT) },
       { type: "base_video", url: request.videoUrl, id: "video_1" },
       ...request.imageUrls.slice(0, MAX_SWAP_CHARACTERS).map((url, index) => ({ type: "refer_image", url, id: `image_${index + 1}` })),
     ],
-    settings: {
-      resolution: request.resolution,
-      duration: Math.min(15, Math.max(3, Math.round(request.duration))),
-      // An edited video can't make new sound. It keeps the original or has none.
-      audio: request.keepSound ? "original" : "off",
-      multi_shot: false,
-    },
+    settings: swapEditSettings(request),
     options: OPTIONS,
   },
 });

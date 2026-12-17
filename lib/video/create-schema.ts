@@ -6,7 +6,7 @@ import { GENERATION_MODEL_IDS } from "@/lib/video/models";
 import { VIDEO_MODE_IDS, VIDEO_TIERS } from "@/lib/video/modes";
 import { MAX_VISUAL_DIRECTION } from "@/lib/video/presets";
 import { MAX_LOOP_LENGTH, VISUAL_MEDIA } from "@/lib/video/stills";
-import { MAX_SWAP_CHARACTERS, SWAP_METHODS, SWAP_ORIENTATIONS } from "@/lib/video/swap";
+import { MAX_SWAP_CHARACTERS, SWAP_ENGINES, SWAP_METHODS, SWAP_ORIENTATIONS } from "@/lib/video/swap";
 import { ATTACHMENT_ROLES, MAX_BRIEF_LINE, MAX_DIRECTOR_LINE } from "@/lib/video/shot-plan";
 import { MAX_CLIP_RANGES } from "./clip-edit";
 import {
@@ -53,6 +53,8 @@ export const CreateVideoSchema = z.object({
   opValue: z.string().trim().max(20).optional(),
   /** Character swap: replace someone in the video, or copy its moves into a new clip. */
   swapMethod: z.enum(SWAP_METHODS).optional(),
+  /** Character swap, replacing in the video: the Kling version that edits it. Defaults to Kling 3.0. */
+  swapModel: z.enum(SWAP_ENGINES).optional(),
   /** Character swap, copying the moves: follow the video's framing, or keep the picture's. */
   orientation: z.enum(SWAP_ORIENTATIONS).optional(),
   /** The parts of the uploaded video to use, in order, from the clip editor. Left out uses all of it. */

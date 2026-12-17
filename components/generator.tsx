@@ -77,6 +77,7 @@ import {
   MAX_DIRECTION_PICTURES,
   modeAcceptsReferenceImages,
   resolveModeTier,
+  swapTiersFor,
   TIER_LABELS,
   videoModeById,
   type VideoModeId,
@@ -88,14 +89,20 @@ import { LYRICS_INPUTS } from "@/lib/video/lyrics-inputs";
 import { defaultVoiceForMode, isCharacterId, isPresenterCharacter, modeCanNarrate, modeTakesPremadeVoice, OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { AUTO_PRESET_ID, MAX_VISUAL_DIRECTION, presetById } from "@/lib/video/presets";
 import {
+  DEFAULT_SWAP_ENGINE,
   DEFAULT_SWAP_METHOD,
   MAX_SWAP_CHARACTERS,
   MAX_SWAP_TOTAL_SECONDS,
   MIN_SWAP_SECONDS,
+  SWAP_ENGINES,
   SWAP_METHOD_LABELS,
   SWAP_METHODS,
+  swapEngineFor,
   swapLengthProblem,
+  swapModelFor,
+  swapResolutionFor,
   swapSplitNote,
+  type SwapEngine,
   type SwapMethod,
 } from "@/lib/video/swap";
 import { clipClock, keptSeconds } from "@/lib/video/clip-edit";
@@ -270,6 +277,9 @@ export function Generator({
   /** Character swap: the uploaded video sets the moves and the length, and a saved character takes the person's place. */
   const swap = videoMode?.engine === "swap";
   const [swapMethod, setSwapMethod] = useState<SwapMethod>(DEFAULT_SWAP_METHOD);
+  /** The Kling version picked for Replace in video. Copy the moves always runs on 3.0. */
+  const [pickedSwapEngine, setPickedSwapEngine] = useState<SwapEngine>(DEFAULT_SWAP_ENGINE);
+  const swapEngine = swapEngineFor(swapMethod, pickedSwapEngine);
   /** The uploaded video's own length. */
   const swapSourceSeconds = useVideoDuration(swap ? mediaKey : null);
   /** What the swap uses: the kept parts when the video was cut, else all of it. */
@@ -465,7 +475,7 @@ export function Generator({
       swap
         ? // Priced by the video's length. Nothing is shown until the browser has read it.
           swapDuration
-          ? videoJobCredits({ demo, mode: "swap", length: swapDuration, resolution: resolvedTier?.resolution })
+          ? videoJobCredits({ demo, mode: "swap", modelSlug: swapModelFor(swapMethod, swapEngine), length: swapDuration, resolution: resolvedTier?.resolution })
           : 0
         : videoJobCredits({
         demo,
@@ -496,6 +506,7 @@ export function Generator({
       swap,
       swapDuration,
       swapMethod,
+      swapEngine,
     ],
   );
   const estimatedCredits = activeSkitPlan?.credits ?? activePlan?.credits ?? listedCredits;
@@ -670,6 +681,7 @@ export function Generator({
             op,
             opValue,
             swapMethod: swap ? swapMethod : undefined,
+            swapModel: swap && swapMethod === "replace" ? swapEngine : undefined,
             mediaRanges: swap ? mediaRanges : undefined,
             characterVoice: swap && swapCharacter?.hasVoice && !severalInSwap ? swapVoice : undefined,
             cast: severalInSwap
@@ -886,6 +898,33 @@ export function Generator({
                   </span>
                 </button>
               ))}
+            </div>
+          ) : null}
+          {swap && swapMethod === "replace" ? (
+            <div role="radiogroup" aria-label="Kling version" className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="mr-1 text-sm text-muted-foreground">Model</span>
+              {SWAP_ENGINES.map((choice) => {
+                const price = swapDuration
+                  ? videoJobCredits({ demo, mode: "swap", modelSlug: swapModelFor("replace", choice), length: swapDuration, resolution: swapResolutionFor(tier) })
+                  : 0;
+                return (
+                  <button
+                    key={choice}
+                    type="button"
+                    role="radio"
+                    aria-checked={swapEngine === choice}
+                    disabled={busy}
+                    onClick={() => setPickedSwapEngine(choice)}
+                    className={cn(
+                      "h-9 cursor-pointer rounded-xl px-3 text-sm font-medium transition disabled:opacity-50",
+                      swapEngine === choice ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {choice === "kling-4.0" ? "Kling 4.0" : "Kling 3.0"}
+                    {price > 0 ? <span className="font-normal opacity-70"> · {price.toLocaleString()} credits</span> : null}
+                  </button>
+                );
+              })}
             </div>
           ) : null}
           {swapProblem ? (
@@ -1565,6 +1604,7 @@ export function Generator({
             ) : videoMode ? (
               <TierPicker
                 mode={videoMode}
+                tiers={swap ? swapTiersFor(swapEngine) : undefined}
                 value={tier}
                 disabled={busy}
                 onChange={pickTier}

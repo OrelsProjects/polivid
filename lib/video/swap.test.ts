@@ -5,7 +5,7 @@ import { jobCreditsFromUsd } from "@/lib/billing/math";
 import { creditsForToolInput } from "@/lib/tools/tool-credits";
 import { stagesForJob } from "./job-stages";
 import { generationModelLabel } from "./models";
-import { describeModeTier, defaultPromptForMode, resolveModeTier, videoModeById } from "./modes";
+import { describeModeTier, defaultPromptForMode, resolveModeTier, swapTiersFor, videoModeById } from "./modes";
 import { buildCreateBody } from "./create-body";
 import { readJobInput } from "./job-status";
 import { formSpecFor } from "./form-spec";
@@ -14,6 +14,8 @@ import {
   MAX_SWAP_CHARACTERS,
   MAX_SWAP_SECONDS,
   swapCastLimit,
+  SWAP_EDIT_4_LABEL,
+  SWAP_EDIT_4_MODEL,
   SWAP_EDIT_LABEL,
   SWAP_EDIT_MODEL,
   SWAP_LABEL,
@@ -24,6 +26,7 @@ import {
   swapEditPrompt,
   swapEditShapeProblem,
   swapPictureConversion,
+  swapEngineForModel,
   swapMethodForModel,
   swapModelFor,
   swapMovesPrompt,
@@ -44,6 +47,24 @@ test("a swap is billed per started second of the performance video", () => {
   assert.equal(swapCredits(10, "1080p"), jobCreditsFromUsd(10 * 0.168));
   // An unknown resolution is priced as 720p, never as free.
   assert.equal(swapCredits(10, "4k"), swapCredits(10, "720p"));
+});
+
+test("Kling 4.0 is billed for the video going in and coming out, and only replacing can use it", () => {
+  assert.equal(swapCredits(10, "720p", "kling-4.0"), jobCreditsFromUsd(10 * 2 * 0.6 * 0.157));
+  assert.equal(swapCredits(10, "1080p", "kling-4.0"), jobCreditsFromUsd(10 * 2 * 0.9 * 0.157));
+  assert.equal(swapModelFor("replace", "kling-4.0"), SWAP_EDIT_4_MODEL);
+  assert.equal(swapModelFor("replace", "kling-3.0"), SWAP_EDIT_MODEL);
+  assert.equal(swapModelFor("moves", "kling-4.0"), SWAP_MODEL);
+  assert.equal(swapMethodForModel(SWAP_EDIT_4_MODEL), "replace");
+  assert.equal(swapEngineForModel(SWAP_EDIT_4_MODEL), "kling-4.0");
+  assert.equal(swapEngineForModel(SWAP_EDIT_MODEL), "kling-3.0");
+  assert.equal(generationModelLabel(SWAP_EDIT_4_MODEL), SWAP_EDIT_4_LABEL);
+  assert.equal(describeModeTier(swapTiersFor("kling-4.0").pro).name, "Kling 4.0");
+  // A saved job is priced, and retried, on the version it ran on.
+  assert.equal(
+    videoJobCredits({ mode: "swap", modelSlug: SWAP_EDIT_4_MODEL, length: 10, resolution: "720p" }),
+    swapCredits(10, "720p", "kling-4.0"),
+  );
 });
 
 test("ultra swaps at 1080p and the other tiers at 720p", () => {
@@ -277,10 +298,12 @@ test("the Create form sends every character of a swap with several, and the job 
       directionKeys: [],
       sceneKeys: [],
       swapMethod: "replace",
+      swapModel: "kling-4.0",
       cast: [{ characterId: "c-1", characterLookId: "look-1" }, { characterId: "c-2" }],
     },
   });
   assert.deepEqual((body as { cast?: unknown }).cast, [{ characterId: "c-1", characterLookId: "look-1" }, { characterId: "c-2" }]);
+  assert.equal((body as { swapModel?: unknown }).swapModel, "kling-4.0");
   const input = readJobInput({
     mode: "swap",
     referenceKeys: ["uploads/u/a.png", "uploads/u/b.png"],

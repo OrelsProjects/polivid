@@ -140,6 +140,7 @@ test("an empty Kling account is a refusal, not a busy server to wait out", () =>
 
 test("replacing in a video sends the video to edit as base_video and the character as @image_1", () => {
   const call = klingSwapEditCall({
+    engine: "kling-3.0",
     imageUrls: ["https://x.test/greg.png"],
     videoUrl: "https://x.test/street.mp4",
     prompt: "Replace the monkey with @image_1.",
@@ -159,8 +160,34 @@ test("replacing in a video sends the video to edit as base_video and the charact
   });
 });
 
+test("replacing on Kling 4.0 edits the same way, keeps the original sound, and sends none of 3.0's own settings", () => {
+  const request = {
+    engine: "kling-4.0" as const,
+    imageUrls: ["https://x.test/greg.png"],
+    videoUrl: "https://x.test/street.mp4",
+    prompt: "Replace the monkey with @image_1.",
+    resolution: "1080p",
+    duration: 9.7,
+    keepSound: true,
+  };
+  const call = klingSwapEditCall(request);
+  assert.equal(call.url, "https://api-singapore.klingai.com/omni-video/kling-4.0");
+  assert.deepEqual(call.body, {
+    contents: [
+      { type: "prompt", text: "Replace the monkey with @image_1." },
+      { type: "base_video", url: "https://x.test/street.mp4", id: "video_1" },
+      { type: "refer_image", url: "https://x.test/greg.png", id: "image_1" },
+    ],
+    settings: { resolution: "1080p", duration: 10, audio: "original" },
+    options: { watermark_info: { enabled: false } },
+  });
+  // 4.0 has no "off". The worker mutes the clip instead.
+  assert.equal((klingSwapEditCall({ ...request, keepSound: false }).body.settings as { audio: string }).audio, "original");
+});
+
 test("replacing several characters sends one picture each, in order, and no more than Kling takes", () => {
   const call = klingSwapEditCall({
+    engine: "kling-3.0",
     imageUrls: ["https://x.test/a.png", "https://x.test/b.png", "https://x.test/c.png", "https://x.test/d.png", "https://x.test/e.png"],
     videoUrl: "https://x.test/street.mp4",
     prompt: "Replace the monkey with @image_1 and the man with @image_2.",

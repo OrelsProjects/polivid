@@ -13,16 +13,18 @@ import {
 
 export function TierPicker({
   mode,
+  tiers = mode.tiers,
   value,
   onChange,
   disabled,
 }: {
   mode: VideoMode;
+  /** Cards to show in place of the mode's own, when another choice on the form changes the model. */
+  tiers?: VideoMode["tiers"];
   value: VideoTier;
   onChange: (tier: VideoTier) => void;
   disabled?: boolean;
 }) {
-  const tiers = mode.tiers;
   if (!tiers) return null;
 
   const handleGroupKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
