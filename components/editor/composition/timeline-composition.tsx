@@ -15,7 +15,13 @@ export function TimelineComposition({ timeline, assetUrls, transparent = false }
   useTimelineFonts(
     timeline.tracks.flatMap((track) =>
       track.items.flatMap((item) =>
-        item.kind === "text" ? [item.style.fontFamily] : item.kind === "scene" && item.sketch ? ["Permanent Marker", "Lexend"] : [],
+        item.kind === "text"
+          ? [item.style.fontFamily]
+          : item.kind === "scene" && item.graphic
+            ? [item.graphic.theme.display, item.graphic.theme.body]
+            : item.kind === "scene" && item.sketch
+              ? ["Permanent Marker", "Lexend"]
+              : [],
       ),
     ),
   );

@@ -1,4 +1,12 @@
 import "server-only";
+import {
+  GRAPHICS_MODEL,
+  graphicsSourceFor,
+  isVoicedGraphics,
+  MAX_GRAPHICS_SECONDS,
+  MIN_GRAPHICS_SECONDS,
+  RECORDING_PROMPT,
+} from "./graphics/options";
 import { z } from "zod";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { videoJobCredits } from "@/lib/billing/estimate";
@@ -131,6 +139,24 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   ) {
     const missing = missingUpload(resolved.mode.upload, userId, mediaKey);
     if (missing) throw new CreateVideoError(missing, 400);
+  }
+
+  if (resolved?.mode.id === "motion-graphics") {
+    const source = graphicsSourceFor(parsed.data.graphicsFrom, Boolean(mediaKey));
+    if (isVoicedGraphics(source)) {
+      return queueVoicedGraphics(userId, {
+        source,
+        prompt: parsed.data.prompt,
+        key: mediaKey,
+        format: parsed.data.format,
+        presetId: parsed.data.presetId,
+        visualDirection: parsed.data.visualDirection,
+        characterId: parsed.data.characterId,
+        voiceId: parsed.data.voiceId,
+        showText: parsed.data.showText,
+        tool: tool?.slug,
+      });
+    }
   }
 
   const prompt =
@@ -667,6 +693,90 @@ const queueCaptions = async (userId: string, input: { key: string; tool: string 
     if (error instanceof InsufficientCreditsError) throw error;
     console.error("Could not start the captions", error);
     throw new CreateVideoError("Couldn't start the captions. Try again.", 500);
+  }
+};
+
+/**
+ * Motion Graphics from a voice. Everything that can fail cheaply is checked here, before credits are
+ * held: the recording has sound and fits, or the script has words, fits, and has a voice to read it.
+ */
+const queueVoicedGraphics = async (
+  userId: string,
+  input: {
+    source: "script" | "recording";
+    prompt: string;
+    key: string | undefined;
+    format: VideoFormat;
+    presetId: string | undefined;
+    visualDirection: string;
+    characterId: string;
+    voiceId: string | undefined;
+    showText: boolean;
+    tool: string | undefined;
+  },
+) => {
+  if (!input.showText) throw new CreateVideoError("Motion graphics are drawn with words on screen. Turn the text back on.", 400);
+  let seconds: number;
+  let characterId: string | undefined;
+  let voiceId: string | undefined;
+  if (input.source === "recording") {
+    const missing = missingUpload("media", userId, input.key);
+    if (missing || !input.key) throw new CreateVideoError(missing ?? "Upload your recording first.", 400);
+    let probe: Awaited<ReturnType<typeof probeUpload>>;
+    try {
+      probe = await probeUpload(userId, input.key);
+    } catch (error) {
+      console.error("Could not read the recording for motion graphics", error);
+      throw new CreateVideoError("We couldn't read that recording. Upload an MP3, WAV, M4A or MP4 and try again.", 400);
+    }
+    if (!probe.hasAudio) throw new CreateVideoError("That recording has no sound.", 400);
+    seconds = probe.durationSec;
+    if (!(seconds >= MIN_GRAPHICS_SECONDS)) throw new CreateVideoError("That recording is too short. Use at least 2 seconds.", 400);
+    if (seconds > MAX_GRAPHICS_SECONDS + 0.5) {
+      throw new CreateVideoError(`That recording runs ${Math.round(seconds)} seconds. Motion Graphics goes up to ${MAX_GRAPHICS_SECONDS}. Trim it first.`, 400);
+    }
+  } else {
+    const size = scriptSize(input.prompt);
+    if (size.words === 0) throw new CreateVideoError("Write the words to read. Notes in brackets are not read aloud.", 400);
+    if (size.seconds > MAX_GRAPHICS_SECONDS) {
+      throw new CreateVideoError(`That script takes about ${size.seconds} seconds to read. Motion Graphics goes up to ${MAX_GRAPHICS_SECONDS}. Shorten it.`, 400);
+    }
+    seconds = size.seconds;
+    const premade = premadeVoiceById(input.voiceId);
+    if (input.voiceId && !premade) throw new CreateVideoError("That voice isn't available. Pick another one.", 400);
+    voiceId = premade?.id;
+    characterId = input.characterId && input.characterId !== OFF_VOICE_ID ? input.characterId : STUDIO_VOICE_ID;
+    if (characterId !== STUDIO_VOICE_ID) {
+      const character = await getPickableCharacter(userId, characterId);
+      if (!character) throw new CreateVideoError("That character was not found.", 400);
+      if (!character.providerVoiceId && !premade) {
+        throw new CreateVideoError(`${character.name} has no voice yet. Add one on the Characters page, or pick a premade voice.`, 400);
+      }
+    }
+  }
+  const length = Math.min(MAX_GRAPHICS_SECONDS, Math.max(MIN_VIDEO_LENGTH, Math.round(seconds)));
+  try {
+    const credits = videoJobCredits({ demo: !hasOpenRouterKey(), mode: "motion-graphics", modelSlug: GRAPHICS_MODEL, length });
+    const job = await createQueuedVideoJob(userId, {
+      prompt: input.source === "recording" ? input.prompt || RECORDING_PROMPT : input.prompt,
+      format: input.format,
+      length,
+      model: GRAPHICS_MODEL,
+      mode: "motion-graphics",
+      tool: input.tool,
+      tier: "pro",
+      ...(input.source === "recording" ? { mediaKey: input.key } : { characterId, voiceId, verbatim: true }),
+      presetId: input.presetId,
+      visualDirection: input.visualDirection,
+      showText: true,
+      creditsHeld: credits,
+    });
+    kickVideoJob(userId, job.id, "Motion Graphics stopped");
+    return { jobId: job.id, credits };
+  } catch (error) {
+    if (error instanceof InsufficientCreditsError) throw error;
+    console.error("Could not start the motion graphics", error);
+    throw new CreateVideoError("Couldn't start the motion graphics. Try again.", 500);
   }
 };
 

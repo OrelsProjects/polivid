@@ -6,6 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { createElevenSpeechAdapter, speakWithTimestamps } from "@/lib/production/adapters/elevenlabs";
+import type { TimedWord } from "@/lib/video/captions";
+import { spreadWords, wordsFromTake } from "@/lib/video/graphics/speech";
 import { beatCutTimes, heldVoiceArgs, shotSpans, skitVoiceText, type SkitVoiceLine } from "@/lib/video/skit-voice";
 import { probeFile } from "@/lib/production/review/ffmpeg";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "./constants";
@@ -197,6 +199,56 @@ export const speakSkitVoice = async (
   );
   if (!timed) return null;
   return { audio: timed.audio, spans: timed.seconds.map((seconds, index) => Math.max(0.5, seconds + (timed.pauses[index] ?? 0))) };
+};
+
+/**
+ * A script read in one take, with the moment each word is said, so pictures can land on the words.
+ * Pauses are held between lines. If the one take can't be timed, each line is read in turn and its
+ * words are spread over it, which lands near the words instead of on them.
+ */
+export const speakScriptWithWords = async (
+  userId: string,
+  characterId: string | undefined,
+  lines: readonly SkitVoiceLine[],
+  premadeVoiceId?: string,
+): Promise<{ audio: Uint8Array; words: TimedWord[]; seconds: number } | null> => {
+  if (lines.length === 0 || lines.every((line) => !line.say.trim())) return null;
+  const voice = await resolveCharacterVoice(userId, characterId, premadeVoiceId);
+  if (!voice) return null;
+  const { text, ranges } = skitVoiceText(lines);
+  try {
+    const pointed = await pointHebrew(text);
+    const take = await speakWithTimestamps({ text: pointed, voiceId: voice.providerVoiceId, cloned: voice.cloned });
+    const alignment = pointed === text ? take.alignment : timesWithoutNiqqud(take.alignment);
+    const words = wordsFromTake(text, ranges, alignment, lines);
+    if (words) {
+      if (lines.every((line) => line.after <= 0)) return { audio: take.audio, words, seconds: await audioSeconds(take.audio) };
+      const cuts = beatCutTimes(text, ranges, alignment, await audioSeconds(take.audio));
+      if (cuts) {
+        const audio = await runVoiceFfmpeg(take.audio, 0, "held.mp3", (input, output) => heldVoiceArgs(input, output, cuts, lines));
+        return { audio, words, seconds: await audioSeconds(audio) };
+      }
+    }
+    console.error("The one take came back with timings that don't match its words. Reading it line by line.");
+  } catch (error) {
+    console.error("Could not read the script in one take. Reading it line by line.", error);
+  }
+  const timed = await speakTimedBeats(
+    userId,
+    characterId,
+    lines.map((line) => line.say),
+    undefined,
+    lines.map((line) => line.after),
+    premadeVoiceId,
+  );
+  if (!timed) return null;
+  let at = 0;
+  const words = lines.flatMap((line, index) => {
+    const spoken = spreadWords(line.say, at, timed.seconds[index] ?? 0);
+    at += (timed.seconds[index] ?? 0) + (timed.pauses[index] ?? 0);
+    return spoken;
+  });
+  return { audio: timed.audio, words, seconds: await audioSeconds(timed.audio) };
 };
 
 const audioSeconds = async (bytes: Uint8Array) => {

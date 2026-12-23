@@ -12,6 +12,7 @@ import {
   useVideoConfig,
 } from "remotion";
 import { SceneFrame } from "@/components/video/composition";
+import { GraphicFrame } from "@/components/video/graphic";
 import { SketchFrame } from "@/components/video/sketch";
 import { CaptionText } from "./caption-text";
 import { coverFrame } from "@/lib/editor/framing";
@@ -150,6 +151,7 @@ const SKETCH_CARD_EDGE = "#1F2937";
 
 export function SceneLayer({ item }: { item: SceneItem }) {
   const { width, height } = useVideoConfig();
+  if (item.graphic) return <GraphicFrame graphic={item.graphic} start={item.trimStart} length={item.durationInFrames} />;
   if (item.sketch && item.region) {
     // A paper card over the video: the page is laid out wide and scaled down into the card.
     const box = regionBoxStyle(item, { width, height });

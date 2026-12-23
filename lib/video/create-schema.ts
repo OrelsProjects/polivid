@@ -1,6 +1,7 @@
 import { MAX_SKIT_BEATS, MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND } from "./skit";
 import { z } from "zod";
 import { MAX_CUT_CAMERA, MAX_CUTS } from "@/lib/music/song-plan";
+import { GRAPHICS_SOURCES } from "@/lib/video/graphics/options";
 import { EDIT_OPS } from "@/lib/video/edit-ops";
 import { GENERATION_MODEL_IDS } from "@/lib/video/models";
 import { VIDEO_MODE_IDS, VIDEO_TIERS } from "@/lib/video/modes";
@@ -45,6 +46,11 @@ export const CreateVideoSchema = z.object({
   tier: z.enum(VIDEO_TIERS).optional(),
   /** What illustrates the video. `stills` draws pictures and moves the camera over them. Unset means filmed. */
   media: z.enum(VISUAL_MEDIA).optional(),
+  /**
+   * Motion graphics: `script` reads the prompt aloud and designs to that voice, `recording` designs to
+   * the uploaded one, `brief` writes the whole video from an idea. Unset: recording with an upload, else brief.
+   */
+  graphicsFrom: z.enum(GRAPHICS_SOURCES).optional(),
   /** Read the script word for word. The length then follows the script. */
   verbatim: z.boolean().optional(),
   /** The quick edit to make, for an edit job. */

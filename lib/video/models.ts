@@ -410,6 +410,7 @@ export const supportsReferenceImages = (model: GenerationModel) => model.referen
 const CHAT_MODEL_LABELS: Record<string, string> = {
   "anthropic/claude-sonnet-5.5": "Sonnet 5.5",
   "anthropic/claude-opus-5.5": "Opus 5.5",
+  "anthropic/claude-opus-5.6": "Opus 5.6",
 };
 
 /** Label for a stored slug. Older text-model rows fall back to the slug. */

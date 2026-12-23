@@ -3,6 +3,7 @@ import { modeCanNarrate, modeTakesPremadeVoice } from "@/lib/voice/constants";
 import { DEFAULT_BACKGROUND_ID } from "./backgrounds";
 import type { CreateVideoSchema } from "./create-schema";
 import { editValueFor, type EditOp } from "./edit-ops";
+import { isVoicedGraphics, type GraphicsSource } from "./graphics/options";
 import type { GenerationModelId } from "./models";
 import {
   modeAcceptsReferenceImages,
@@ -58,6 +59,8 @@ export interface CreateFormValues {
   opValue?: string;
   /** Character swap: replace someone in the video, or copy its moves. */
   swapMethod?: SwapMethod;
+  /** Motion Graphics: read the script, follow the recording, or write from a brief. */
+  graphicsFrom?: GraphicsSource | null;
   /** Character swap, replacing in the video: the Kling version that edits it. */
   swapModel?: SwapEngine;
   /** Character swap: re-voice the speech in the character's voice. Left out means yes. */
@@ -145,6 +148,26 @@ export const buildCreateBody = (input: {
       ...(values.characterVoice === false ? { characterVoice: false } : {}),
       ...(values.mediaRanges && values.mediaRanges.length > 0 ? { mediaRanges: values.mediaRanges } : {}),
       ...(values.cast && values.cast.length > 1 ? { cast: values.cast } : {}),
+    };
+  }
+
+  if (mode.id === "motion-graphics" && isVoicedGraphics(values.graphicsFrom)) {
+    const recording = values.graphicsFrom === "recording";
+    return {
+      prompt,
+      format: values.format,
+      // The voice sets the real length on the server. This only satisfies the shared field.
+      length: Math.max(2, Math.min(values.length, 120)),
+      mode: mode.id,
+      tier: "pro",
+      graphicsFrom: values.graphicsFrom ?? undefined,
+      ...(recording
+        ? values.mediaKey
+          ? { mediaKey: values.mediaKey }
+          : {}
+        : { characterId: values.characterId, ...(values.voiceId ? { voiceId: values.voiceId } : {}) }),
+      presetId: values.presetId,
+      visualDirection: values.visualDirection,
     };
   }
 

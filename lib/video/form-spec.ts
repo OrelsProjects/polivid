@@ -1,4 +1,5 @@
 import { modeCanNarrate } from "@/lib/voice/constants";
+import { isVoicedGraphics, type GraphicsSource } from "./graphics/options";
 import { isTalkingHeadMode } from "./models";
 import {
   isDirectMode,
@@ -19,6 +20,10 @@ export interface FormSpec {
   sections: ReadonlySet<FormSection>;
   /** The file this mode needs before it can run. */
   uploadKind: Exclude<ModeUpload, "none"> | null;
+  /** Motion Graphics: where the graphics come from. Null when the form doesn't ask. */
+  graphicsFrom: GraphicsSource | null;
+  /** The box may be left empty. */
+  promptOptional: boolean;
   /** The upload can be left out: an avatar can use a character's picture, and a UGC product photo is optional. */
   uploadOptional: boolean;
   /** A step the person approves before anything is filmed. */
@@ -37,15 +42,28 @@ export interface FormSpec {
   directionPictures: boolean;
 }
 
+/** The plain Motion Graphics tool asks for a script, a recording or a brief. Its variants (a quote, a recap) stay on the brief. */
+export const offersGraphicsSource = (mode: VideoMode | null, tool?: CreateTool | null) =>
+  mode?.id === "motion-graphics" && (!tool || tool.slug === mode.id);
+
 /**
  * Which parts of the create form a mode shows, narrowed by the tool on top of it.
  * The form reads this instead of testing mode ids in each section.
  */
-export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null): FormSpec => {
+export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null, requestedSource?: GraphicsSource): FormSpec => {
   const sections = new Set<FormSection>();
+  const graphicsFrom = offersGraphicsSource(mode, tool) ? (requestedSource ?? "brief") : null;
+  const voiced = isVoicedGraphics(graphicsFrom);
   if (mode?.id === "edit") {
     // A quick edit changes one thing about an upload. There is nothing to write, style, or voice.
     sections.add("op");
+  } else if (voiced) {
+    // The voice sets the length and one model designs it, so only the look, the shape, what to show
+    // and who reads the script are asked.
+    sections.add("look");
+    sections.add("format");
+    sections.add("visualDirection");
+    if (graphicsFrom === "script") sections.add("character");
   } else if (mode?.engine === "swap") {
     // The video sets the moves, shape, and length. Only who appears and the quality are asked.
     sections.add("character");
@@ -99,9 +117,11 @@ export const formSpecFor = (mode: VideoMode | null, tool?: CreateTool | null): F
   for (const hidden of tool?.hide ?? []) sections.delete(hidden);
 
   return {
-    input: mode?.id === "lyrics" ? "lyrics" : mode?.id === "shorts" || isTalkingHeadMode(mode?.id) ? "script" : "prompt",
+    input: mode?.id === "lyrics" ? "lyrics" : graphicsFrom === "script" || mode?.id === "shorts" || isTalkingHeadMode(mode?.id) ? "script" : "prompt",
     sections,
-    uploadKind: mode && mode.upload !== "none" ? mode.upload : null,
+    uploadKind: graphicsFrom === "recording" ? "media" : mode && mode.upload !== "none" ? mode.upload : null,
+    graphicsFrom,
+    promptOptional: graphicsFrom === "recording" || mode?.promptOptional === true,
     uploadOptional: mode?.uploadOptional === true,
     planFirst: mode?.id === "lyrics" ? "song" : mode?.id === "prompt" ? "shots" : null,
     presetIds: tool?.presets ?? null,

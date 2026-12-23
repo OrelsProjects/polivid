@@ -220,3 +220,21 @@ test("a premade voice goes to modes where someone speaks, and not to a song, a s
   assert.equal(buildCreateBody({ mode: null, values: voiced, usesVideoModel: true }).voiceId, "talia");
   assert.equal("voiceId" in buildCreateBody({ mode: "ugc", values, usesVideoModel: true }), false);
 });
+
+test("graphics from a script send its voice, and from a recording only the file", () => {
+  const script = buildCreateBody({
+    mode: "motion-graphics",
+    values: { ...values, graphicsFrom: "script", mediaKey: "uploads/u/old.mp3", characterId: "studio", voiceId: "" },
+    usesVideoModel: false,
+  });
+  assert.equal(script.graphicsFrom, "script");
+  assert.equal(script.characterId, "studio");
+  assert.equal(script.mediaKey, undefined);
+  const recording = buildCreateBody({
+    mode: "motion-graphics",
+    values: { ...values, graphicsFrom: "recording", mediaKey: "uploads/u/me.mp3" },
+    usesVideoModel: false,
+  });
+  assert.equal(recording.mediaKey, "uploads/u/me.mp3");
+  assert.equal(recording.characterId, undefined);
+});

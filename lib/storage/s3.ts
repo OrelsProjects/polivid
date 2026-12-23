@@ -28,6 +28,7 @@ export const UPLOAD_TYPES: Record<string, string> = {
   "audio/wav": "wav",
   "audio/x-wav": "wav",
   "audio/mp4": "m4a",
+  "audio/x-m4a": "m4a",
   "audio/aac": "aac",
   "video/mp4": "mp4",
   "video/webm": "webm",

@@ -69,7 +69,7 @@ export async function POST(request: Request) {
   }
   const ext = UPLOAD_TYPES[file.type];
   if (!ext) {
-    return Response.json({ error: "Use JPEG, PNG, WebP, MP3, WAV, MP4, or WebM." }, { status: 400 });
+    return Response.json({ error: "Use JPEG, PNG, WebP, MP3, WAV, M4A, MP4, or WebM." }, { status: 400 });
   }
   const limit = IMAGE_EXTS.has(ext) ? MAX_IMAGE_BYTES : MAX_MEDIA_BYTES;
   if (file.size <= 0 || file.size > limit) {

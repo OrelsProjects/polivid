@@ -148,30 +148,36 @@ Examples:
 
 ### make_motion_graphics
 
-**Motion Graphics Video.** Build a professional motion-graphics video from a brief.
+**Motion Graphics.** Give it a script or a recording, and Claude designs animated graphics that land on every word.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 
 Use when:
 - They want charts, titles, or a designed motion-graphics piece rather than filmed footage.
-- On the ultra tier, every number must come from a source they gave you. Do not invent figures.
+- They have a script: graphicsFrom script. It is read word for word in characterId's voice, or voiceId's, and Claude Opus 5.6 designs graphics that land on the words.
+- They have a recording of themselves: graphicsFrom recording, with its key as mediaKey. The graphics follow what they say.
+- They only have an idea: graphicsFrom brief. On the ultra tier, every number must come from a source they gave you. Do not invent figures.
 
 Don't use when:
 - They want a filmed scene. Use make_prompt_video.
-- They want a character to narrate. This mode keeps its own audio. Leave the character off.
+- They want to see a person or a character on screen. Only the voice is used here.
 
 Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| prompt | yes | The idea. Name any figures that should appear. On ultra, include where each number came from. |
+| graphicsFrom | no | script reads the prompt aloud and designs to that voice, recording designs to mediaKey, brief writes the video from an idea. A voice runs up to 120 seconds. Omit for recording when mediaKey is passed, else brief. |
+| prompt | no | script: the exact words to say. [A note in brackets] says what to show there and is not read; [pause 1s] holds a silence. recording: optional notes on what to show. brief: the idea, with any figures to show, and on ultra where each number came from. |
 | format | yes | Frame. 9:16 for Reels, TikTok, and Shorts. 1:1 for feeds. 16:9 for YouTube. |
-| length | yes | Length in seconds, from 2 to 90. |
+| length | no | Seconds. Only for a brief. A script or a recording sets its own length. |
 | tier | no | Quality: low, pro, or ultra. Defaults to pro when omitted. |
 | presetId | no | Visual preset id from list_presets or suggest_preset. auto lets the model pick. |
-| visualDirection | no | Look and shot notes, at most 600 characters. |
+| visualDirection | no | The person's directions for the whole video, at most 600 characters. With a script or a recording they can name colors, pace, transitions, and animations: words that slam or wave, things that drop, slide, zoom, spin or flip in, float, pulse or shake, and confetti, sparks, a flash or a screen shake on a line. Pass only what they asked for. For one moment in a script, use a [note in brackets]. |
 | showText | no | Whether on-screen text and titles are allowed. Defaults to yes. |
 | template | no | Template slug from list_templates, for this same mode. Recorded on the video; it does not change other settings. |
+| characterId | no | Character id from list_characters: off, studio, or a saved character that has a picture. |
+| voiceId | no | Premade voice id from list_voices. It speaks in place of the character's own voice. With no character, it narrates. Omit for the character's own voice. |
+| mediaKey | no | recording: the audio or video upload whose voice the graphics follow. Omit to use the attached one. |
 
 ### make_music_video
 

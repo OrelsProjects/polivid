@@ -45,6 +45,8 @@ import { skitBeats, skitPlanHasSound, spokenShotSeconds, skitSpeechFor, skitVoic
 import { voiceBeatTimings } from "./beat-text";
 import { writeBeats } from "./beats";
 import { composeCaptions } from "./compose/captions";
+import { composeGraphics } from "./graphics/compose";
+import { isVoicedGraphicsJob } from "./graphics/options";
 import { composeLayout } from "./layout/compose";
 import { LAYOUT_JOB_MODE } from "./layout/styles";
 import { composeEdit } from "./compose/edit";
@@ -234,6 +236,7 @@ const runJob = async (userId: string, jobId: string, input: JobInput) => {
   if (input.mode === LAYOUT_JOB_MODE) return composeLayout(userId, jobId, input);
   if (input.media === "stills") return composeStills(userId, jobId, input);
   if (input.media === "loop") return composeLoop(userId, jobId, input);
+  if (isVoicedGraphicsJob(input)) return composeGraphics(userId, jobId, input);
   if (input.mode === "motion-graphics") return filmMotion(userId, jobId, input);
   if (input.mode === "swap") return filmSwap(userId, jobId, input);
   return filmWithModel(userId, jobId, input);

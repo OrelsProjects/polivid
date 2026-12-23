@@ -191,3 +191,10 @@ test("a skit call saved in a chat before holds existed still reads back exactly 
   const parsed = schema.parse(saved) as { skitPlan: unknown };
   assert.deepEqual(parsed.skitPlan, saved.skitPlan);
 });
+
+test("motion graphics from a voice are priced by its length", () => {
+  assert.equal(creditsForToolInput("make_motion_graphics", { graphicsFrom: "script", prompt: "Start today." }), 50);
+  assert.equal(creditsForToolInput("make_motion_graphics", { graphicsFrom: "script", prompt: "word ".repeat(100) }), 60);
+  // Only the server can read how long a recording is.
+  assert.equal(creditsForToolInput("make_motion_graphics", { mediaKey: "uploads/u/me.mp3" }), null);
+});

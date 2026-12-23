@@ -1,3 +1,4 @@
+import { GraphicSchema } from "@/lib/video/graphics/graphic";
 import { SketchSchema } from "@/lib/video/layout/sketch";
 import { z } from "zod";
 import {
@@ -224,6 +225,8 @@ export const SceneItemSchema = z.object({
   trimStart: z.number().int().min(0),
   /** A sketch-explainer beat: drawn on paper instead of as a motion-graphics scene. */
   sketch: SketchSchema.optional(),
+  /** A designed motion-graphics scene, timed to the words of the voice under it. */
+  graphic: GraphicSchema.optional(),
   /** Where a sketch sits as a paper card over the video. Unset fills the frame. */
   region: RegionSchema.optional(),
   radius: RadiusSchema.optional(),

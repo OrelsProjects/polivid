@@ -146,3 +146,17 @@ test("a direct prompt asks only for what the model needs, and plans nothing", ()
   assert.equal(direct.uploadKind, null, "no pictures or files");
   assert.equal(direct.input, "prompt");
 });
+
+test("graphics from a voice ask for the voice or the file, not a length or a tier", () => {
+  const mode = videoModeById("motion-graphics");
+  const script = formSpecFor(mode, null, "script");
+  assert.equal(script.input, "script");
+  assert.ok(script.sections.has("character"));
+  assert.ok(!script.sections.has("tier") && !script.sections.has("length"));
+  const recording = formSpecFor(mode, null, "recording");
+  assert.equal(recording.uploadKind, "media");
+  assert.equal(recording.promptOptional, true);
+  assert.ok(!recording.sections.has("character"));
+  // A variant writes from a brief whatever a draft says.
+  assert.equal(formSpecFor(mode, toolBySlug("quote-card"), "script").graphicsFrom, null);
+});

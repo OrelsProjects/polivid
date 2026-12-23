@@ -25,7 +25,8 @@ import { CharacterPicker } from "@/components/characters/character-picker";
 import { VoicePicker } from "@/components/voice/voice-picker";
 import { CharacterSlashTextarea } from "@/components/characters/character-slash-textarea";
 import { smoothTransitionsApply, usesSmoothTransitions } from "@/lib/video/transitions";
-import { useVideoDuration } from "@/components/use-video-duration";
+import { useMediaDuration, useVideoDuration } from "@/components/use-video-duration";
+import { GraphicsDirections } from "@/components/create/graphics-directions";
 import { BackgroundPicker } from "@/components/create/background-picker";
 import { QualityBox } from "@/components/create/quality-box";
 import { ShotPlanCard } from "@/components/create/shot-plan-card";
@@ -70,6 +71,13 @@ import {
   type VisualMedia,
 } from "@/lib/video/stills";
 import { toolBySlug } from "@/lib/video/tool-catalog";
+import {
+  GRAPHICS_MODEL,
+  type GraphicsSource,
+  isVoicedGraphics,
+  MAX_GRAPHICS_SECONDS,
+  MIN_GRAPHICS_SECONDS,
+} from "@/lib/video/graphics/options";
 import { clipDuration, generationModelById, isTalkingHeadMode, modelFitsMode, type GenerationModelId } from "@/lib/video/models";
 import {
   isDirectMode,
@@ -146,6 +154,22 @@ const MARKED_SCRIPT_PLACEHOLDER = [
   "And so the story begins.",
 ].join("\n");
 
+const GRAPHICS_CHOICES: { value: GraphicsSource; label: string; hint: string }[] = [
+  { value: "script", label: "Read my script", hint: "A voice reads it word for word, and the graphics follow." },
+  { value: "recording", label: "Use my recording", hint: "Upload yourself saying it. Your voice stays as it is." },
+  { value: "brief", label: "From an idea", hint: "Describe it, and the whole video is written for you." },
+];
+
+/** Shows the directions a script can carry: lines, a note on what to show, and a pause. */
+const GRAPHICS_SCRIPT_PLACEHOLDER = [
+  "Most people quit after three videos.",
+  "The ones who grow post thirty. [a bar for 3 next to a bar for 30]",
+  "[pause 0.5s]",
+  "So here is the plan.",
+].join("\n");
+
+const GRAPHICS_NOTES_PLACEHOLDER = "Optional. Say what to show and when: a timer while I talk about the deadline, the three steps as a list.";
+
 type Status =
   | { state: "idle" }
   | { state: "failed"; error: string; videoId: string | null; fix?: SeedanceFix | null };
@@ -177,7 +201,6 @@ export function Generator({
     const requested = toolBySlug(tool);
     return requested && requested.mode === mode ? requested : null;
   }, [tool, mode]);
-  const spec = useMemo(() => formSpecFor(videoMode, createTool), [videoMode, createTool]);
   const [createVideo, { isLoading: submitting }] = useCreateVideoMutation();
   const [runSeedreamFix, { isLoading: fixing }] = useRunSeedreamFixMutation();
   const [fixNote, setFixNote] = useState<string | null>(null);
@@ -223,6 +246,8 @@ export function Generator({
     setMedia,
     verbatim,
     setVerbatim,
+    graphicsFrom,
+    setGraphicsFrom,
     backgroundId,
     setBackgroundId,
     backgroundKey,
@@ -234,9 +259,15 @@ export function Generator({
     pickTier,
     pickModel,
   } = form;
+  const spec = useMemo(() => formSpecFor(videoMode, createTool, graphicsFrom), [videoMode, createTool, graphicsFrom]);
+  /** Motion Graphics made from a voice, which is recorded first: read from the script, or uploaded. */
+  const voicedGraphics = isVoicedGraphics(spec.graphicsFrom);
+  const graphicsScript = spec.graphicsFrom === "script";
+  const graphicsRecording = spec.graphicsFrom === "recording";
+  const recordingSeconds = useMediaDuration(graphicsRecording ? mediaKey : null);
   const presetEngine = videoMode?.engine === "motion" ? "motion" : "footage";
-  const canNarrate = modeCanNarrate(videoMode?.id);
-  const picksVoice = spec.sections.has("character") && modeTakesPremadeVoice(videoMode?.id);
+  const canNarrate = modeCanNarrate(videoMode?.id) || voicedGraphics;
+  const picksVoice = spec.sections.has("character") && (graphicsScript || modeTakesPremadeVoice(videoMode?.id));
   const { data: customPresets } = useGetPresetsQuery();
   const { data: creditBalance = null } = useGetCreditsQuery();
   const [planShots, { isLoading: planning }] = usePlanVideoShotsMutation();
@@ -272,7 +303,7 @@ export function Generator({
   const smoothOn = smoothTransitions ?? usesSmoothTransitions(videoMode?.id, null);
   /** Drawn or looped pictures. No footage model films these, and the voice sets their length. */
   const composed = stills || loop;
-  const maxLength = maxLengthForMedia(composed ? media : "video");
+  const maxLength = voicedGraphics ? MAX_GRAPHICS_SECONDS : maxLengthForMedia(composed ? media : "video");
   const editMode = videoMode?.id === "edit";
   /** Character swap: the uploaded video sets the moves and the length, and a saved character takes the person's place. */
   const swap = videoMode?.engine === "swap";
@@ -348,7 +379,7 @@ export function Generator({
     needsUpload &&
     !mediaKey &&
     !(spec.uploadOptional && (videoMode?.id !== "avatar" || isPresenterCharacter(characterId)));
-  const promptReady = Boolean(videoMode?.promptOptional) || prompt.trim().length >= 3;
+  const promptReady = spec.promptOptional || (graphicsScript ? scriptWords > 0 : prompt.trim().length >= 3);
   // A swap's picture is the character's, picked with / or the picker, not an extra reference.
   const acceptsReferences = !swap && (!videoMode || modeAcceptsReferenceImages(videoMode));
   const hasReferences = acceptsReferences && referenceKeys.length > 0;
@@ -373,7 +404,9 @@ export function Generator({
   const pickedLength = customLength === "" ? length : Number(customLength);
   // A script read word for word runs as long as it takes to say, so the length is not a choice.
   // A direct prompt is one clip, so it runs the nearest length the chosen model can film.
-  const activeLength = readAsWritten || talkingHead
+  const activeLength = graphicsRecording
+    ? Math.max(MIN_VIDEO_LENGTH, Math.round(recordingSeconds ?? MIN_VIDEO_LENGTH))
+    : readAsWritten || talkingHead || graphicsScript
     ? Math.max(MIN_VIDEO_LENGTH, script.seconds)
     : direct && filmingModel && Number.isInteger(pickedLength)
       ? clipDuration(pickedLength, filmingModel.durations)
@@ -384,6 +417,17 @@ export function Generator({
     swap ||
     (skitMode && skitAutoLength) ||
     (Number.isInteger(activeLength) && activeLength >= MIN_VIDEO_LENGTH && activeLength <= maxLength);
+  /** The voice picked for a script. Somebody has to read it, so with nobody picked the narrator does. */
+  const speakerId = graphicsScript && characterId === OFF_VOICE_ID ? STUDIO_VOICE_ID : characterId;
+  const graphicsProblem = !voicedGraphics
+    ? null
+    : graphicsRecording && recordingSeconds !== null && recordingSeconds < MIN_GRAPHICS_SECONDS
+      ? "That recording is too short. Use at least 2 seconds."
+      : lengthValid
+        ? null
+        : graphicsRecording
+          ? `That recording runs about ${activeLength} seconds. The limit is ${MAX_GRAPHICS_SECONDS}. Trim it first.`
+          : `This script takes about ${activeLength} seconds to read. The limit is ${MAX_GRAPHICS_SECONDS}. Shorten it.`;
   const songFirst = spec.planFirst === "song";
   const planFirst = spec.planFirst !== null;
   const shorts = videoMode?.id === "shorts";
@@ -477,6 +521,11 @@ export function Generator({
           swapDuration
           ? videoJobCredits({ demo, mode: "swap", modelSlug: swapModelFor(swapMethod, swapEngine), length: swapDuration, resolution: resolvedTier?.resolution })
           : 0
+        : voicedGraphics
+          ? // A recording has no price until the browser has read its length.
+            graphicsRecording && recordingSeconds === null
+            ? 0
+            : videoJobCredits({ demo, mode: videoMode?.id, modelSlug: GRAPHICS_MODEL, length: activeLength })
         : videoJobCredits({
         demo,
         mode: videoMode?.id,
@@ -507,6 +556,9 @@ export function Generator({
       swapDuration,
       swapMethod,
       swapEngine,
+      voicedGraphics,
+      graphicsRecording,
+      recordingSeconds,
     ],
   );
   const estimatedCredits = activeSkitPlan?.credits ?? activePlan?.credits ?? listedCredits;
@@ -579,6 +631,7 @@ export function Generator({
     needsVoice ||
     needsSwapCharacter ||
     Boolean(swapProblem) ||
+    Boolean(graphicsProblem) ||
     Boolean(twinBlocker) ||
     needsUpgrade ||
     (songFirst && !approvedTake);
@@ -587,9 +640,9 @@ export function Generator({
   const generate = async (text = prompt, options: { withoutPlan?: boolean } = {}) => {
     const value = text.trim();
     if (busy || !lengthValid || !promptReady) return;
-    if (!videoMode?.promptOptional && !value) return;
+    if (!spec.promptOptional && !value) return;
     if (uploadMissing) return;
-    if (needsPresenter || needsVoice || needsSwapCharacter || swapProblem || twinBlocker) return;
+    if (needsPresenter || needsVoice || needsSwapCharacter || swapProblem || graphicsProblem || twinBlocker) return;
     if (songFirst && !approvedTake) return;
 
     if (skitMode && !activeSkitPlan && !options.withoutPlan) {
@@ -665,7 +718,8 @@ export function Generator({
             presetId,
             visualDirection,
             ...(showSmooth ? { smoothTransitions: smoothOn } : {}),
-            characterId,
+            graphicsFrom: spec.graphicsFrom,
+            characterId: speakerId,
             voiceId: picksVoice ? voiceId : undefined,
             characterLookId: lookId || undefined,
             useCharacterClip: useClip && Boolean(filmingModel?.inputs.includes("video")),
@@ -819,6 +873,29 @@ export function Generator({
 
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h2 className="text-sm font-semibold">1 · {showDirection ? "Script" : "Your input"}</h2>
+          {spec.graphicsFrom ? (
+            <div role="radiogroup" aria-label="Start from" className="mt-3 grid gap-2 sm:grid-cols-3">
+              {GRAPHICS_CHOICES.map((choice) => (
+                <button
+                  key={choice.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={spec.graphicsFrom === choice.value}
+                  disabled={busy}
+                  onClick={() => setGraphicsFrom(choice.value)}
+                  className={cn(
+                    "flex cursor-pointer flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-50",
+                    spec.graphicsFrom === choice.value
+                      ? "border-primary bg-primary/5 text-foreground"
+                      : "border-border text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                  )}
+                >
+                  <span className="text-sm font-medium">{choice.label}</span>
+                  <span className="text-xs text-muted-foreground">{choice.hint}</span>
+                </button>
+              ))}
+            </div>
+          ) : null}
           {uploadKind && !spec.directionPictures && (
             <div className="mt-3">
               <MediaUpload
@@ -836,7 +913,12 @@ export function Generator({
                         label: "Photo of the speaker",
                         hint: "Or leave it empty and pick a character below. Their picture and voice are used.",
                       }
-                    : {})}
+                    : graphicsRecording
+                      ? {
+                          label: "Your recording",
+                          hint: `Audio or video, up to ${MAX_GRAPHICS_SECONDS / 60} minutes · under 20 MB. Only the sound of a video is used.`,
+                        }
+                      : {})}
               />
               {swap && mediaKey && swapSourceSeconds !== null ? (
                 <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
@@ -1072,7 +1154,7 @@ export function Generator({
             <CharacterSlashTextarea
               value={prompt}
               onChange={setPrompt}
-              characterId={characterId}
+              characterId={speakerId}
               onCharacter={(character) => {
                 if (swapsSeveral && isPresenterCharacter(characterId) && character.id !== characterId) {
                   // Another character for the swap. One already in it is only named again.
@@ -1117,9 +1199,13 @@ export function Generator({
               rows={4}
               maxLength={MAX_PROMPT_LENGTH}
               disabled={busy}
-              markup={readAsWritten || videoMode?.id === "skit"}
+              markup={readAsWritten || graphicsScript || videoMode?.id === "skit"}
               placeholder={
-                readAsWritten && stills
+                graphicsScript
+                  ? GRAPHICS_SCRIPT_PLACEHOLDER
+                  : graphicsRecording
+                  ? GRAPHICS_NOTES_PLACEHOLDER
+                  : readAsWritten && stills
                   ? MARKED_SCRIPT_PLACEHOLDER
                   : (createTool?.placeholder ?? videoMode?.placeholder ?? PROMPT_PLACEHOLDER)
               }
@@ -1140,7 +1226,11 @@ export function Generator({
               maxLength={MAX_PROMPT_LENGTH}
               disabled={busy}
               placeholder={
-                readAsWritten && stills
+                graphicsScript
+                  ? GRAPHICS_SCRIPT_PLACEHOLDER
+                  : graphicsRecording
+                  ? GRAPHICS_NOTES_PLACEHOLDER
+                  : readAsWritten && stills
                   ? MARKED_SCRIPT_PLACEHOLDER
                   : (createTool?.placeholder ?? videoMode?.placeholder ?? PROMPT_PLACEHOLDER)
               }
@@ -1199,7 +1289,13 @@ export function Generator({
               </Button>
             )}
             <p className="text-xs text-muted-foreground">
-              {swap
+              {graphicsScript
+                ? scriptWords > 0
+                  ? `${scriptWords.toLocaleString()} words, about ${activeLength} seconds. [A note in brackets] says what to show there and is not read. [pause 1s] holds a silence.`
+                  : "Read word for word. [A note in brackets] says what to show there and is not read. [pause 1s] holds a silence."
+                : graphicsRecording
+                ? "Every word you say is timed, so the graphics land on it. Notes here are not read aloud."
+                : swap
                 ? swapMethod === "replace"
                   ? `Say what to replace and type / to pick who takes its place, up to ${MAX_SWAP_CHARACTERS} characters. Everything else in your video stays.`
                   : "Type / to pick who appears. Notes are optional: wardrobe or style. The video sets the moves."
@@ -1223,6 +1319,9 @@ export function Generator({
               {improveError}
             </p>
           )}
+          {graphicsScript || graphicsRecording ? (
+            <GraphicsDirections bracketNotes={graphicsScript} value={visualDirection} onChange={setVisualDirection} disabled={busy} />
+          ) : null}
           {spec.sections.has("verbatim") ? (
             <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3 py-3 text-sm">
               <input
@@ -1312,7 +1411,7 @@ export function Generator({
               <p className="text-xs text-muted-foreground">Turn off titles and on-screen letters. Captions still appear after you add them.</p>
             </div>
           )}
-          {spec.sections.has("visualDirection") ? (
+          {spec.sections.has("visualDirection") && !graphicsScript && !graphicsRecording ? (
             <VisualDirectionField value={visualDirection} onChange={setVisualDirection} disabled={busy} />
           ) : null}
         </section>
@@ -1437,7 +1536,16 @@ export function Generator({
               ))}
             </div>
           </fieldset>
-          {readAsWritten ? (
+          {voicedGraphics ? (
+            <p className={cn("mt-4 text-sm", graphicsProblem ? "text-destructive" : "text-muted-foreground")} aria-live="polite">
+              {graphicsProblem ??
+                (graphicsRecording
+                  ? recordingSeconds === null
+                    ? "Length follows your recording."
+                    : `Length follows your recording: about ${activeLength} seconds.`
+                  : `Length follows the voice${scriptWords > 0 ? `: about ${activeLength} seconds` : ""}.`)}
+            </p>
+          ) : readAsWritten ? (
             <p className="mt-4 text-sm text-muted-foreground" aria-live="polite">
               {lengthValid
                 ? `Length follows your script: about ${activeLength} seconds.`
@@ -1540,7 +1648,7 @@ export function Generator({
         {!showQuality ? null : (
         <section className="rounded-2xl border border-border bg-card p-4 shadow-sm">
           <h2 className="text-sm font-semibold">
-            {qualityStep} · {loop ? "Background and voice" : direct ? "Model" : "Quality and character"}
+            {qualityStep} · {graphicsScript ? "Voice" : loop ? "Background and voice" : direct ? "Model" : "Quality and character"}
           </h2>
           {spec.sections.has("media") ? (
             <fieldset className="mt-3" disabled={busy}>
@@ -1566,6 +1674,7 @@ export function Generator({
               </div>
             </fieldset>
           ) : null}
+          {graphicsScript ? null : (
           <QualityBox folded={isPrimaryMode(videoMode?.id)} picked={TIER_LABELS[tier]}>
             {videoMode && loop ? (
               <BackgroundPicker
@@ -1621,13 +1730,14 @@ export function Generator({
               </div>
             )}
           </QualityBox>
+          )}
           <div className="mt-4">
             {!spec.sections.has("character") ? (
               canNarrate ? null : <p className="text-sm text-muted-foreground">This video keeps its own audio.</p>
             ) : (
               <>
               <CharacterPicker
-                value={characterId}
+                value={speakerId}
                 onChange={(next) => {
                   setCharacterId(next);
                   setLookId("");
@@ -1645,9 +1755,13 @@ export function Generator({
                       offLabel: "Pick a character",
                       offDetail: ugc ? "Pick who presents the video" : "Type / in the box above, or pick one here",
                     }
-                  : {})}
+                  : graphicsScript
+                    ? { allowOff: false }
+                    : {})}
                 detail={
-                  swap
+                  graphicsScript
+                    ? "This voice reads the script. Nobody is shown."
+                    : swap
                     ? needsSwapCharacter
                       ? "Pick who appears in your video."
                       : swapMethod === "replace"
@@ -1685,7 +1799,8 @@ export function Generator({
                 }
               />
               <CharacterLookOptions
-                characterId={characterId}
+                // Only the voice is used for graphics, so there is no look to pick.
+                characterId={graphicsScript ? "" : characterId}
                 lookId={lookId}
                 onLookId={setLookId}
                 useClip={useClip}
@@ -1696,7 +1811,7 @@ export function Generator({
               {picksVoice ? (
                 <VoicePicker
                   value={voiceId}
-                  characterId={characterId}
+                  characterId={speakerId}
                   alwaysSpeaks={videoMode?.id === "avatar"}
                   needsCharacter={shorts || ugc || skitMode}
                   disabled={busy}
@@ -1909,7 +2024,11 @@ export function Generator({
                 ? `Uses ${estimatedCredits.toLocaleString()} credits · `
                 : ""}
             {needsUpgrade ? "You need more credits. " : ""}
-            {swapProblem
+            {graphicsProblem
+              ? graphicsProblem
+              : graphicsRecording && uploadMissing
+              ? "Upload your recording first."
+              : swapProblem
               ? swapProblem
               : twinBlocker
               ? twinBlocker
@@ -1993,7 +2112,9 @@ export function Generator({
         <dl className="grid grid-cols-2 gap-y-2 rounded-2xl border border-border bg-card p-4 text-xs shadow-sm">
           <dt className="text-muted-foreground">Picture</dt>
           <dd className="text-right font-medium">
-            {editMode
+            {voicedGraphics
+              ? "Designed by Claude Opus 5.6"
+              : editMode
               ? "Your video, edited"
               : swap
                 ? swapMethod === "replace"
@@ -2009,11 +2130,15 @@ export function Generator({
           </dd>
           <dt className="text-muted-foreground">Length</dt>
           <dd className="text-right font-medium">
-            {uploadOnly || swap ? "Set by your video" : composed ? "Follows the voice" : talkingHead ? "As long as the voice" : "Snaps to the model max"}
+            {uploadOnly || swap ? "Set by your video" : composed || voicedGraphics ? "Follows the voice" : talkingHead ? "As long as the voice" : "Snaps to the model max"}
           </dd>
           <dt className="text-muted-foreground">Sound</dt>
           <dd className="text-right font-medium">
-            {editMode
+            {voicedGraphics
+              ? graphicsRecording
+                ? "Your recording"
+                : "The voice you pick"
+              : editMode
               ? "Kept, unless you mute it"
               : uploadOnly || swap
                 ? "Kept as it is"
@@ -2027,7 +2152,9 @@ export function Generator({
           <dd className="text-right font-medium">MP4 download</dd>
         </dl>
         <p className="text-xs text-muted-foreground">
-          {editMode
+          {voicedGraphics
+            ? "The frame above is a style sample. The voice is recorded and timed first, then the graphics are designed to its words. The result opens in the editor."
+            : editMode
             ? "The frame above is a sample. Your own video is changed and saved as a new one."
             : swap
             ? swapMethod === "replace"

@@ -236,8 +236,8 @@ export const VIDEO_MODES: readonly VideoMode[] = [
   },
   {
     id: "motion-graphics",
-    title: "Motion Graphics Video",
-    description: "Build a professional motion-graphics video from a brief.",
+    title: "Motion Graphics",
+    description: "Give it a script or a recording, and Claude designs animated graphics that land on every word.",
     icon: WandSparkles,
     tint: "from-zinc-200 to-slate-100",
     status: "live",

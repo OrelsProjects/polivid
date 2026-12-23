@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isVideoKey, uploadFileUrl } from "@/lib/storage/upload-key";
+import { isAudioKey, isVideoKey, uploadFileUrl } from "@/lib/storage/upload-key";
 
 /**
- * Seconds in an uploaded video, read from its metadata only. Null while loading,
- * for a key that is not a video, or when the browser can't read it.
+ * Seconds in an uploaded video or recording, read from its metadata only. Null while loading,
+ * for a key that is neither, or when the browser can't read it.
  */
-export const useVideoDuration = (mediaKey: string | null | undefined) => {
+export const useMediaDuration = (mediaKey: string | null | undefined) => {
   const [reading, setReading] = useState<{ key: string; seconds: number | null } | null>(null);
-  const key = mediaKey && isVideoKey(mediaKey) ? mediaKey : null;
+  const key = mediaKey && (isVideoKey(mediaKey) || isAudioKey(mediaKey)) ? mediaKey : null;
 
   useEffect(() => {
     if (!key) return;
@@ -34,3 +34,7 @@ export const useVideoDuration = (mediaKey: string | null | undefined) => {
 
   return key && reading?.key === key ? reading.seconds : null;
 };
+
+/** The same for videos only. Null for a recording. */
+export const useVideoDuration = (mediaKey: string | null | undefined) =>
+  useMediaDuration(mediaKey && isVideoKey(mediaKey) ? mediaKey : null);

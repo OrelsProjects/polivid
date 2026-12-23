@@ -10,6 +10,7 @@ import { toolByName } from "@/lib/tools/registry";
 import { creditsForToolCall, type ToolCreditOptions } from "@/lib/tools/tool-credits";
 import { readJobInput } from "@/lib/video/job-status";
 import { quoteLayoutStyle } from "@/lib/video/layout/request";
+import { GRAPHICS_MODEL } from "@/lib/video/graphics/options";
 import { stillPictureCount } from "@/lib/video/script-markup";
 import { probeUpload } from "@/lib/video/compose/upload-file";
 import { DEFAULT_SWAP_METHOD, isSwapEngine, isSwapMethod, swapCredits, swapEngineFor, swapResolutionFor } from "@/lib/video/swap";
@@ -36,6 +37,14 @@ export const lookupCredits = async (userId: string, name: string, input: Record<
       isSwapEngine(input.swapModel) ? input.swapModel : undefined,
     );
     return swapCredits(seconds, swapResolutionFor(text(input.tier) || undefined), engine);
+  }
+  if (toolByName(name)?.videoMode === "motion-graphics") {
+    // Made from a recording: billed by its length. A script or a brief was already priced from the input.
+    const key = text(input.mediaKey);
+    if (!key) return null;
+    const probe = await probeUpload(userId, key);
+    if (!probe.hasAudio || !(probe.durationSec > 0)) return null;
+    return videoJobCredits({ demo: !hasOpenRouterKey(), mode: "motion-graphics", modelSlug: GRAPHICS_MODEL, length: Math.round(probe.durationSec) });
   }
   if (name === "apply_layout_style") {
     try {

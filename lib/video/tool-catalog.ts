@@ -136,7 +136,7 @@ const MODE_KEYWORDS: Record<VideoModeId, readonly string[]> = {
   shorts: ["tiktok", "reels", "presenter", "talking head", "vertical"],
   voiceover: ["script", "narration", "narrator", "article", "faceless"],
   prompt: ["idea", "text to video", "scene", "clip"],
-  "motion-graphics": ["animation", "explainer", "charts", "kinetic text"],
+  "motion-graphics": ["animation", "explainer", "charts", "kinetic text", "script", "recording", "voice", "claude"],
   music: ["song", "track", "mp3", "music video"],
   avatar: ["photo", "talking", "speaker", "headshot", "lip sync", "heygen", "character"],
   image: ["photo", "picture", "animate", "still"],

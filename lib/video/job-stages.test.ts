@@ -124,3 +124,11 @@ test("a captions job transcribes, renders, and finishes, and a quick edit only r
   ]);
   assert.deepEqual(stagesForJob({ mode: "edit", tier: "pro", model: "edit", length: 30 }), ["render", "finalize"]);
 });
+
+test("motion graphics from a voice are voiced and designed, then drawn", () => {
+  assert.deepEqual(stagesForJob({ mode: "motion-graphics", tier: "pro", model: "anthropic/claude-opus-5.6", length: 30 }), [
+    "script",
+    "render",
+    "finalize",
+  ]);
+});

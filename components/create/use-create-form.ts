@@ -5,6 +5,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import type { ClipRange } from "@/lib/video/clip-edit";
 import { clearCreateDraft, readCreateDraft, writeCreateDraft, type SwapExtra } from "@/lib/video/create-draft";
 import { generationModelById, generationModelBySlug, type GenerationModelId } from "@/lib/video/models";
+import { isGraphicsSource, type GraphicsSource } from "@/lib/video/graphics/options";
+import { offersGraphicsSource } from "@/lib/video/form-spec";
 import { DEFAULT_BACKGROUND_ID } from "@/lib/video/backgrounds";
 import { EDIT_CHOICES, editValueFor, type EditOp } from "@/lib/video/edit-ops";
 import { isVideoTier, modeAllowsMedia, resolveModeTier, type VideoMode, type VideoTier } from "@/lib/video/modes";
@@ -127,6 +129,12 @@ export function useCreateForm({
   const [op, setOp] = useState<EditOp>(defaults?.op ?? "rotate");
   const [opValue, setOpValue] = useState(editValueFor(defaults?.op ?? "rotate", defaults?.opValue));
   const [verbatim, setVerbatim] = useState(Boolean(mode?.spokenScript && defaults?.verbatim));
+  // Text handed over in a link without a source is an idea to write from, not a script to read out.
+  const sourceParam = searchParams.get("graphicsFrom");
+  const sourceFromUrl: GraphicsSource | null = isGraphicsSource(sourceParam) ? sourceParam : initialPrompt ? "brief" : null;
+  const [graphicsFrom, setGraphicsFrom] = useState<GraphicsSource>(
+    offersGraphicsSource(mode, tool) ? (sourceFromUrl ?? "script") : "brief",
+  );
   const [draftReady, setDraftReady] = useState(false);
   /** The person picked a model themselves, so a tier change no longer swaps it. */
   const modelTouched = useRef(Boolean(modelFromUrl));
@@ -161,6 +169,9 @@ export function useCreateForm({
       // A tool is defined by its picture type and by whether it reads the script as written.
       // A saved draft changes those only while there is unfinished text to go with them.
       const idle = draft.prompt.trim().length === 0;
+      if (offersGraphicsSource(mode, tool) && !sourceFromUrl && draft.graphicsFrom && !(idle && !draft.mediaKey)) {
+        setGraphicsFrom(draft.graphicsFrom);
+      }
       if (!(idle && defaults?.media) && modeAllowsMedia(mode, draft.media)) setMedia(draft.media);
       setBackgroundId(draft.backgroundId);
       if (draft.backgroundKey) setBackgroundKey(draft.backgroundKey);
@@ -202,6 +213,7 @@ export function useCreateForm({
         swapExtras,
         media,
         verbatim,
+        graphicsFrom,
         backgroundId,
         backgroundKey,
         op,
@@ -233,6 +245,7 @@ export function useCreateForm({
     swapExtras,
     media,
     verbatim,
+    graphicsFrom,
     backgroundId,
     backgroundKey,
     op,
@@ -298,6 +311,8 @@ export function useCreateForm({
     setMedia,
     verbatim,
     setVerbatim,
+    graphicsFrom,
+    setGraphicsFrom,
     backgroundId,
     setBackgroundId,
     backgroundKey,

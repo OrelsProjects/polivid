@@ -3,6 +3,7 @@ import { isCharacterId, isPresenterCharacter } from "@/lib/voice/constants";
 import { premadeVoiceById } from "@/lib/voice/premade";
 import { backgroundById, DEFAULT_BACKGROUND_ID } from "./backgrounds";
 import { editValueFor, isEditOp, type EditOp } from "./edit-ops";
+import { isGraphicsSource, type GraphicsSource } from "./graphics/options";
 import { GENERATION_MODEL_IDS, type GenerationModelId } from "./models";
 import { isVideoTier, type VideoTier } from "./modes";
 import { MAX_VISUAL_DIRECTION } from "./presets";
@@ -52,6 +53,8 @@ export interface CreateDraft {
   /** How the video is illustrated. Older drafts have no value and mean filmed. */
   media: VisualMedia;
   verbatim: boolean;
+  /** Motion Graphics: where the graphics come from. Older drafts have none and hold a brief. */
+  graphicsFrom?: GraphicsSource;
   /** Built-in clip behind a loop video. */
   backgroundId: string;
   /** The person's own clip behind a loop video. */
@@ -141,6 +144,7 @@ export const parseCreateDraft = (raw: string | null): CreateDraft | null => {
       sceneKeys: pictureKeys(data.sceneKeys),
       media: isVisualMedia(data.media) ? data.media : "video",
       verbatim: data.verbatim === true,
+      graphicsFrom: isGraphicsSource(data.graphicsFrom) ? data.graphicsFrom : "brief",
       backgroundId: backgroundById(typeof data.backgroundId === "string" ? data.backgroundId : "")?.id ?? DEFAULT_BACKGROUND_ID,
       backgroundKey: isUploadKey(data.backgroundKey) ? data.backgroundKey : null,
       op,

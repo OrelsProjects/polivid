@@ -12,6 +12,7 @@ import { formatClipSplit, isStitchedMode, planSegments } from "./segments";
 import { backgroundById } from "./backgrounds";
 import { CAPTIONS_MODEL } from "./captions";
 import { describeEdit, EDIT_MODEL, isEditOp } from "./edit-ops";
+import { isVoicedGraphicsJob } from "./graphics/options";
 import { LOOP_MODEL, STILLS_MODEL, stillsUseDraft } from "./stills";
 import { toolBySlug } from "./tool-catalog";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "../voice/constants";
@@ -79,6 +80,10 @@ export const jobDetailRows = (
   } else if (job.model === LOOP_MODEL) {
     push(rows, "Tool", "About", "A voice reads the text over a looping background clip, with captions that follow the words.");
     push(rows, "Tool", "Background", job.backgroundKey ? "Your own clip" : (backgroundById(job.backgroundId)?.name ?? ""));
+  } else if (isVoicedGraphicsJob(job)) {
+    push(rows, "Tool", "About", "The voice comes first. Claude designs what is on screen, and each piece lands on the word it goes with.");
+    push(rows, "Tool", "Voice from", job.mediaKey ? "Your recording" : "Your script, read word for word");
+    push(rows, "Tool", "Model", job.model);
   } else if (job.model && job.model !== "editor") {
     push(rows, "Tool", "Model", job.model);
   }
@@ -92,7 +97,7 @@ export const jobDetailRows = (
     push(rows, "This video", "Mode", mode.title);
     push(rows, "This video", "Mode details", mode.description);
   }
-  if (isVideoTier(job.tier)) push(rows, "This video", "Quality", TIER_LABELS[job.tier]);
+  if (isVideoTier(job.tier) && !isVoicedGraphicsJob(job)) push(rows, "This video", "Quality", TIER_LABELS[job.tier]);
   push(rows, "This video", "Format", job.format);
   if (job.length > 0) push(rows, "This video", "Length", `${job.length}s`);
   const preset = presetById(job.presetId);

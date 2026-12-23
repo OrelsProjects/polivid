@@ -5,6 +5,7 @@ import { storyboardCreditsFor } from "@/lib/coach/storyboard";
 import { toolByName } from "@/lib/tools/registry";
 import { isTalkingHeadMode } from "@/lib/video/models";
 import { resolveFilming, resolveModeTier } from "@/lib/video/modes";
+import { GRAPHICS_MODEL, graphicsSourceFor } from "@/lib/video/graphics/options";
 import { MIN_VIDEO_LENGTH } from "@/lib/video/schema";
 import { scriptSize, stillPictureCount } from "@/lib/video/script-markup";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
@@ -93,6 +94,16 @@ const videoCredits = (mode: string, input: Record<string, unknown>, options: Too
   // A swap is priced by the uploaded video's length, which only the server can read.
   if (mode === "swap") return options.demo ? 0 : null;
   if (mode === "skit" && typeof input.prompt === "string") return skitToolCredits(input, options);
+  if (mode === "motion-graphics") {
+    const source = graphicsSourceFor(input.graphicsFrom, typeof input.mediaKey === "string" && input.mediaKey.trim() !== "");
+    // A recording is priced by its length, which only the server can read.
+    if (source === "recording") return options.demo ? 0 : null;
+    if (source === "script") {
+      if (typeof input.prompt !== "string") return null;
+      const length = Math.max(MIN_VIDEO_LENGTH, scriptSize(input.prompt).seconds);
+      return videoJobCredits({ demo: options.demo, mode, modelSlug: GRAPHICS_MODEL, length });
+    }
+  }
   // A talking avatar or UGC ad says its script word for word, so the script sets the length.
   const talkingHead = isTalkingHeadMode(mode) && typeof input.prompt === "string";
   if (!talkingHead && (typeof input.length !== "number" || !Number.isInteger(input.length))) return null;

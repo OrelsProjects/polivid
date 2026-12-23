@@ -10,6 +10,7 @@ import { mergeReferenceKeys } from "@/lib/coach/reference-notes";
 import { modeAcceptsReferenceImages, modeNeedsUpload, videoModeById, type ModeUpload, type VideoModeId, modeAllowsMedia } from "@/lib/video/modes";
 import { isCharacterId, modeCanNarrate, OFF_VOICE_ID } from "@/lib/voice/constants";
 import { MIN_VIDEO_LENGTH, VIDEO_FORMATS, type VideoFormat } from "@/lib/video/schema";
+import { graphicsSourceFor, isVoicedGraphics } from "@/lib/video/graphics/options";
 import { isTalkingHeadMode } from "@/lib/video/models";
 import { InsufficientCreditsError } from "@/lib/billing/errors";
 import type { ToolContext } from "@/lib/tools/types";
@@ -62,7 +63,10 @@ export const queueModeVideo = async (ctx: ToolContext, modeId: VideoModeId, inpu
   const mode = videoModeById(modeId);
   if (!mode) return { error: "That mode is not available." };
   const requestedMedia = text(input.mediaKey);
-  const mediaKey = requestedMedia || (modeNeedsUpload(mode) ? mediaForUpload(ctx, mode.upload) : undefined);
+  const graphicsFrom = modeId === "motion-graphics" ? graphicsSourceFor(input.graphicsFrom, requestedMedia !== "") : undefined;
+  const mediaKey =
+    requestedMedia ||
+    (graphicsFrom === "recording" ? mediaForUpload(ctx, "media") : modeNeedsUpload(mode) ? mediaForUpload(ctx, mode.upload) : undefined);
   if (modeNeedsUpload(mode) && !mode.uploadOptional && !mediaKey) {
     return { error: "Attach the file this mode needs, or pass its upload key." };
   }
@@ -81,7 +85,7 @@ export const queueModeVideo = async (ctx: ToolContext, modeId: VideoModeId, inpu
       format: input.format ?? (fromUpload ? "9:16" : undefined),
       // A talking head's length comes from its script on the server, and a skit's from its shots. This
       // only fills the shared field.
-      length: input.length ?? (fromUpload ? 5 : isTalkingHeadMode(modeId) || modeId === "skit" ? MIN_VIDEO_LENGTH : undefined),
+      length: input.length ?? (fromUpload ? 5 : isTalkingHeadMode(modeId) || modeId === "skit" || isVoicedGraphics(graphicsFrom) ? MIN_VIDEO_LENGTH : undefined),
       mode: modeId,
       tier: typeof input.tier === "string" ? input.tier : "pro",
       ...(model ? { model } : {}),
@@ -99,7 +103,8 @@ export const queueModeVideo = async (ctx: ToolContext, modeId: VideoModeId, inpu
       presetId: text(input.presetId) || undefined,
       visualDirection: typeof input.visualDirection === "string" ? input.visualDirection : undefined,
       // A swap puts the character on screen without a voice, so it takes one too.
-      characterId: attachedOrRequested(ctx.attachedCharacterId, input.characterId, modeCanNarrate(modeId) || modeId === "swap"),
+      characterId: attachedOrRequested(ctx.attachedCharacterId, input.characterId, modeCanNarrate(modeId) || modeId === "swap" || graphicsFrom === "script"),
+      graphicsFrom,
       voiceId: text(input.voiceId) || undefined,
       characterLookId: text(input.characterLookId) || undefined,
       useCharacterClip: input.useCharacterClip === true ? true : undefined,

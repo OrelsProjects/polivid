@@ -5,6 +5,7 @@ import { findItem } from "@/lib/editor/schema";
 import { Button } from "@/components/ui/button";
 import { useEditorActions, useEditorSelection, useEditorTimeline } from "../editor-provider";
 import { AudioInspector } from "./audio-inspector";
+import { GraphicInspector } from "./graphic-inspector";
 import { ImageInspector } from "./image-inspector";
 import { TextInspector } from "./text-inspector";
 import { TransitionPicker } from "./transition-picker";
@@ -37,7 +38,11 @@ export function InspectorPanel() {
       {item.kind === "audio" && <AudioInspector item={item} timeline={timeline} />}
       {item.kind === "scene" && (
         <div className="flex flex-col gap-3">
-          <p className="text-xs text-muted-foreground">{item.scene.headline}</p>
+          {item.graphic ? (
+            <GraphicInspector item={item} graphic={item.graphic} timeline={timeline} />
+          ) : (
+            <p className="text-xs text-muted-foreground">{item.scene.headline}</p>
+          )}
           <TransitionPicker item={item} timeline={timeline} edge="transitionIn" />
           <TransitionPicker item={item} timeline={timeline} edge="transitionOut" />
         </div>

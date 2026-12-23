@@ -15,6 +15,18 @@ Diffusion video tools and plain LLM scripts invent numbers. PoliVid's promise is
 
 The contract is the Zod schema in `lib/video/schema.ts`. The linter is `lib/video/lint.ts`.
 
+## Motion Graphics from a voice
+
+The Motion Graphics tool starts from a script, a recording or an idea (`graphicsFrom` on the request). An idea goes through the pipeline below. A script or a recording is made voice first, by `composeGraphics` (`lib/video/graphics/compose.ts`):
+
+1. **Voice.** A recording's sound is used as it is. A script is read word for word by the picked voice (`speakScriptWithWords` in `lib/voice/speak.ts`).
+2. **Timing.** Every word gets a start and an end: from the voice service for a script, from ElevenLabs Scribe for a recording.
+3. **Design.** Claude Opus 5.6 gets the numbered words and picks scenes, elements and the word each one lands on (`plan.ts`). The person's directions (`visualDirection`) and bracketed notes outrank its own taste: they can name animations, effects, transitions and colors, and it maps them to the lists in `graphic.ts`. It writes no code and no times.
+4. **Rules.** `enforceScenes` (`rules.ts`) turns word numbers into frames and drops any number that isn't in the voice or the notes. `fit.ts` sizes everything to the frame.
+5. **Render.** Each scene is a `graphic` on a timeline scene item, drawn by `components/video/graphic.tsx` in both the editor and the render.
+
+The voice, the words and the design are kept on the job, so a rerun doesn't pay for them again. The stored model (`GRAPHICS_MODEL`) tells these jobs apart from the brief ones.
+
 ## Generation pipeline
 
 ```

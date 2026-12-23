@@ -3,6 +3,7 @@ import { BACKGROUND_IDS } from "@/lib/video/backgrounds";
 import { VISUAL_MEDIA } from "@/lib/video/stills";
 import { z } from "zod";
 import { MAX_SKIT_BEATS, MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND, SKIT_LOOK_CHOICES } from "@/lib/video/skit";
+import { GRAPHICS_SOURCES, MAX_GRAPHICS_SECONDS } from "@/lib/video/graphics/options";
 import { defineModeTool, defineTool } from "@/lib/tools/define";
 import { productionHintsField } from "@/lib/tools/defs/production";
 import {
@@ -201,15 +202,32 @@ export const makeTools = [
     name: "make_motion_graphics",
     whenToUse: [
       "They want charts, titles, or a designed motion-graphics piece rather than filmed footage.",
-      "On the ultra tier, every number must come from a source they gave you. Do not invent figures.",
+      "They have a script: graphicsFrom script. It is read word for word in characterId's voice, or voiceId's, and Claude Opus 5.6 designs graphics that land on the words.",
+      "They have a recording of themselves: graphicsFrom recording, with its key as mediaKey. The graphics follow what they say.",
+      "They only have an idea: graphicsFrom brief. On the ultra tier, every number must come from a source they gave you. Do not invent figures.",
     ],
     avoidWhen: [
       "They want a filmed scene. Use make_prompt_video.",
-      "They want a character to narrate. This mode keeps its own audio. Leave the character off.",
+      "They want to see a person or a character on screen. Only the voice is used here.",
     ],
     inputSchema: z.object({
-      prompt: promptField("The idea. Name any figures that should appear. On ultra, include where each number came from."),
+      graphicsFrom: z
+        .enum(GRAPHICS_SOURCES)
+        .optional()
+        .describe(
+          `script reads the prompt aloud and designs to that voice, recording designs to mediaKey, brief writes the video from an idea. A voice runs up to ${MAX_GRAPHICS_SECONDS} seconds. Omit for recording when mediaKey is passed, else brief.`,
+        ),
+      prompt: optionalPromptField(
+        "script: the exact words to say. [A note in brackets] says what to show there and is not read; [pause 1s] holds a silence. recording: optional notes on what to show. brief: the idea, with any figures to show, and on ultra where each number came from.",
+      ),
       ...drawn(),
+      visualDirection: visualDirectionField().describe(
+        `The person's directions for the whole video, at most ${MAX_VISUAL_DIRECTION} characters. With a script or a recording they can name colors, pace, transitions, and animations: words that slam or wave, things that drop, slide, zoom, spin or flip in, float, pulse or shake, and confetti, sparks, a flash or a screen shake on a line. Pass only what they asked for. For one moment in a script, use a [note in brackets].`,
+      ),
+      length: lengthField().optional().describe("Seconds. Only for a brief. A script or a recording sets its own length."),
+      characterId: characterField(),
+      voiceId: premadeVoiceField(),
+      mediaKey: mediaKeyField("recording: the audio or video upload whose voice the graphics follow. Omit to use the attached one."),
     }),
     approvalDetail: videoApprovalDetail("motion-graphics"),
   }),

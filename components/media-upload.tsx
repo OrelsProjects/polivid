@@ -17,7 +17,7 @@ const ACCEPT: Record<Exclude<ModeUpload, "none">, string> = {
   image: "image/jpeg,image/png,image/webp",
   audio: "audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/aac",
   video: "video/mp4,video/webm,video/quicktime",
-  media: "audio/mpeg,audio/mp3,audio/wav,video/mp4,video/webm",
+  media: "audio/mpeg,audio/mp3,audio/wav,audio/mp4,audio/x-m4a,audio/aac,video/mp4,video/webm",
 };
 
 const HINT: Record<Exclude<ModeUpload, "none">, string> = {

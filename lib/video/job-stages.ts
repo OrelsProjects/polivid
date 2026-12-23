@@ -1,3 +1,4 @@
+import { isVoicedGraphicsJob } from "./graphics/options";
 import type { JobStep } from "./job-status";
 import { JOB_STEPS } from "./job-status";
 import { EDIT_MODEL } from "./edit-ops";
@@ -33,6 +34,7 @@ export const stagesForJob = (job: {
   if (job.model === LOOP_MODEL || job.mode === "captions") return ["script", "render", "finalize"];
   // Joining a long swap's parts and adding the character's voice both happen in the render step.
   if (job.mode === "swap") return clipCountForJob(job) > 1 || job.voiceName ? ["videos", "render", "finalize"] : ["videos", "finalize"];
+  if (isVoicedGraphicsJob(job)) return ["script", "render", "finalize"];
   if (job.mode === "motion-graphics") {
     return job.tier === "ultra" ? ["script", "images", "finalize"] : ["script", "finalize"];
   }

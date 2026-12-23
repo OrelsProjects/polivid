@@ -1,3 +1,4 @@
+import { isVoicedGraphicsJob, voicedGraphicsCredits } from "@/lib/video/graphics/options";
 import { estimatedPictures, type LayoutStyle } from "@/lib/video/layout/styles";
 import { lyricsCreditBreakdown } from "@/lib/music/song-plan";
 import { EDIT_CREDITS } from "@/lib/video/edit-ops";
@@ -83,6 +84,7 @@ export const loopCredits = (lengthSec: number) => {
 
 export const videoJobCredits = (input: VideoCreditEstimateInput) => {
   if (input.demo || input.mode === "editor-export") return 0;
+  if (isVoicedGraphicsJob({ mode: input.mode, model: input.modelSlug })) return voicedGraphicsCredits(input.length);
   if (input.mode === "motion-graphics") {
     const tier = input.tier ?? "pro";
     return MOTION_GRAPHICS_CREDITS[isVideoTier(tier) ? tier : "pro"];
