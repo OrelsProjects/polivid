@@ -1,4 +1,5 @@
 import "server-only";
+import { isRendererError, RENDER_FAILED_MESSAGE } from "@/lib/editor/render-failure";
 import { isSeedanceFaceRefusal, SEEDANCE_FACE_MESSAGE } from "./seedance-guard";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -340,10 +341,15 @@ const downloadJob = async (jobId: string) => {
   }
 };
 
-/** A dropped connection, written for the video page. Model errors keep their own text. */
+/** A dropped connection or a renderer failure, written for the video page. Model errors keep their own text. */
 export const footageErrorMessage = (error: unknown) => {
   if (error instanceof TypeError && (error.message === "fetch failed" || error.message === "terminated")) {
     return "Couldn't reach the video model. Try again.";
+  }
+  // The renderer's own words (a localhost address, a timeout) go to the log, not to the person.
+  if (isRendererError(error)) {
+    console.error("The render failed", error);
+    return RENDER_FAILED_MESSAGE;
   }
   // Seedance refused a face that slipped past the checks: say what to do instead of its raw error.
   if (error instanceof Error && isSeedanceFaceRefusal(error.message)) return SEEDANCE_FACE_MESSAGE;

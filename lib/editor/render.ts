@@ -13,6 +13,7 @@ import { assetUrlMap } from "./asset-url";
 import { publicAppUrl, signAssetToken } from "./asset-token";
 import { chromeForRender } from "./chrome-executable";
 import { directAssetUrl } from "./render-assets";
+import { isFrameExtractionFailure } from "./render-failure";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
 import { overlayFilter, type OverlayPlan } from "./overlay";
 import type { Timeline } from "./schema";
@@ -25,7 +26,8 @@ export const renderProgress = (from: number, to: number, done: number) =>
 
 let bundleLocation: Promise<string> | null = null;
 
-const remotionBundle = () => {
+/** The built Remotion project, made once per process. */
+export const remotionBundle = () => {
   if (!bundleLocation) {
     bundleLocation = bundle({
       entryPoint: path.join(process.cwd(), "remotion/index.ts"),
@@ -53,6 +55,20 @@ export const warmRemotionBundle = () =>
     () => console.info("Remotion bundle ready"),
     (error: unknown) => console.error("Could not build the Remotion bundle ahead of time", error),
   );
+
+/**
+ * A frame that couldn't be read out of a clip usually can on a second pass, so that failure gets
+ * one more try. Every other failure is thrown as it is.
+ */
+const withFrameRetry = async <T>(work: () => Promise<T>) => {
+  try {
+    return await work();
+  } catch (error) {
+    if (!isFrameExtractionFailure(error)) throw error;
+    console.error("The renderer couldn't read a frame from a clip. Rendering once more.", error);
+    return work();
+  }
+};
 
 /** Where the renderer reads each of the timeline's files. */
 const assetUrlsFor = async (userId: string, timeline: Timeline) => {
@@ -99,20 +115,22 @@ export const renderOverVideo = async (
   const drawnBy = progress.from + (progress.to - progress.from) * 0.8;
   try {
     const layer = path.join(dir, "layer.mov");
-    await renderMedia({
-      composition,
-      serveUrl,
-      codec: "prores",
-      proResProfile: "4444",
-      imageFormat: "png",
-      pixelFormat: "yuva444p10le",
-      outputLocation: layer,
-      inputProps,
-      browserExecutable,
-      onProgress: ({ progress: done }) => {
-        void markVideoJobProgress(jobId, "render", renderProgress(progress.from, drawnBy, done));
-      },
-    });
+    await withFrameRetry(() =>
+      renderMedia({
+        composition,
+        serveUrl,
+        codec: "prores",
+        proResProfile: "4444",
+        imageFormat: "png",
+        pixelFormat: "yuva444p10le",
+        outputLocation: layer,
+        inputProps,
+        browserExecutable,
+        onProgress: ({ progress: done }) => {
+          void markVideoJobProgress(jobId, "render", renderProgress(progress.from, drawnBy, done));
+        },
+      }),
+    );
     await markVideoJobProgress(jobId, "render", Math.round(drawnBy));
     const source = path.join(dir, "video.mp4");
     const output = path.join(dir, `${jobId}.mp4`);
@@ -163,17 +181,19 @@ export const renderEditProject = async (
   const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-export-"));
   const outputLocation = path.join(dir, `${jobId}.mp4`);
   try {
-    await renderMedia({
-      composition,
-      serveUrl,
-      codec: "h264",
-      outputLocation,
-      inputProps,
-      browserExecutable,
-      onProgress: ({ progress: done }) => {
-        void markVideoJobProgress(jobId, "render", renderProgress(progress.from, progress.to, done));
-      },
-    });
+    await withFrameRetry(() =>
+      renderMedia({
+        composition,
+        serveUrl,
+        codec: "h264",
+        outputLocation,
+        inputProps,
+        browserExecutable,
+        onProgress: ({ progress: done }) => {
+          void markVideoJobProgress(jobId, "render", renderProgress(progress.from, progress.to, done));
+        },
+      }),
+    );
     // Past the frames: the file is saved next, which the progress page shows as its own step.
     await markVideoJobProgress(jobId, "finalize", 92);
     await saveFootage(jobId, new Uint8Array(await readFile(outputLocation)));
