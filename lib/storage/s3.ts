@@ -10,14 +10,14 @@ import {
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { MAX_IMAGE_BYTES, MAX_MEDIA_BYTES } from "@/lib/uploads/limits";
 import { uploadPrefix } from "./upload-key";
 
 export { isOwnedUploadKey, uploadObjectKey } from "./upload-key";
 
 const MAX_LISTED_UPLOADS = 500;
 
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-export const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
+export { MAX_IMAGE_BYTES, MAX_MEDIA_BYTES };
 export const MAX_UPLOAD_BYTES = MAX_MEDIA_BYTES;
 export const UPLOAD_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",

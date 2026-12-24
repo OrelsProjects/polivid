@@ -21,8 +21,16 @@ const errorBody = (error: unknown): ErrorBody | null => {
 export const apiErrorStatus = (error: unknown) =>
   isFetchBaseQueryError(error) && typeof error.status === "number" ? error.status : null;
 
-/** The route's `{ error }` message, or the fallback when it sent none. */
-export const apiErrorMessage = (error: unknown, fallback: string) => errorBody(error)?.error ?? fallback;
+/**
+ * The route's `{ error }` message, or the fallback when it sent none. Vercel answers for us when a
+ * request is too big or runs too long, and its `error` is an object. Rendering that crashes the page,
+ * so only text counts as a message.
+ */
+export const apiErrorMessage = (error: unknown, fallback: string) => {
+  const message: unknown = errorBody(error)?.error;
+  if (typeof message === "string" && message) return message;
+  return apiErrorStatus(error) === 413 ? "That's too large to upload. Choose a smaller file." : fallback;
+};
 
 /** The one call that fixes a refused request, such as making a picture again with Seedream. */
 export const apiErrorFix = (error: unknown) => errorBody(error)?.fix ?? null;
