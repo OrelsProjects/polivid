@@ -156,7 +156,7 @@ export const libraryTools = [
     name: "list_songs",
     title: "List songs",
     category: "library",
-    summary: "List song takes already composed for this person.",
+    summary: "List song takes already composed for this person, each with a listenUrl that plays it in any browser for 24 hours.",
     whenToUse: ["A lyrics video should reuse a song instead of composing a new one. Pass the id as songId."],
     avoidWhen: ["No take fits the lyrics. Use compose_song."],
     inputSchema: none,

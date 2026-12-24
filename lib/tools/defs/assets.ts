@@ -77,10 +77,10 @@ export const assetTools = [
     name: "compose_song",
     title: "Compose a song",
     category: "assets",
-    summary: "Compose one song take from lyrics. A character with a voice re-sings it. Spends credits.",
+    summary: "Compose one song take from lyrics. A character with a voice re-sings it. Spends credits. Returns a listenUrl that plays it in any browser for 24 hours.",
     whenToUse: [
       "A lyrics video needs a song and list_songs has no take that fits.",
-      "Pass the returned songId to make_lyrics_video.",
+      "Give the person the listenUrl so they can hear it, then pass the returned songId to make_lyrics_video.",
     ],
     avoidWhen: ["They uploaded a finished track. Use make_music_video with that file."],
     inputSchema: z.object({
@@ -133,9 +133,10 @@ export const assetTools = [
     name: "design_voice",
     title: "Design a voice",
     category: "assets",
-    summary: "Design voice previews from a description. Spends 1 credit. Returns ids, not the audio.",
+    summary: "Design voice previews from a description. Spends 1 credit. Each has a listenUrl that plays it in any browser for 24 hours.",
     whenToUse: [
       "They want a new voice for a character.",
+      "Give the person every listenUrl so they can pick by ear before you save one.",
       "Pass one returned generatedVoiceId to create_character with voiceMode designed.",
     ],
     avoidWhen: ["They want the studio narrator or a character that already has a voice. Use list_characters."],

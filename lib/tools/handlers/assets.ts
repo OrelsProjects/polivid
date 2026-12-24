@@ -7,6 +7,9 @@ import { createCharacterFromInput } from "@/lib/characters/create-request";
 import { generateCharacterImage } from "@/lib/characters/generate-image";
 import { spendCharacterCredit } from "@/lib/characters/spend";
 import { generateImage } from "@/lib/images/generate";
+import { saveVoicePreview } from "@/lib/listen/audio";
+import { listenUrl } from "@/lib/listen/link";
+import { publicOrigin } from "@/lib/mcp/origin";
 import { createSongDraft, songCharacterId } from "@/lib/music/song-draft";
 import { designVoicePreviews } from "@/lib/production/adapters/elevenlabs";
 import { isImageKey } from "@/lib/storage/upload-key";
@@ -86,7 +89,13 @@ export const composeSongHandler: ToolHandler = async (input, ctx) => {
       hasSinger,
       demo: !hasOpenRouterKey(),
     });
-    return { songId: draft.id, url: `/api/songs/${draft.id}`, seconds: draft.seconds, credits };
+    return {
+      songId: draft.id,
+      url: `/api/songs/${draft.id}`,
+      listenUrl: listenUrl(ctx.origin ?? publicOrigin(), { kind: "song", id: draft.id }),
+      seconds: draft.seconds,
+      credits,
+    };
   } catch (error) {
     return toolError(error, "Couldn't make the song.");
   }
@@ -117,8 +126,18 @@ export const designVoiceHandler: ToolHandler = async (input, ctx) => {
   const spend = await spendCharacterCredit(ctx.userId, "character_voice");
   try {
     const previews = await designVoicePreviews(text(asRecord(input).description), DESIGN_PREVIEW_LINE);
+    const origin = ctx.origin ?? publicOrigin();
     return {
-      previews: previews.map((preview) => ({ generatedVoiceId: preview.generatedVoiceId })),
+      previews: await Promise.all(
+        previews.map(async ({ generatedVoiceId, audioBase64 }) => {
+          // The voices are already paid for, so one that can't be saved still comes back, without a link.
+          const id = await saveVoicePreview(audioBase64).catch((error) => {
+            console.error("Could not save a voice preview", error);
+            return null;
+          });
+          return { generatedVoiceId, ...(id ? { listenUrl: listenUrl(origin, { kind: "voice", id }) } : {}) };
+        }),
+      ),
     };
   } catch (error) {
     await spend.refund().catch(() => undefined);

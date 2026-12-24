@@ -114,6 +114,8 @@ export interface ToolContext {
   /** Pictures, audio, and video the person attached in this chat. */
   attachedMedia: readonly AttachedMedia[];
   timezone: string;
+  /** Public address for links the person opens. Falls back to APP_PUBLIC_URL. */
+  origin?: string;
   /** A video for this chat is queued or filming. Change tools must refuse. */
   filming?: boolean;
   /** They asked the Coach to decide and start, with no storyboard and no look confirmation. */

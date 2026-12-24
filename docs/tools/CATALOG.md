@@ -1015,13 +1015,13 @@ Inputs:
 
 ### compose_song
 
-**Compose a song.** Compose one song take from lyrics. A character with a voice re-sings it. Spends credits.
+**Compose a song.** Compose one song take from lyrics. A character with a voice re-sings it. Spends credits. Returns a listenUrl that plays it in any browser for 24 hours.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 
 Use when:
 - A lyrics video needs a song and list_songs has no take that fits.
-- Pass the returned songId to make_lyrics_video.
+- Give the person the listenUrl so they can hear it, then pass the returned songId to make_lyrics_video.
 
 Don't use when:
 - They uploaded a finished track. Use make_music_video with that file.
@@ -1060,12 +1060,13 @@ Inputs:
 
 ### design_voice
 
-**Design a voice.** Design voice previews from a description. Spends 1 credit. Returns ids, not the audio.
+**Design a voice.** Design voice previews from a description. Spends 1 credit. Each has a listenUrl that plays it in any browser for 24 hours.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 
 Use when:
 - They want a new voice for a character.
+- Give the person every listenUrl so they can pick by ear before you save one.
 - Pass one returned generatedVoiceId to create_character with voiceMode designed.
 
 Don't use when:
@@ -1343,7 +1344,7 @@ Inputs:
 
 ### list_voices
 
-**List voices.** Voices that can speak: the studio narrator, saved characters with a voice, the premade voices, and the speech library used by productions.
+**List voices.** Voices that can speak: the studio narrator, saved characters with a voice, the premade voices, and the speech library used by productions. Premade voices have a listenUrl with a sample the person can play.
 
 Read only.
 
@@ -1555,7 +1556,7 @@ Examples:
 
 ### list_songs
 
-**List songs.** List song takes already composed for this person.
+**List songs.** List song takes already composed for this person, each with a listenUrl that plays it in any browser for 24 hours.
 
 Read only.
 

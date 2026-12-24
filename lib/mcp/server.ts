@@ -149,6 +149,7 @@ const runTool = async (
     attachedCharacterId: "",
     attachedMedia: [],
     timezone: validTimezone(run.timezone ?? null),
+    origin: run.origin,
   };
   try {
     const handled = await handler(data, ctx);

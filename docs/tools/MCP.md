@@ -98,6 +98,7 @@ Destructive tools that cost nothing (cancel, restore) go through the same flow a
 
 - A handler's return value is sent as `structuredContent`, plus the same value as a JSON text block.
 - `{ error }` results set `isError: true`.
+- Audio comes with a `listenUrl` to give the person: song takes (`compose_song`, `list_songs`), designed voices (`design_voice`), and premade voice samples (`list_voices`). It opens a page with a player and needs no sign-in. Song and designed voice links are signed (`lib/listen/link.ts`), name one file, and stop working after 24 hours; premade samples are public files and don't expire.
 - Arguments are validated against the tool's Zod schema before anything runs.
 
 ## Test

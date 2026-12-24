@@ -4,6 +4,8 @@ import { getBalance } from "@/lib/billing/credits";
 import { videoJobCredits } from "@/lib/billing/estimate";
 import { estimateProductionCredits } from "@/lib/billing/production";
 import { listCharacters } from "@/lib/characters/store";
+import { listenUrl } from "@/lib/listen/link";
+import { publicOrigin } from "@/lib/mcp/origin";
 import { listSongDrafts } from "@/lib/music/song-draft";
 import { readHints } from "@/lib/production/hints";
 import { loadStructure } from "@/lib/production/jobs/coordinator";
@@ -192,9 +194,11 @@ export const listUploadsHandler: ToolHandler = async (_input, ctx) => {
 
 export const listSongsHandler: ToolHandler = async (_input, ctx) => {
   const drafts = await listSongDrafts(ctx.userId);
+  const origin = ctx.origin ?? publicOrigin();
   return {
     songs: drafts.slice(0, 12).map((draft) => ({
       id: draft.id,
+      listenUrl: listenUrl(origin, { kind: "song", id: draft.id }),
       seconds: draft.seconds,
       voiceName: draft.voiceName,
       createdAt: draft.createdAt,

@@ -2,6 +2,7 @@ import "server-only";
 import { IMAGE_MODELS } from "@/lib/images/models";
 import { SEEDANCE_STILL_HINT } from "@/lib/tools/fields";
 import { listCharacters } from "@/lib/characters/store";
+import { publicOrigin } from "@/lib/mcp/origin";
 import { hasElevenLabsKey, listVoices } from "@/lib/production/adapters/elevenlabs";
 import { isProductionVideoModel } from "@/lib/production/hints";
 import { TOOL_DEFS } from "@/lib/tools/registry";
@@ -15,7 +16,7 @@ import { MAX_LYRICS_REFERENCES, MAX_PROMPT_LENGTH, MAX_REFERENCE_IMAGES, MAX_VID
 import { ATTACHMENT_ROLES } from "@/lib/video/shot-plan";
 import { MAX_FILMED_LENGTH, MAX_LOOP_LENGTH, STILL_MOTIONS, VISUAL_MEDIA } from "@/lib/video/stills";
 import { liveTools, toolMatches } from "@/lib/video/tool-catalog";
-import { PREMADE_VOICES } from "@/lib/voice/premade";
+import { PREMADE_VOICES, premadeVoiceSample } from "@/lib/voice/premade";
 import { asRecord, text } from "./support";
 
 const makeToolFor = (modeId: string) =>
@@ -120,6 +121,7 @@ export const listTemplatesHandler: ToolHandler = async (input) => {
 
 export const listVoicesHandler: ToolHandler = async (_input, ctx) => {
   const characters = await listCharacters(ctx.userId);
+  const origin = ctx.origin ?? publicOrigin();
   let library: { id: string; name: string }[] = [];
   let libraryNote = "Set ELEVENLABS_API_KEY to list the speech library.";
   if (hasElevenLabsKey()) {
@@ -142,7 +144,14 @@ export const listVoicesHandler: ToolHandler = async (_input, ctx) => {
           note: character.hasImage ? "Saved character with a voice and a picture." : "Saved character with a voice.",
         })),
     ],
-    premade: PREMADE_VOICES.map(({ id, name, detail, gender, accent }) => ({ voiceId: id, name, detail, gender, accent })),
+    premade: PREMADE_VOICES.map(({ id, name, detail, gender, accent }) => ({
+      voiceId: id,
+      name,
+      detail,
+      gender,
+      accent,
+      listenUrl: `${origin}${premadeVoiceSample(id)}`,
+    })),
     premadeNote: "Pass voiceId to a make tool to speak in this voice for one video, or premadeVoiceId to create_character to keep it.",
     library,
     libraryNote,
