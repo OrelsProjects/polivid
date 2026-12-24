@@ -54,9 +54,16 @@ Each call gets a `ToolContext` with that user, no chat attachments, and the time
 
 ## Spending credits: quote, then confirm
 
-Tools with `approval: "user"` spend credits or can't be undone, and they run in two calls. The MCP listing adds an optional `confirmToken` field to those tools. The registry schema itself does not change.
+Tools with `approval: "user"` spend credits or can't be undone. The adapter prices every such call with `priceToolCall` (`lib/tools/lookup-credits.ts`), the same pricing the Coach uses, and then `mcpNeedsQuote` (`lib/mcp/tool-list.ts`) decides:
 
-1. **First call, without `confirmToken`.** The adapter prices the call with `priceToolCall` (`lib/tools/lookup-credits.ts`), the same pricing the Coach uses. It stores a `SpendQuote` and returns:
+- **Under 50 credits: it runs on the first call.** The person isn't asked. The line is `MCP_AUTO_APPROVE_UNDER_CREDITS` (`lib/billing/auto-approve.ts`). A paid run adds `autoApproved: { credits, note }` to its result, so the agent can say what it cost.
+- **50 credits or more, or a price that can't be known before it runs: quote, then confirm.** The two calls are described below.
+- **Destructive tools always quote**, even at 0 credits.
+- A tool with a lower `approvalCredits` keeps its own line: a storyboard asks at 30, and `production_refilm_shot` asks for any paid refilm.
+
+The MCP listing adds an optional `confirmToken` field to these tools, and each description states its line. The registry schema itself does not change.
+
+1. **First call, without `confirmToken`.** For a call that has to ask, the adapter stores a `SpendQuote` and returns:
 
    ```json
    { "needsConfirmation": true, "credits": 65, "balance": 6760, "detail": "prompt · 9:16 · 5s", "confirmToken": "pvq_…", "expiresAt": "…", "next": "…" }
@@ -95,5 +102,5 @@ Destructive tools that cost nothing (cancel, restore) go through the same flow a
 
 ## Test
 
-- `npm test` covers PKCE (RFC 7636 vectors), redirect rules, token kinds, canonical hashing, the listing (an object schema, and `confirmToken` exactly on the approval tools), and the rate limiter.
+- `npm test` covers PKCE (RFC 7636 vectors), redirect rules, token kinds, canonical hashing, the listing (an object schema, and `confirmToken` exactly on the approval tools), the 50-credit line (`mcpNeedsQuote`), and the rate limiter.
 - For a live check, run `npx @modelcontextprotocol/inspector` against `http://localhost:3100/api/mcp`, either with a key or through the OAuth flow.

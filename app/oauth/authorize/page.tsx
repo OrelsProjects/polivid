@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { AuthCard } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MCP_AUTO_APPROVE_UNDER_CREDITS } from "@/lib/billing/auto-approve";
 import { checkAuthorizeRequest, type AuthorizeParams } from "@/lib/mcp/auth/authorize-request";
 import { connection } from "next/server";
 import { auth } from "@/auth";
@@ -15,7 +16,10 @@ export const metadata: Metadata = { title: "Connect an agent" };
 const GRANTS = [
   { icon: Clapperboard, text: "See your videos, productions, characters, songs and uploads" },
   { icon: PenLine, text: "Plan, make and edit videos for you" },
-  { icon: Coins, text: "Spend credits, only after it shows you the price and you agree" },
+  {
+    icon: Coins,
+    text: `Spend credits: under ${MCP_AUTO_APPROVE_UNDER_CREDITS} on its own, ${MCP_AUTO_APPROVE_UNDER_CREDITS} or more only after it shows you the price and you agree`,
+  },
 ];
 
 async function Consent({ searchParams }: { searchParams: Promise<AuthorizeParams> }) {

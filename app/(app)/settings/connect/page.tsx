@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MCP_AUTO_APPROVE_UNDER_CREDITS } from "@/lib/billing/auto-approve";
 import { listApiKeys, listConnectedApps } from "@/lib/mcp/auth/store";
 import { mcpResourceUrl } from "@/lib/mcp/origin";
 import { getCurrentUser } from "@/lib/session";
@@ -42,8 +43,9 @@ export default function ConnectPage() {
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Connect agents</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Let Claude, ChatGPT, Cursor or your own agent drive PoliVid: every mode, model, edit and production. Anything that
-          spends credits shows the price first and runs only after you agree.
+          Let Claude, ChatGPT, Cursor or your own agent drive PoliVid: every mode, model, edit and production. A spend under{" "}
+          {MCP_AUTO_APPROVE_UNDER_CREDITS} credits runs on its own. At {MCP_AUTO_APPROVE_UNDER_CREDITS} credits or more, the agent
+          shows the price first and runs it only after you agree.
         </p>
       </div>
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>

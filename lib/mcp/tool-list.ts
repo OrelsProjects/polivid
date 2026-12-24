@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import { effectNotes, renderDescription } from "@/lib/tools/describe";
+import { MCP_AUTO_APPROVE_UNDER_CREDITS, spendNeedsApproval } from "@/lib/billing/auto-approve";
+import { approvalLine, effectNotes, renderDescription } from "@/lib/tools/describe";
 import { MCP_TOOL_DEFS } from "@/lib/tools/registry";
 import { mcpAnnotations, toolInputJsonSchema } from "@/lib/tools/to-json-schema";
 import { TOOL_CATEGORIES, TOOL_CATEGORY_LABELS, type ToolDefinition } from "@/lib/tools/types";
@@ -7,16 +8,41 @@ import { cardToolMeta } from "./apps/card-data";
 import { videoCardToolMeta } from "./apps/video-card";
 import { CONFIRM_FIELD, CONFIRM_SPEND_TOOL, DECLINE_SPEND_TOOL } from "./canonical";
 
-/** Over MCP every approval tool runs only after a quote is sent back. */
+/** Tools that can come back with a quote over MCP. Whether one call does is `mcpNeedsQuote`. */
 export const needsConfirmation = (definition: ToolDefinition) => definition.approval === "user";
 
-const CONFIRM_DESCRIPTION =
-  `Leave this out: the first call returns the price and a token, and nothing runs. After the person agrees, call ${CONFIRM_SPEND_TOOL} with that token instead of repeating this call.`;
+/** The price at which this tool asks over MCP: 50 credits, or the tool's own line when that is lower. */
+export const mcpApprovalLine = (definition: ToolDefinition) => approvalLine(definition, MCP_AUTO_APPROVE_UNDER_CREDITS);
 
-const confirmNote = (definition: ToolDefinition) =>
-  needsConfirmation(definition)
-    ? `\n\nOver MCP this tool runs in two steps. This call returns a quote (credits, balance, ${CONFIRM_FIELD}) and does nothing. Show the person the cost; if they agree, call ${CONFIRM_SPEND_TOOL} with the ${CONFIRM_FIELD}.`
-    : "";
+/** A low price never waives the ask for a tool that can't be undone, or one that asks for a reason other than credits. */
+const alwaysQuotes = (definition: ToolDefinition) =>
+  needsConfirmation(definition) && (definition.effects.destructive || !definition.effects.spendsCredits);
+
+/**
+ * Whether this call must come back as a quote before it runs. A spend priced under the tool's line
+ * runs on the first call. An unknown price (null) and anything that can't be undone always ask.
+ */
+export const mcpNeedsQuote = (definition: ToolDefinition, credits: number | null) => {
+  if (!needsConfirmation(definition)) return false;
+  if (alwaysQuotes(definition)) return true;
+  return credits === null || spendNeedsApproval(credits, mcpApprovalLine(definition));
+};
+
+const CONFIRM_DESCRIPTION =
+  `Leave this out. When the call needs the person's OK it returns the price and a token, and nothing runs. After the person agrees, call ${CONFIRM_SPEND_TOOL} with that token instead of repeating this call.`;
+
+const QUOTE_STEPS = `this call returns a quote (credits, balance, ${CONFIRM_FIELD}) and does nothing. Show the person the cost; if they agree, call ${CONFIRM_SPEND_TOOL} with the ${CONFIRM_FIELD}.`;
+
+const confirmNote = (definition: ToolDefinition) => {
+  if (!needsConfirmation(definition)) return "";
+  const line = mcpApprovalLine(definition);
+  // A line of 1 means every paid call asks, so there is no cheaper case to describe.
+  if (alwaysQuotes(definition) || line <= 1) return `\n\nOver MCP this tool runs in two steps: ${QUOTE_STEPS}`;
+  return (
+    `\n\nOver MCP a call priced under ${line} credits runs right away, without asking; tell the person what it cost. ` +
+    `At ${line} credits or more, or when the price can't be known before it runs, ${QUOTE_STEPS}`
+  );
+};
 
 /** The second step of every quoted tool. It isn't in the registry because only MCP clients need it. */
 const confirmSpendTool = (): Tool => ({
@@ -73,7 +99,7 @@ export const listMcpTools = () => {
     ...MCP_TOOL_DEFS.map((definition) => ({
     name: definition.name,
     title: definition.title,
-    description: renderDescription(definition) + confirmNote(definition),
+    description: renderDescription(definition, MCP_AUTO_APPROVE_UNDER_CREDITS) + confirmNote(definition),
     inputSchema: jsonSchemaFor(definition),
     annotations: { title: definition.title, ...mcpAnnotations(definition.effects) },
     // Hosts that support MCP Apps show the PoliVid card for video tools.
@@ -94,7 +120,7 @@ export const mcpInstructions = () => {
     "Workflow:",
     "1. Discover first: list_modes, list_models, list_templates, list_voices, list_characters, list_presets, list_uploads, list_songs. Don't guess ids.",
     "2. Plan when it helps: make_storyboard or plan_shots, then pass the scene seconds on as cuts. estimate_credits prices any idea for free.",
-    `3. Tools that spend credits or can't be undone run in two calls. The first returns a quote and ${CONFIRM_FIELD}. Show the person the cost, and only after they agree, call ${CONFIRM_SPEND_TOOL} with that ${CONFIRM_FIELD} (or ${DECLINE_SPEND_TOOL} if they say no). The PoliVid card also has Approve and Decline buttons; if the person used them, ${CONFIRM_SPEND_TOOL} with the same token reports what happened and never runs twice.`,
+    `3. A call priced under ${MCP_AUTO_APPROVE_UNDER_CREDITS} credits runs right away, with no approval; tell the person what it cost. A few tools ask at a lower price, and their entry below says which. A call at ${MCP_AUTO_APPROVE_UNDER_CREDITS} credits or more, one whose price can't be known before it runs, or one that can't be undone returns a quote and ${CONFIRM_FIELD} instead, and nothing runs. Show the person the cost, and only after they agree, call ${CONFIRM_SPEND_TOOL} with that ${CONFIRM_FIELD} (or ${DECLINE_SPEND_TOOL} if they say no). The PoliVid card also has Approve and Decline buttons; if the person used them, ${CONFIRM_SPEND_TOOL} with the same token reports what happened and never runs twice.`,
     "4. Videos and productions run in the background. Poll get_video or get_production until the status is ready, failed, or waiting for input.",
     "5. When a video is ready, open_in_editor gives a projectId. Every edit_* tool changes that timeline for free, and edit_read_timeline shows it.",
     "6. To attach your own picture, audio or video, import it with import_media_from_url (when listed) and pass the key it returns.",
@@ -105,7 +131,9 @@ export const mcpInstructions = () => {
     const tools = MCP_TOOL_DEFS.filter((definition) => definition.category === category);
     if (tools.length === 0) continue;
     lines.push(`${TOOL_CATEGORY_LABELS[category]}:`);
-    for (const definition of tools) lines.push(`- ${definition.name}: ${definition.summary} ${effectNotes(definition)}`);
+    for (const definition of tools) {
+      lines.push(`- ${definition.name}: ${definition.summary} ${effectNotes(definition, MCP_AUTO_APPROVE_UNDER_CREDITS)}`);
+    }
   }
   return lines.join("\n");
 };

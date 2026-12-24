@@ -8,15 +8,19 @@ export const MAX_TOOL_DESCRIPTION_CHARS = 1_600;
 
 const live = (definition: ToolDefinition) => (definition.status ?? "live") === "live";
 
-export const effectNotes = (definition: ToolDefinition) => {
+/** The price at which a tool asks: the surface's standard line, or the tool's own when that is lower. */
+export const approvalLine = (definition: ToolDefinition, standardLine = AUTO_APPROVE_UNDER_CREDITS) =>
+  Math.min(definition.approvalCredits ?? standardLine, standardLine);
+
+/** `standardLine` is the Coach's unless the caller is another surface (MCP asks at a lower price). */
+export const effectNotes = (definition: ToolDefinition, standardLine = AUTO_APPROVE_UNDER_CREDITS) => {
   const notes: string[] = [];
   if (definition.effects.readOnly) notes.push("Read only");
   if (definition.effects.spendsCredits) notes.push("Spends credits");
   if (definition.effects.destructive) notes.push("Destructive");
   if (definition.effects.longRunning) notes.push("Long-running");
   if (definition.approval === "user" && definition.effects.spendsCredits) {
-    const at = definition.approvalCredits ?? AUTO_APPROVE_UNDER_CREDITS;
-    notes.push(`Needs approval at ${at} credits or more`);
+    notes.push(`Needs approval at ${approvalLine(definition, standardLine)} credits or more`);
   } else if (definition.approval === "user") {
     notes.push("Needs approval");
   }
@@ -28,14 +32,14 @@ export const effectNotes = (definition: ToolDefinition) => {
 };
 
 /** What the model sees as the tool description. */
-export const renderDescription = (definition: ToolDefinition) => {
+export const renderDescription = (definition: ToolDefinition, standardLine = AUTO_APPROVE_UNDER_CREDITS) => {
   const lines = [definition.summary, "", "Use when:"];
   for (const item of definition.whenToUse) lines.push(`- ${item}`);
   if (definition.avoidWhen && definition.avoidWhen.length > 0) {
     lines.push("", "Don't use when:");
     for (const item of definition.avoidWhen) lines.push(`- ${item}`);
   }
-  lines.push("", effectNotes(definition));
+  lines.push("", effectNotes(definition, standardLine));
   return lines.join("\n");
 };
 

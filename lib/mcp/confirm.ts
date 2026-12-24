@@ -51,9 +51,20 @@ export const settledQuoteMessage = (outcome: QuoteOutcome) => {
   );
 };
 
-/** First call of an approval tool: price it and hand back a single-use token. Nothing runs. */
-export const quoteToolCall = async (userId: string, definition: ToolDefinition, input: Record<string, unknown>) => {
-  const [credits, balance] = await Promise.all([priceToolCall(userId, definition.name, input), getBalance(userId)]);
+/**
+ * A call that has to wait for the person: price it and hand back a single-use token. Nothing runs.
+ * Pass `priced` when the caller already priced this exact call, so it isn't priced twice.
+ */
+export const quoteToolCall = async (
+  userId: string,
+  definition: ToolDefinition,
+  input: Record<string, unknown>,
+  priced?: { credits: number | null },
+) => {
+  const [credits, balance] = await Promise.all([
+    priced ? priced.credits : priceToolCall(userId, definition.name, input),
+    getBalance(userId),
+  ]);
   // Old quotes are only a record of what was offered. Drop the expired ones as new ones come in.
   void db.spendQuote
     .deleteMany({ where: { userId, expiresAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) } } })

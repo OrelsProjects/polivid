@@ -9,6 +9,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { signAssetToken } from "@/lib/editor/asset-token";
 import { toolHandlers } from "@/lib/tools/handlers";
+import { priceToolCall } from "@/lib/tools/lookup-credits";
 import type { ToolContext, ToolDefinition } from "@/lib/tools/types";
 import type { McpPrincipal } from "./auth/principal";
 import { CONFIRM_FIELD, DECLINE_SPEND_TOOL, splitConfirmToken } from "./canonical";
@@ -24,7 +25,7 @@ import {
   type QuoteVia,
 } from "./confirm";
 import { hashToken } from "./auth/tokens";
-import { listMcpTools, MCP_TOOLS, mcpInstructions, needsConfirmation } from "./tool-list";
+import { listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
 import { hasVideoCard, withVideoCard } from "./apps/card-data";
 import { MCP_APP_MIME_TYPE, VIDEO_CARD_URI, videoCardHtml, videoCardResourceMeta } from "./apps/video-card";
 import { publicOrigin } from "./origin";
@@ -85,7 +86,12 @@ export const callMcpTool = async (name: string, args: unknown, context: McpReque
   const run = runOptions(context);
 
   if (needsConfirmation(definition)) {
-    if (!confirmToken) return toResult(await quoteToolCall(userId, definition, data));
+    if (!confirmToken) {
+      const credits = await priceToolCall(userId, definition.name, data);
+      if (mcpNeedsQuote(definition, credits)) return toResult(await quoteToolCall(userId, definition, data, { credits }));
+      // Under the line: it runs now. A paid run says what it cost, so the agent can pass that on.
+      return runTool(definition, data, run, credits ? ranWithoutAsking(credits, mcpApprovalLine(definition)) : undefined);
+    }
     const redeemed = await redeemQuote(userId, definition.name, data, confirmToken);
     if (!redeemed.ok) {
       if (redeemed.settled) return settledResult(redeemed.settled, run);
@@ -117,8 +123,24 @@ const runOptions = (context: McpRequestContext): RunOptions => ({
   origin: context.origin,
 });
 
-/** Runs a validated (and, if needed, confirmed) call, adding the video card data for video tools. */
-const runTool = async (definition: ToolDefinition, data: Record<string, unknown>, run: RunOptions) => {
+/** Added to the result of a spend that ran without a quote. */
+const ranWithoutAsking = (credits: number, line: number) => ({
+  autoApproved: {
+    credits,
+    note: `This costs ${credits} credits. It is under ${line}, so it ran without asking. Tell the person what it cost.`,
+  },
+});
+
+/**
+ * Runs a validated (and, if needed, confirmed) call, adding the video card data for video tools.
+ * `extra` is merged into a result that isn't an error.
+ */
+const runTool = async (
+  definition: ToolDefinition,
+  data: Record<string, unknown>,
+  run: RunOptions,
+  extra?: Record<string, unknown>,
+) => {
   const handler = toolHandlers[definition.name as keyof typeof toolHandlers];
   const { userId } = run;
   const ctx: ToolContext = {
@@ -129,7 +151,9 @@ const runTool = async (definition: ToolDefinition, data: Record<string, unknown>
     timezone: validTimezone(run.timezone ?? null),
   };
   try {
-    const output = await handler(data, ctx);
+    const handled = await handler(data, ctx);
+    const plain = handled && typeof handled === "object" && !Array.isArray(handled) ? (handled as Record<string, unknown>) : null;
+    const output = extra && plain && typeof plain.error !== "string" ? { ...plain, ...extra } : handled;
     if (!hasVideoCard(definition)) return toResult(output);
     const origin = run.origin ?? publicOrigin();
     return toResult(
