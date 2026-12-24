@@ -342,10 +342,10 @@ export function CharacterEditor({
           {saving ? (
             <>
               <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden />
-              Saving…
+              <span>Saving…</span>
             </>
           ) : (
-            "Save character"
+            <span>Save character</span>
           )}
         </Button>
         <Button type="button" variant="ghost" disabled={saving} onClick={onCancel}>

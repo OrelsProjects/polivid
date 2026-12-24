@@ -193,7 +193,7 @@ export function TwinPanel({ character }: { character: CharacterSummary }) {
         {unchecked.length > 0 ? (
           <Button type="button" variant="outline" size="sm" disabled={queueing} onClick={() => void checkClips(character.id)}>
             {queueing ? <LoaderCircle className="animate-spin" aria-hidden /> : <ScanFace aria-hidden />}
-            Check {unchecked.length === 1 ? "clip" : `${unchecked.length} clips`}
+            <span>{unchecked.length === 1 ? "Check clip" : `Check ${unchecked.length} clips`}</span>
           </Button>
         ) : null}
       </div>
@@ -248,7 +248,7 @@ export function TwinPanel({ character }: { character: CharacterSummary }) {
           </p>
           <Button type="button" className="self-start" disabled={sending} onClick={() => void openCamera()}>
             {sending ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden /> : <Video data-icon="inline-start" aria-hidden />}
-            {sending ? "Sending…" : twin.consentState === "rejected" ? "Record again" : "Record the statement"}
+            <span>{sending ? "Sending…" : twin.consentState === "rejected" ? "Record again" : "Record the statement"}</span>
           </Button>
         </div>
       ) : null}

@@ -40,6 +40,12 @@ const FIELD =
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
+/*
+ * Button labels next to an icon that changes sit in their own <span>. Page translation and some
+ * browser extensions replace bare text with their own elements, and React then can't put the new
+ * icon before text that is gone: "Failed to execute 'insertBefore'", which takes the page down.
+ */
+
 /** Where a voice recording comes from: one of the character's clips, or a file picked just for the voice. */
 type VoiceSource = { clip: CharacterMediaItem } | { file: File };
 type VoiceSample = { id: string; name: string; seconds: number; blob: Blob; url: string };
@@ -379,7 +385,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
           />
           <Button type="button" variant="outline" disabled={busy !== null} onClick={() => fileInput.current?.click()}>
             {busy === "upload" ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden /> : <ImagePlus data-icon="inline-start" aria-hidden />}
-            {busy === "upload" ? "Uploading…" : "Add pictures or clips"}
+            <span>{busy === "upload" ? "Uploading…" : "Add pictures or clips"}</span>
           </Button>
         </div>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
@@ -440,7 +446,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
                     </p>
                     <Button type="button" variant="outline" size="sm" disabled={busy !== null} onClick={() => void rescale(item)}>
                       {busy === `rescale:${item.id}` ? <LoaderCircle className="animate-spin" aria-hidden /> : <Maximize2 aria-hidden />}
-                      {busy === `rescale:${item.id}` ? "Rescaling…" : "Rescale"}
+                      <span>{busy === `rescale:${item.id}` ? "Rescaling…" : "Rescale"}</span>
                     </Button>
                   </div>
                 ) : null}
@@ -506,7 +512,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
                         title="Add the 4 sharpest frames as pictures"
                       >
                         {busy === `frames:${item.id}` ? <LoaderCircle className="animate-spin" aria-hidden /> : <Scissors aria-hidden />}
-                        Frames
+                        <span>Frames</span>
                       </Button>
                       <Button
                         type="button"
@@ -612,7 +618,7 @@ export function CharacterMediaPanel({ character, onVoiceSaved }: {
           <div className="flex flex-wrap gap-2">
             <Button type="button" disabled={voiceSamples.length === 0 || busy !== null} onClick={() => setAgreementOpen(true)}>
               {busy === "voice" ? <LoaderCircle className="animate-spin" data-icon="inline-start" aria-hidden /> : null}
-              {busy === "voice" ? "Building…" : "Build voice"}
+              <span>{busy === "voice" ? "Building…" : "Build voice"}</span>
             </Button>
             <Button type="button" variant="outline" disabled={busy !== null || voiceFull} onClick={() => voiceInput.current?.click()}>
               <Plus aria-hidden data-icon="inline-start" />
