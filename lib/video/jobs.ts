@@ -1,3 +1,4 @@
+import { EDIT_REVIEW_MODE, type ReviewRequest } from "@/lib/editor/review";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/generated/prisma/client";
@@ -109,6 +110,8 @@ export interface VideoJobInput {
   layout?: LayoutJobSettings;
   /** A captions job that captions one of the person's finished videos instead of an upload. */
   captioning?: CaptioningSettings;
+  /** What an editor-review job looks at. It makes no video. */
+  review?: ReviewRequest;
   creditsHeld?: number;
   /** Clips the person chose. Unset means the fewest the model needs. */
   clips?: number;
@@ -217,6 +220,7 @@ export const createQueuedVideoJob = async (userId: string, input: VideoJobInput)
               }
             : {}),
           ...(input.captioning ? { captioning: { sourceVideoId: input.captioning.sourceVideoId, preset: input.captioning.preset } } : {}),
+          ...(input.review ? { review: input.review as unknown as Prisma.InputJsonObject } : {}),
         },
         artifacts: {},
       },
@@ -240,7 +244,8 @@ export const transitionVideoJob = async (
 ) => {
   const saved = await saveTransition(jobId, to, patch);
   // A partner's user's video that ended is reported to the partner, after the change is saved.
-  if (to === "succeeded" || to === "failed" || to === "canceled") {
+  const isReview = readJobInput(saved.input).mode === EDIT_REVIEW_MODE;
+  if (!isReview && (to === "succeeded" || to === "failed" || to === "canceled")) {
     void import("@/lib/partners/webhooks")
       .then(({ notifyPartnerOfVideo }) => notifyPartnerOfVideo(jobId, to))
       .catch((error) => console.error("Could not report the video to its partner", error));

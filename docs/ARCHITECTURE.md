@@ -126,6 +126,13 @@ The Coach is a chat that can call the rest of the product. The tools live in one
 
 A turn can take up to 10 tool steps, so the Coach can look something up and then act.
 
+## Editing tools and the playbook
+
+- `lib/editor` holds the timeline and everything that changes it, as functions from one timeline to the next. `cuts.ts` has cuts, trims, time in and out, and speed. `arrange.ts` has keyframes, split screens, volume lines, ducking, beats and the finish. `transitions.ts` and `animate.ts` work out each frame, and the export, the player and the paused preview all use them.
+- The editor's own controls and the `edit_*` tools call the same functions.
+- `check.ts` finds mistakes from the timeline alone. `edit_review` and `analyze_media` queue an `editor-review` job, because looking at frames and measuring sound needs the worker (`review-job.ts`). It costs nothing and holds no credits.
+- `lib/playbook` is the editing playbook: what each technique is for and the calls that make it. `/ai-playbook`, `/ai-playbook/playbook.md`, the MCP resource and `read_editing_playbook` all read from it. Its test runs every call against the tools' own inputs, so a changed tool fails there first.
+
 ## Folder map
 
 ```

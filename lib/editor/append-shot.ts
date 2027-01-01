@@ -1,9 +1,10 @@
+import { sourceFrameAt } from "./clip-time";
 import { FPS } from "@/lib/video/schema";
 import { addAsset, addItem, createImageItem, createVideoItem } from "./operations";
 import { makeTrack, type Asset, type Timeline, type TimelineItem } from "./schema";
 
 /** The main video track: the first track that holds pictures. A new shot continues it. */
-const mainTrack = (timeline: Timeline) => timeline.tracks.find((track) => track.kind === "visual") ?? null;
+export const mainTrack = (timeline: Timeline) => timeline.tracks.find((track) => track.kind === "visual") ?? null;
 
 const endOf = (item: TimelineItem) => item.from + item.durationInFrames;
 
@@ -24,7 +25,8 @@ export const lastShownSource = (timeline: Timeline): { asset: Asset; atSec: numb
   if (!last || last.item.kind !== "video") return null;
   const asset = timeline.assets.find((entry) => entry.id === (last.item as { assetId: string }).assetId);
   if (!asset || asset.kind !== "video") return null;
-  const stops = last.item.trimStart + last.item.durationInFrames;
+  // The frame shown last, plus one: a clip can be slowed, frozen or run backwards.
+  const stops = Math.round(sourceFrameAt(last.item, last.item.durationInFrames - 1)) + 1;
   return {
     asset,
     atSec: stops / FPS,

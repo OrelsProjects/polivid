@@ -99,6 +99,14 @@ Each quote records its outcome (`approved` with the `jobId`, or `declined`). If 
 
 Destructive tools that cost nothing (cancel, restore) go through the same flow and quote `credits: 0`.
 
+## Editing
+
+An agent edits in a loop: `read_editing_playbook`, `analyze_media` on the raw clips, `edit_batch`, `edit_check`, `edit_review`, fixes, `export_edit`.
+
+- `analyze_media` and `edit_review` return a `reviewId`. `get_edit_review` answers with sheets of frames and a waveform as pictures, plus the measurements. They run on the worker, so a new kind of review needs the worker released as well as the site.
+- In `edit_batch`, `"$2"` is the clip that step 2 made, `"$2.3"` its third clip and `"$2.last"` its last. If one step fails, nothing is saved.
+- The whole playbook is also the resource `polivid://editing-playbook`, and a public page at `/ai-playbook` with a plain-text copy at `/ai-playbook/playbook.md`.
+
 ## Files
 
 | Path | What it is |

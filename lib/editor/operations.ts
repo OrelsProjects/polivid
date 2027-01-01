@@ -1,4 +1,6 @@
 import { FPS, type VideoFormat } from "@/lib/video/schema";
+import { keyframesFrom, levelsFrom } from "./animate";
+import { isSilencedByTiming, longestFor, sourceSpan, timingFromStart, timingToLength } from "./clip-time";
 import {
   assetById,
   defaultTextAnimation,
@@ -18,18 +20,17 @@ import {
   type TimelineItem,
   type Track,
   type TrackKind,
-  type Transition,
   type VideoItem,
 } from "./schema";
 
 const clone = (timeline: Timeline): Timeline => structuredClone(timeline);
 
-const replaceTrack = (timeline: Timeline, trackId: string, next: Track): Timeline => ({
+export const replaceTrack = (timeline: Timeline, trackId: string, next: Track): Timeline => ({
   ...timeline,
   tracks: timeline.tracks.map((track) => (track.id === trackId ? next : track)),
 });
 
-const replaceItem = (timeline: Timeline, itemId: string, next: TimelineItem): Timeline => {
+export const replaceItem = (timeline: Timeline, itemId: string, next: TimelineItem): Timeline => {
   const found = findItem(timeline, itemId);
   if (!found) return timeline;
   return replaceTrack(timeline, found.track.id, {
@@ -38,7 +39,7 @@ const replaceItem = (timeline: Timeline, itemId: string, next: TimelineItem): Ti
   });
 };
 
-const assertUnlocked = (track: Track) => {
+export const assertUnlocked = (track: Track) => {
   if (track.locked) throw new Error("This track is locked.");
 };
 
@@ -55,10 +56,46 @@ const sourceLimit = (timeline: Timeline, item: TimelineItem) => {
 
 const clampTrimmed = (item: TimelineItem, limit: number | null): TimelineItem => {
   if (!hasTrimStart(item) || limit == null) return item;
-  const maxDuration = Math.max(1, limit - item.trimStart);
-  if (item.durationInFrames <= maxDuration) return item;
+  const maxDuration = longestFor(item, limit - item.trimStart);
+  if (maxDuration === null || item.durationInFrames <= maxDuration) return item;
   return { ...item, durationInFrames: maxDuration };
 };
+
+const isBackwards = (item: TimelineItem) => item.kind === "video" && item.reverse === true;
+
+/** How much longer a clip can get at each end before its file runs out, in frames of the timeline. Null for no limit. */
+export const spareFrames = (timeline: Timeline, item: TimelineItem): { start: number | null; end: number | null } => {
+  if (!hasTrimStart(item)) return { start: null, end: null };
+  const limit = sourceLimit(timeline, item);
+  const span = sourceSpan(item);
+  const room = (available: number) => {
+    const longest = longestFor(item, available);
+    return longest === null ? null : Math.max(0, longest - item.durationInFrames);
+  };
+  const before = room(item.trimStart + span);
+  const after = limit === null ? null : room(limit - item.trimStart);
+  return isBackwards(item) ? { start: after, end: before } : { start: before, end: after };
+};
+
+/** What a clip's moves, volume line and timed words become when it starts `delta` frames later. */
+const innerFromStart = <T extends TimelineItem>(item: T, delta: number): T => {
+  const next = { ...item };
+  if ("keyframes" in next && next.keyframes && "transform" in next) next.keyframes = keyframesFrom(next, delta);
+  if ("levels" in next && next.levels) next.levels = levelsFrom(next.levels, delta);
+  return next;
+};
+
+/** The clip starting `delta` frames later than it does, with its end where it was. */
+export const fromLaterStart = <T extends TimelineItem>(item: T, delta: number): T => {
+  const timed = hasTrimStart(item) ? timingFromStart(item, delta) : { ...item, durationInFrames: item.durationInFrames - delta };
+  // Worked out from the clip as it was: that's what its moves are timed to.
+  const { keyframes, levels } = innerFromStart(item, delta) as Partial<VideoItem>;
+  return { ...timed, from: item.from + delta, ...(keyframes ? { keyframes } : {}), ...(levels ? { levels } : {}) };
+};
+
+/** The clip running `length` frames from where it starts. */
+export const toLength = <T extends TimelineItem>(item: T, length: number): T =>
+  hasTrimStart(item) ? timingToLength(item, length) : { ...item, durationInFrames: length };
 
 export const addAsset = (timeline: Timeline, asset: Asset): Timeline => {
   if (timeline.assets.some((entry) => entry.id === asset.id)) return timeline;
@@ -120,27 +157,42 @@ export const trimItem = (
   assertUnlocked(found.track);
   const item = found.item;
   const end = item.from + item.durationInFrames;
-  const limit = sourceLimit(timeline, item);
 
   if (edge === "end") {
     const duration = Math.max(1, nextFrame - item.from);
-    return replaceItem(timeline, itemId, clampTrimmed({ ...item, durationInFrames: duration }, limit));
+    const room = spareFrames(timeline, item).end;
+    return replaceItem(timeline, itemId, toLength(item, room === null ? duration : Math.min(duration, item.durationInFrames + room)));
   }
 
-  const clampedFrom = Math.max(0, Math.min(nextFrame, end - 1));
+  // A clip can't start before its file does. Going further would slide what it plays out of place.
+  const room = spareFrames(timeline, item).start;
+  const earliest = room === null ? 0 : Math.max(0, item.from - room);
+  const clampedFrom = Math.max(earliest, Math.min(nextFrame, end - 1));
   const delta = clampedFrom - item.from;
   if (delta === 0) return timeline;
-  const next: TimelineItem = {
-    ...item,
-    from: clampedFrom,
-    durationInFrames: item.durationInFrames - delta,
-  };
-  if (hasTrimStart(next)) {
-    const trimStart = Math.max(0, next.trimStart + delta);
-    const limited = limit == null ? trimStart : Math.min(trimStart, Math.max(0, limit - 1));
-    return replaceItem(timeline, itemId, clampTrimmed({ ...next, trimStart: limited }, limit));
+  return replaceItem(timeline, itemId, fromLaterStart(item, delta));
+};
+
+/** One clip as two, meeting at a frame inside it. Nothing that starts or ends the clip happens at the join. */
+export const halves = (item: TimelineItem, atFrame: number): [TimelineItem, TimelineItem] => {
+  const length = atFrame - item.from;
+  const left = { ...toLength(item, length), transitionOut: null };
+  const right = { ...fromLaterStart(structuredClone(item), length), id: newId(), transitionIn: null };
+  if (left.kind === "text" && right.kind === "text" && item.kind === "text") {
+    left.animationOut = { type: "none", durationInFrames: 0 };
+    right.animationIn = { type: "none", durationInFrames: 0 };
+    if (item.words) {
+      // Both halves keep the whole line, so the words stay timed to when they are said.
+      right.words = item.words.map((word) => ({ ...word, from: Math.max(0, word.from - length), to: Math.max(0, word.to - length) }));
+    }
   }
-  return replaceItem(timeline, itemId, next);
+  if (left.kind === "audio" || left.kind === "video") {
+    if (left.fadeOut) left.fadeOut = 0;
+  }
+  if (right.kind === "audio" || right.kind === "video") {
+    if (right.fadeIn) right.fadeIn = 0;
+  }
+  return [left, right];
 };
 
 export const splitItem = (timeline: Timeline, itemId: string, atFrame: number): Timeline => {
@@ -149,18 +201,7 @@ export const splitItem = (timeline: Timeline, itemId: string, atFrame: number): 
   assertUnlocked(found.track);
   const item = found.item;
   if (atFrame <= item.from || atFrame >= item.from + item.durationInFrames) return timeline;
-  const leftDuration = atFrame - item.from;
-  const rightDuration = item.durationInFrames - leftDuration;
-  const left = { ...item, durationInFrames: leftDuration };
-  const right: TimelineItem = {
-    ...structuredClone(item),
-    id: newId(),
-    from: atFrame,
-    durationInFrames: rightDuration,
-  };
-  if (hasTrimStart(right)) {
-    right.trimStart = item.kind === "scene" || item.kind === "video" || item.kind === "audio" ? item.trimStart + leftDuration : right.trimStart;
-  }
+  const [left, right] = halves(item, atFrame);
   return replaceTrack(timeline, found.track.id, {
     ...found.track,
     items: found.track.items.flatMap((entry) => (entry.id === itemId ? [left, right] : [entry])),
@@ -214,18 +255,55 @@ export const patchItem = (timeline: Timeline, itemId: string, patch: Partial<Tim
   return replaceItem(timeline, itemId, clampTrimmed(next, sourceLimit(timeline, next)));
 };
 
-export const setCrossfade = (timeline: Timeline, firstId: string, secondId: string, frames: number): Timeline => {
-  const first = findItem(timeline, firstId);
-  const second = findItem(timeline, secondId);
-  if (!first || !second || first.track.id !== second.track.id) return timeline;
-  assertUnlocked(first.track);
-  const overlap = Math.max(1, Math.min(frames, first.item.durationInFrames - 1, second.item.durationInFrames - 1));
-  const fade: Transition = { type: "fade", durationInFrames: overlap };
-  const later = first.item.from <= second.item.from ? second.item : first.item;
-  const earlier = later.id === first.item.id ? second.item : first.item;
-  let next = replaceItem(timeline, earlier.id, { ...earlier, transitionOut: fade });
-  next = replaceItem(next, later.id, { ...later, from: Math.max(0, earlier.from + earlier.durationInFrames - overlap), transitionIn: fade });
-  return next;
+/** Video clips closer than this to another sound go on a lane of their own, which leaves room to overlap them. */
+const SOUND_LANE_GAP = FPS;
+
+export const canSeparateSound = (timeline: Timeline, itemId: string) => {
+  const found = findItem(timeline, itemId);
+  return found?.item.kind === "video" && found.item.volume > 0 && !found.track.muted && !found.track.locked;
+};
+
+/**
+ * Puts a video clip's sound on an audio track as a clip of its own, in sync, and silences the video
+ * clip. Each can then be moved and trimmed without the other, as J-cuts and L-cuts need. The sound
+ * plays from the same file, so nothing is copied. Neighbouring clips' sounds land on different lanes.
+ */
+export const separateSound = (timeline: Timeline, itemId: string): { timeline: Timeline; soundId: string } => {
+  const found = findItem(timeline, itemId);
+  if (found?.item.kind !== "video") throw new Error("Only a video clip's sound can be separated.");
+  assertUnlocked(found.track);
+  const item = found.item;
+  if (item.volume === 0 || found.track.muted) throw new Error("This clip is silent, so there is no sound to separate.");
+  if (isSilencedByTiming(item)) throw new Error("This clip plays at a changing speed, backwards or held still, so it has no sound.");
+  const sound: AudioItem = {
+    kind: "audio",
+    id: newId(),
+    from: item.from,
+    durationInFrames: item.durationInFrames,
+    transitionIn: null,
+    transitionOut: null,
+    assetId: item.assetId,
+    trimStart: item.trimStart,
+    volume: item.volume,
+    fadeIn: item.fadeIn ?? 0,
+    fadeOut: item.fadeOut ?? 0,
+    ...(item.speed ? { speed: item.speed } : {}),
+    ...(item.levels ? { levels: item.levels } : {}),
+  };
+  const end = item.from + item.durationInFrames;
+  const hasRoom = (track: Track) =>
+    track.kind === "audio" &&
+    !track.locked &&
+    !track.muted &&
+    !track.hidden &&
+    track.items.every((other) => other.from >= end + SOUND_LANE_GAP || other.from + other.durationInFrames <= item.from - SOUND_LANE_GAP);
+  let next = replaceItem(timeline, itemId, { ...item, volume: 0 });
+  let lane = next.tracks.find(hasRoom);
+  if (!lane) {
+    next = addTrack(next, "audio", "Clip sound");
+    lane = next.tracks.at(-1)!;
+  }
+  return { timeline: replaceTrack(next, lane.id, { ...lane, items: [...lane.items, sound] }), soundId: sound.id };
 };
 
 export const addTrack = (timeline: Timeline, kind: TrackKind, name?: string): Timeline => {

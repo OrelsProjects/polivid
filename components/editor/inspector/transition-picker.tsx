@@ -1,10 +1,15 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import { patchItem } from "@/lib/editor/operations";
-import { TRANSITION_TYPES, type Timeline, type TimelineItem, type Transition } from "@/lib/editor/schema";
+import { DIRECTIONS, TRANSITION_TYPES, type Direction, type Timeline, type TimelineItem, type Transition } from "@/lib/editor/schema";
+import { TRANSITIONS } from "@/lib/editor/transitions";
+import { FPS } from "@/lib/video/schema";
 import { useEditorActions } from "../editor-provider";
+import { Choices } from "./choices";
 
+export const DIRECTION_NAMES: Record<Direction, string> = { left: "Left", right: "Right", up: "Up", down: "Down" };
+
+/** How one edge of a clip comes in or goes out, on its own. Joining two clips is the cut section's work. */
 export function TransitionPicker({
   item,
   timeline,
@@ -16,29 +21,25 @@ export function TransitionPicker({
 }) {
   const actions = useEditorActions();
   const current = item[edge];
-
-  const handlePick = (type: Transition["type"] | "none") => {
-    const next: Transition | null = type === "none" ? null : { type, durationInFrames: current?.durationInFrames ?? 12 };
-    actions.applyTimeline(patchItem(timeline, item.id, { [edge]: next }));
-  };
+  const set = (next: Transition | null) => actions.applyTimeline(patchItem(timeline, item.id, { [edge]: next }));
 
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-[11px] font-medium text-muted-foreground">{edge === "transitionIn" ? "In" : "Out"}</span>
-      <div className="flex flex-wrap gap-1">
-        {(["none", ...TRANSITION_TYPES] as const).map((type) => (
-          <Button
-            key={type}
-            type="button"
-            size="xs"
-            variant={(current?.type ?? "none") === type ? "default" : "ghost"}
-            aria-pressed={(current?.type ?? "none") === type}
-            onClick={() => handlePick(type)}
-          >
-            {type}
-          </Button>
-        ))}
-      </div>
+    <div className="flex flex-col gap-2">
+      <Choices
+        label={edge === "transitionIn" ? "In" : "Out"}
+        options={TRANSITION_TYPES.map((id) => ({ id, name: TRANSITIONS[id].name }))}
+        value={current?.type}
+        onPick={(type) => set(type ? { type, durationInFrames: Math.round(TRANSITIONS[type].seconds * FPS) } : null)}
+      />
+      {current && TRANSITIONS[current.type].direction ? (
+        <Choices
+          label="Moves"
+          none="Usual way"
+          options={DIRECTIONS.map((id) => ({ id, name: DIRECTION_NAMES[id] }))}
+          value={current.direction}
+          onPick={(direction) => set({ ...current, direction })}
+        />
+      ) : null}
     </div>
   );
 }

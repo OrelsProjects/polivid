@@ -26,9 +26,9 @@ import {
   transitionEdit,
   updateTrackEdit,
 } from "./coach-edits";
-import { addItem, createTextItem, createVideoItem } from "./operations";
+import { addAsset, addItem, createTextItem, createVideoItem } from "./operations";
 import { defaultTextStyle, emptyTimeline, findItem, type Asset, type Timeline } from "./schema";
-import { combinePlans, EDIT_BUILDERS, EditInputError } from "@/lib/tools/handlers/edit-builders";
+import { batchPlan, EDIT_BUILDERS, EditInputError } from "@/lib/tools/handlers/edit-builders";
 
 const asset = (kind: Asset["kind"], id: string, seconds: number | null = 10): Asset => ({
   id,
@@ -207,7 +207,10 @@ test("sound effects default to full volume with no fades, and fades can change l
   assert.ok(after.kind === "audio");
   assert.equal(after.fadeOut, FPS);
   assert.equal(after.volume, 0.6);
-  assert.throws(() => audioEdit(faded, { itemId: timeline.tracks[0].items[0].id, fadeInSec: 1 }), /don't fade/);
+  // A video clip's own sound fades the same way.
+  const clip = item(audioEdit(faded, { itemId: timeline.tracks[0].items[0].id, fadeInSec: 1 }).timeline, timeline.tracks[0].items[0].id);
+  assert.ok(clip.kind === "video");
+  assert.equal(clip.fadeIn, FPS);
 });
 
 test("detail reading includes every property and the assets", () => {
@@ -221,16 +224,40 @@ test("detail reading includes every property and the assets", () => {
 
 test("batch builders run in order as one change and reject bad input", () => {
   const { timeline, itemId } = withClip();
-  const plan = combinePlans([
-    EDIT_BUILDERS.edit_split({ itemId, atSec: 4 }),
-    EDIT_BUILDERS.edit_add_text({ text: "Go", startSec: 0, endSec: 1 }),
-    EDIT_BUILDERS.edit_set_project({ title: "Cut", format: "1:1" }),
+  const plan = batchPlan([
+    { tool: "edit_split", args: { itemId, atSec: 4 } },
+    { tool: "edit_add_text", args: { text: "Go", startSec: 0, endSec: 1 } },
+    { tool: "edit_set_project", args: { title: "Cut", format: "1:1" } },
   ]);
   const change = plan.edit(timeline);
   assert.equal(change.timeline.format, "1:1");
   assert.equal(plan.title, "Cut");
   assert.equal(change.timeline.tracks[0].items.length, 2);
   assert.ok(change.changedItemIds.length >= 3);
-  assert.throws(() => EDIT_BUILDERS.edit_set_transition({ itemId, type: "spin" }), EditInputError);
+  assert.throws(() => EDIT_BUILDERS.edit_set_transition({ itemId, type: "sparkle" }), EditInputError);
   assert.throws(() => EDIT_BUILDERS.edit_set_project({}), EditInputError);
+});
+
+test("the steps edit_separate_sound describes make a J-cut", () => {
+  let timeline = emptyTimeline("9:16");
+  const clips = ["a", "b"].map((id, index) => {
+    const asset: Asset = { id, kind: "video", source: { type: "upload", key: `uploads/u/${id}.mp4` }, name: id, durationInFrames: 90, width: null, height: null };
+    const item = createVideoItem(asset, index * 90);
+    timeline = addItem(addAsset(timeline, asset), item);
+    return item.id;
+  });
+  const second = clips[1]!;
+  const separated = EDIT_BUILDERS.edit_separate_sound({ itemId: second }).edit(timeline);
+  const soundId = separated.changedItemIds[1]!;
+  const cut = batchPlan([
+    { tool: "edit_trim", args: { itemId: second, startSec: 3.5 } },
+    { tool: "edit_move", args: { itemId: second, startSec: 3 } },
+    { tool: "edit_move", args: { itemId: soundId, startSec: 2.5 } },
+  ]).edit(separated.timeline);
+  const items = readTimeline(cut.timeline, { detail: true }).tracks.flatMap((track) => track.items);
+  const picture = items.find((item) => item.id === second)!;
+  const sound = items.find((item) => item.id === soundId)!;
+  assert.deepEqual([picture.startSec, picture.volume, picture.props?.trimStartSec], [3, 0, 0.5]);
+  assert.deepEqual([sound.startSec, sound.volume, sound.props?.trimStartSec, sound.sound], [2.5, 1, 0, "separated"]);
+  assert.throws(() => EDIT_BUILDERS.edit_separate_sound({ itemId: soundId }).edit(cut.timeline), /video clip/);
 });

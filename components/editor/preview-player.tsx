@@ -12,6 +12,9 @@ import { useEditorActions, useEditorPlayback, useEditorSelection, useEditorTimel
 import { ScrubOverlay } from "./scrub-overlay";
 import { TransformOverlay } from "./transform-overlay";
 
+/** The player throws past this many. Separated clip sounds, music and effects add up, and each loads a second early. */
+const MAX_SOUNDS_AT_ONCE = 24;
+
 const PreviewStage = ({ playerRef }: { playerRef: RefObject<PlayerRef | null> }) => {
   const timeline = useEditorTimeline();
   const selection = useEditorSelection();
@@ -52,6 +55,7 @@ const PreviewStage = ({ playerRef }: { playerRef: RefObject<PlayerRef | null> })
           controls={false}
           initiallyMuted={false}
           clickToPlay={false}
+          numberOfSharedAudioTags={MAX_SOUNDS_AT_ONCE}
         />
         <ScrubOverlay />
         {selection && <TransformOverlay />}

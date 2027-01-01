@@ -1,6 +1,8 @@
 import { FPS } from "@/lib/video/schema";
 import type { VideoFormat } from "@/lib/video/schema";
-import { appendAtMainTrackEnd, placeOverMainTrack } from "./append-shot";
+import { appendAtMainTrackEnd, mainTrack, placeOverMainTrack } from "./append-shot";
+import { clipSpeeds } from "./clip-time";
+import { insertTime, makeCut } from "./cuts";
 import { cropToRatio, tidyCrop, type CropRatio, type Size } from "./crop";
 import { tidyEffects } from "./effects";
 import { coverFrame } from "./framing";
@@ -20,7 +22,7 @@ import {
   removeTrack,
   reorderTracks,
   rippleDelete,
-  setCrossfade,
+  separateSound,
   setFormat,
   splitItem,
   trimItem,
@@ -35,7 +37,9 @@ import {
   timelineDurationInFrames,
   type Asset,
   type AudioRole,
+  type BlendMode,
   type Crop,
+  type Direction,
   type Effects,
   type FitMode,
   type ImageItem,
@@ -59,6 +63,8 @@ export type TextPosition = "top" | "center" | "bottom";
 export interface EditChange {
   timeline: Timeline;
   changedItemIds: string[];
+  /** What the agent should know about how it was done. */
+  note?: string;
 }
 
 export interface TimelineReading {
@@ -80,14 +86,23 @@ export interface TimelineReading {
       name?: string;
       /** Present on video and audio clips. 0 is silent. */
       volume?: number;
-      /** `footage` is the filmed clip's own sound. */
-      sound?: "footage";
+      /** `footage` is the filmed clip's own sound. `separated` is an audio clip that holds a video clip's sound. */
+      sound?: "footage" | "separated";
       /** caption, music, sfx, or voice, when the editor knows. */
       role?: string;
+      /** Present when the clip isn't played at its own speed. */
+      speed?: number;
+      speedTo?: number;
+      reverse?: boolean;
+      freeze?: boolean;
       /** Every property, with times in seconds. Only with detail. */
       props?: Record<string, unknown>;
     }[];
   }[];
+  /** Named moments, such as beats. */
+  markers?: { id: string; atSec: number; label: string }[];
+  /** What is done to the whole video: background, letterbox, grain, loudness. */
+  finish?: Timeline["finish"];
   /** Media on the timeline. Only with detail. */
   assets?: { id: string; kind: string; name: string; durationSec: number | null; source: string }[];
 }
@@ -133,8 +148,31 @@ const itemName = (timeline: Timeline, item: TimelineItem) => {
   return undefined;
 };
 
-const transitionView = (value: { type: string; durationInFrames: number } | null) =>
-  value ? { type: value.type, seconds: seconds(value.durationInFrames) } : null;
+const transitionView = (value: { type: string; durationInFrames: number; direction?: string } | null) =>
+  value ? { type: value.type, seconds: seconds(value.durationInFrames), ...(value.direction ? { direction: value.direction } : {}) } : null;
+
+/** How a clip's file is played, when it isn't simply played as it is. */
+const timingView = (item: TimelineItem) => {
+  if (item.kind === "video" && item.freeze) return { freeze: true };
+  if (item.kind !== "video" && item.kind !== "audio") return {};
+  const { start, end } = clipSpeeds(item);
+  return {
+    ...(start !== 1 || end !== 1 ? { speed: start } : {}),
+    ...(end !== start ? { speedTo: end } : {}),
+    ...(item.kind === "video" && item.reverse ? { reverse: true } : {}),
+  };
+};
+
+/** Times inside a clip are given as times of the whole timeline, like every other time an agent sees. */
+const onTimeline = <T extends { at: number }>(item: TimelineItem, points: readonly T[] | undefined) =>
+  points?.map(({ at, ...rest }) => ({ atSec: seconds(item.from + at), ...rest }));
+
+const levelsView = (item: TimelineItem) => {
+  if ((item.kind !== "video" && item.kind !== "audio") || !item.levels?.length) return {};
+  return {
+    levels: item.levels.map(({ at, gain }) => ({ atSec: seconds(item.from + at), db: gain <= 0.001 ? -60 : Math.round(200 * Math.log10(gain)) / 10 })),
+  };
+};
 
 /** Every editable property of one clip, in seconds, for agents that need more than the map. */
 export const itemProps = (item: TimelineItem): Record<string, unknown> => {
@@ -143,7 +181,13 @@ export const itemProps = (item: TimelineItem): Record<string, unknown> => {
     transitionOut: transitionView(item.transitionOut),
   };
   if (hasTrimStart(item)) base.trimStartSec = seconds(item.trimStart);
-  if (item.kind === "video") Object.assign(base, { assetId: item.assetId, volume: item.volume });
+  Object.assign(base, timingView(item), levelsView(item));
+  if (item.kind === "video") {
+    Object.assign(base, { volume: item.volume, fadeInSec: seconds(item.fadeIn ?? 0), fadeOutSec: seconds(item.fadeOut ?? 0) });
+  }
+  if ((item.kind === "video" || item.kind === "image" || item.kind === "text") && item.keyframes?.length) {
+    base.keyframes = onTimeline(item, item.keyframes);
+  }
   if (item.kind === "video" || item.kind === "image") {
     Object.assign(base, {
       assetId: item.assetId,
@@ -152,6 +196,8 @@ export const itemProps = (item: TimelineItem): Record<string, unknown> => {
       motion: item.motion ?? null,
       crop: item.crop ?? null,
       effects: item.effects ?? null,
+      blend: item.blend ?? null,
+      region: item.region ? { x: item.region.x, y: item.region.y, width: item.region.w, height: item.region.h, radius: item.radius ?? 0 } : null,
     });
   }
   if (item.kind === "text") {
@@ -183,6 +229,8 @@ const sourceLabel = (asset: Asset) => {
 export const readTimeline = (timeline: Timeline, options: { detail?: boolean } = {}): TimelineReading => ({
   durationSec: seconds(timelineDurationInFrames(timeline)),
   format: timeline.format,
+  ...(timeline.markers?.length ? { markers: timeline.markers.map(({ id, at, label }) => ({ id, atSec: seconds(at), label })) } : {}),
+  ...(timeline.finish ? { finish: timeline.finish } : {}),
   ...(options.detail
     ? {
         assets: timeline.assets.map((asset) => ({
@@ -210,7 +258,9 @@ export const readTimeline = (timeline: Timeline, options: { detail?: boolean } =
       name: itemName(timeline, item),
       ...(item.kind === "video" || item.kind === "audio" ? { volume: item.volume } : {}),
       ...(footageSound(timeline, item) ? { sound: "footage" as const } : {}),
+      ...(item.kind === "audio" && assetById(timeline, item.assetId)?.kind === "video" ? { sound: "separated" as const } : {}),
       ...(roleOf(item) ? { role: roleOf(item) } : {}),
+      ...timingView(item),
       ...(options.detail ? { props: itemProps(item) } : {}),
     })),
   })),
@@ -278,7 +328,7 @@ export const moveEdit = (timeline: Timeline, input: { itemId: string; startSec?:
 export const addMusicEdit = (
   timeline: Timeline,
   asset: Asset,
-  input: { startSec?: number; volume?: number; fadeInSec?: number; fadeOutSec?: number; role?: AudioRole; durationSec?: number },
+  input: { startSec?: number; volume?: number; fadeInSec?: number; fadeOutSec?: number; role?: AudioRole; durationSec?: number; sourceStartSec?: number },
 ): EditChange => {
   if (asset.kind !== "audio") throw new Error("That file is not audio.");
   const sfx = input.role === "sfx";
@@ -287,9 +337,24 @@ export const addMusicEdit = (
   item.volume = input.volume ?? (sfx ? 1 : 0.35);
   item.fadeIn = frames(input.fadeInSec ?? (sfx ? 0 : 0.4));
   item.fadeOut = frames(input.fadeOutSec ?? (sfx ? 0 : 0.6));
-  if (input.durationSec != null) item.durationInFrames = Math.max(1, frames(input.durationSec));
+  if (input.sourceStartSec) {
+    const skipped = frames(input.sourceStartSec);
+    if (skipped >= item.durationInFrames) throw new Error(`That file is only ${(item.durationInFrames / FPS).toFixed(1)} s long.`);
+    item.trimStart = skipped;
+    item.durationInFrames -= skipped;
+  }
+  let note: string | undefined;
+  if (input.durationSec != null) item.durationInFrames = Math.max(1, Math.min(item.durationInFrames, frames(input.durationSec)));
+  else if (!sfx) {
+    // A song is nearly always longer than the cut, and would leave an empty screen after the last shot.
+    const pictureEnd = Math.max(0, ...timeline.tracks.filter((track) => track.kind === "visual").flatMap((track) => track.items.map((entry) => entry.from + entry.durationInFrames)));
+    if (pictureEnd > item.from && item.from + item.durationInFrames > pictureEnd) {
+      item.durationInFrames = pictureEnd - item.from;
+      note = "The music stops with the picture. If the cut gets longer, pull its end out with edit_trim.";
+    }
+  }
   const next = addItem(addAsset(timeline, asset), item);
-  return { timeline: next, changedItemIds: [item.id] };
+  return { timeline: next, changedItemIds: [item.id], note };
 };
 
 export const setVolumeEdit = (
@@ -412,24 +477,28 @@ export const crossfadeEdit = (timeline: Timeline, input: { firstId: string; seco
   const first = requireItem(timeline, input.firstId);
   const second = requireItem(timeline, input.secondId);
   if (first.track.id !== second.track.id) throw new Error("Both clips must be on the same track.");
-  return {
-    timeline: setCrossfade(timeline, input.firstId, input.secondId, frames(input.seconds ?? 0.4)),
-    changedItemIds: [input.firstId, input.secondId],
-  };
+  return makeCut(timeline, { firstId: input.firstId, secondId: input.secondId, kind: "fade", frames: frames(input.seconds ?? 0.4), method: "overlap" });
 };
 
 export type TransitionEdge = "in" | "out" | "both";
 
+/** These cover the whole frame, so they only make sense on a picture that fills it. */
+const WHOLE_FRAME: readonly TransitionType[] = ["dip-black", "dip-white", "flash", "light-leak"];
+
 export const transitionEdit = (
   timeline: Timeline,
-  input: { itemId: string; edge?: TransitionEdge; type: TransitionType | "none"; seconds?: number },
+  input: { itemId: string; edge?: TransitionEdge; type: TransitionType | "none"; seconds?: number; direction?: Direction },
 ): EditChange => {
   const found = requireItem(timeline, input.itemId);
   if (found.item.kind === "audio") throw new Error("Audio fades in and out instead. Use edit_set_audio.");
+  const { item } = found;
+  if (input.type !== "none" && WHOLE_FRAME.includes(input.type) && (item.kind === "text" || (item.kind !== "scene" && item.region))) {
+    throw new Error(`${input.type} covers the whole frame, so it is for clips that fill it. Use fade here.`);
+  }
   const value =
     input.type === "none"
       ? null
-      : { type: input.type, durationInFrames: Math.max(1, Math.min(90, frames(input.seconds ?? 0.4))) };
+      : { type: input.type, durationInFrames: Math.max(1, Math.min(90, frames(input.seconds ?? 0.4))), ...(input.direction ? { direction: input.direction } : {}) };
   const edge = input.edge ?? "both";
   const patch: Partial<TimelineItem> = {};
   if (edge === "in" || edge === "both") patch.transitionIn = value;
@@ -484,6 +553,14 @@ export interface TextStyleInput {
   position?: TextPosition;
   animationIn?: { type: TextAnimationType; seconds?: number };
   animationOut?: { type: TextAnimationType; seconds?: number };
+  uppercase?: boolean;
+  italic?: boolean;
+  letterSpacing?: number;
+  /** A line around the letters. null removes it. */
+  outline?: TextStyle["outline"] | null;
+  shadow?: string | null;
+  /** Corner rounding of the box. */
+  radius?: number;
 }
 
 const styledText = (item: TextItem, input: TextStyleInput): Partial<TimelineItem> => {
@@ -494,6 +571,12 @@ const styledText = (item: TextItem, input: TextStyleInput): Partial<TimelineItem
   if (input.color?.trim()) style.color = input.color.trim();
   if (input.background !== undefined) style.background = input.background === null || input.background.trim() === "" ? null : input.background.trim();
   if (input.align) style.align = input.align;
+  if (input.uppercase != null) style.uppercase = input.uppercase || undefined;
+  if (input.italic != null) style.italic = input.italic || undefined;
+  if (input.letterSpacing != null) style.letterSpacing = Math.max(-10, Math.min(40, input.letterSpacing)) || undefined;
+  if (input.outline !== undefined) style.outline = input.outline ?? undefined;
+  if (input.shadow !== undefined) style.shadow = input.shadow?.trim() || undefined;
+  if (input.radius != null) style.radius = Math.max(0, Math.min(400, input.radius)) || undefined;
   const patch: Partial<TextItem> = { style };
   if (input.position) patch.transform = { ...item.transform, y: positionY[input.position] };
   const animation = (value: { type: TextAnimationType; seconds?: number }, current: TextItem["animationIn"]) => ({
@@ -540,15 +623,19 @@ export const audioEdit = (
   if (found.item.kind !== "audio" && found.item.kind !== "video") throw new Error("Only audio and video clips have sound.");
   const patch: Record<string, unknown> = {};
   if (input.volume != null) patch.volume = Math.max(0, Math.min(2, input.volume));
-  if (found.item.kind === "audio") {
-    if (input.fadeInSec != null) patch.fadeIn = frames(input.fadeInSec);
-    if (input.fadeOutSec != null) patch.fadeOut = frames(input.fadeOutSec);
-    if (input.role) patch.role = input.role;
-  } else if (input.fadeInSec != null || input.fadeOutSec != null) {
-    throw new Error("Video clips don't fade their sound. Use edit_set_transition for a picture fade, or lower the volume.");
-  }
+  const longest = found.item.durationInFrames;
+  if (input.fadeInSec != null) patch.fadeIn = Math.min(longest, frames(input.fadeInSec));
+  if (input.fadeOutSec != null) patch.fadeOut = Math.min(longest, frames(input.fadeOutSec));
+  if (input.role && found.item.kind === "audio") patch.role = input.role;
   if (Object.keys(patch).length === 0) throw new Error("Pass volume, fadeInSec, fadeOutSec, or role.");
   return { timeline: patchItem(timeline, input.itemId, patch as Partial<TimelineItem>), changedItemIds: [input.itemId] };
+};
+
+/** The sound becomes a clip of its own on an audio track. Its id is the second changed id. */
+export const separateSoundEdit = (timeline: Timeline, input: { itemId: string }): EditChange => {
+  requireItem(timeline, input.itemId);
+  const separated = separateSound(timeline, input.itemId);
+  return { timeline: separated.timeline, changedItemIds: [input.itemId, separated.soundId] };
 };
 
 export const imageMotionEdit = (
@@ -603,13 +690,14 @@ export const cropEdit = (
   return { timeline: { ...cropped, assets }, changedItemIds: [input.itemId] };
 };
 
-export interface EffectsInput extends Omit<Effects, "look" | "movement"> {
+export interface EffectsInput extends Omit<Effects, "look" | "movement" | "key"> {
   look?: LookId | "none";
   movement?: Movement | "none";
+  key?: Effects["key"] | "none";
 }
 
 /** Changes the effects that are passed and keeps the others. Without itemIds, every video and picture clip. */
-export const effectsEdit = (timeline: Timeline, input: { itemIds?: string[]; reset?: boolean; effects: EffectsInput }): EditChange => {
+export const effectsEdit = (timeline: Timeline, input: { itemIds?: string[]; reset?: boolean; effects: EffectsInput; blend?: BlendMode | "normal" }): EditChange => {
   const itemIds =
     input.itemIds ??
     timeline.tracks
@@ -620,39 +708,94 @@ export const effectsEdit = (timeline: Timeline, input: { itemIds?: string[]; res
   let next = timeline;
   for (const itemId of itemIds) {
     const item = requirePicture(next, itemId, "given effects");
-    const { look, movement, ...rest } = { ...(input.reset ? {} : item.effects), ...given };
+    const { look, movement, key, ...rest } = { ...(input.reset ? {} : item.effects), ...given };
     const effects = tidyEffects({
       ...rest,
       ...(look && look !== "none" ? { look } : {}),
       ...(movement && movement !== "none" ? { movement } : {}),
+      ...(key && key !== "none" ? { key } : {}),
     });
-    next = patchItem(next, itemId, { effects } as Partial<TimelineItem>);
+    const blend = input.blend ?? (input.reset ? "normal" : item.blend);
+    next = patchItem(next, itemId, { effects, blend: blend === "normal" ? undefined : blend } as Partial<TimelineItem>);
   }
   return { timeline: next, changedItemIds: itemIds };
 };
 
-export type MediaPlacement = "end" | "over";
+const mainTrackEnd = (timeline: Timeline) => Math.max(0, ...(mainTrack(timeline)?.items ?? []).map((item) => item.from + item.durationInFrames));
+
+export type MediaPlacement = "end" | "over" | "insert";
+
+/** The same file from a later moment. Pictures have no moments. */
+const fromMoment = (timeline: Timeline, itemId: string, asset: Asset, start: number, wanted?: number): Timeline => {
+  const { item } = requireItem(timeline, itemId);
+  if (!hasTrimStart(item)) return timeline;
+  const total = asset.durationInFrames;
+  if (total != null && start >= total) throw new Error(`That file is only ${seconds(total)} s long. Pass a smaller sourceStartSec.`);
+  const left = total == null ? undefined : total - start;
+  const length = Math.min(wanted ?? left ?? item.durationInFrames, left ?? Infinity);
+  return patchItem(timeline, itemId, { trimStart: start, durationInFrames: Math.max(1, length) } as Partial<TimelineItem>);
+};
 
 /** Puts a picture, clip, or sound on the timeline. The asset is new; the caller builds it from an upload or a video. */
 export const addMediaEdit = (
   timeline: Timeline,
   asset: Asset,
-  input: { startSec?: number; durationSec?: number; trackId?: string; role?: AudioRole; placement?: MediaPlacement },
+  input: { startSec?: number; durationSec?: number; sourceStartSec?: number; trackId?: string; role?: AudioRole; placement?: MediaPlacement },
 ): EditChange => {
   const from = frames(input.startSec ?? 0);
+  const start = frames(input.sourceStartSec ?? 0);
+  const wanted = input.durationSec != null ? Math.max(1, frames(input.durationSec)) : undefined;
+  if (input.placement === "insert") {
+    if (asset.kind === "audio") throw new Error("placement is for videos and pictures. Pass startSec for a sound.");
+    const at = Math.min(from, mainTrackEnd(timeline));
+    const length = Math.min(wanted ?? Infinity, asset.durationInFrames == null ? Infinity : asset.durationInFrames - start);
+    const room = Number.isFinite(length) ? Math.max(1, length) : 90;
+    const opened = insertTime(timeline, at, room);
+    const item = asset.kind === "image" ? createImageItem(asset, at) : createVideoItem(asset, at);
+    item.durationInFrames = room;
+    if (item.kind === "video") item.trimStart = start;
+    return {
+      timeline: addItem(addAsset(opened, asset), item, mainTrack(opened)?.id),
+      changedItemIds: [item.id],
+      note: `Everything from ${seconds(at)} s on moved ${seconds(room)} s later to make room.`,
+    };
+  }
   if (input.placement) {
     if (asset.kind === "audio") throw new Error("placement is for videos and pictures. Pass startSec for a sound.");
-    const length = input.durationSec != null ? Math.max(1, frames(input.durationSec)) : undefined;
+    // A later part of the file decides its own length below, so the placing only needs a start.
+    const length = wanted ?? (start > 0 && asset.durationInFrames != null ? Math.max(1, asset.durationInFrames - start) : undefined);
     const placed =
       input.placement === "end" ? appendAtMainTrackEnd(timeline, asset, length) : placeOverMainTrack(timeline, asset, from, length);
-    return { timeline: placed.timeline, changedItemIds: [placed.itemId] };
+    return { timeline: start ? fromMoment(placed.timeline, placed.itemId, asset, start, wanted) : placed.timeline, changedItemIds: [placed.itemId] };
   }
   const item: TimelineItem =
     asset.kind === "image" ? createImageItem(asset, from) : asset.kind === "video" ? createVideoItem(asset, from) : createAudioItem(asset, from);
   if (input.durationSec != null) item.durationInFrames = Math.max(1, frames(input.durationSec));
   if (item.kind === "audio" && input.role) item.role = input.role;
   const next = addItem(addAsset(timeline, asset), item, input.trackId);
-  return { timeline: next, changedItemIds: [item.id] };
+  return { timeline: start ? fromMoment(next, item.id, asset, start, wanted) : next, changedItemIds: [item.id] };
+};
+
+/** Another file in the same place, for the same time, with the same move, look and transitions. */
+export const replaceMediaEdit = (timeline: Timeline, asset: Asset, input: { itemId: string; sourceStartSec?: number }): EditChange => {
+  const { item } = requireItem(timeline, input.itemId);
+  if (item.kind !== asset.kind) throw new Error(`That clip is ${item.kind === "audio" ? "a sound" : `a ${item.kind}`}, so it can only be replaced with another one. Use edit_add_media for a ${asset.kind}.`);
+  if (item.kind !== "video" && item.kind !== "image" && item.kind !== "audio") throw new Error("That clip has no file to replace.");
+  const start = frames(input.sourceStartSec ?? 0);
+  const left = asset.durationInFrames == null ? Infinity : asset.durationInFrames - start;
+  if (left < 1) throw new Error("sourceStartSec is past the end of that file.");
+  const used = item.kind === "image" ? item.durationInFrames : Math.min(item.durationInFrames, left);
+  const next = patchItem(addAsset(timeline, asset), item.id, {
+    assetId: asset.id,
+    durationInFrames: used,
+    ...(item.kind === "image" ? {} : { trimStart: start, speed: undefined, speedTo: undefined }),
+    ...(item.kind === "video" ? { reverse: undefined, freeze: undefined, crop: undefined } : {}),
+  } as Partial<TimelineItem>);
+  return {
+    timeline: next,
+    changedItemIds: [item.id],
+    note: used < item.durationInFrames ? `The new file is shorter, so the clip is now ${seconds(used)} s and leaves a gap after it. Close it with edit_cut_range.` : undefined,
+  };
 };
 
 export const newAssetId = () => newId();

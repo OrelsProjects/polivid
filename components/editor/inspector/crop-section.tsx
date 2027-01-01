@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceFrameAt } from "@/lib/editor/clip-time";
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { browserAssetUrl } from "@/lib/editor/asset-url";
@@ -134,7 +135,7 @@ export function CropSection({ item, timeline }: { item: VideoItem | ImageItem; t
                     setMedia({ width: video.videoWidth, height: video.videoHeight });
                     // The frame under the playhead, or the clip's first one when the playhead is elsewhere.
                     const local = getPlayback().playheadFrame - item.from;
-                    video.currentTime = (item.trimStart + (local >= 0 && local < item.durationInFrames ? local : 0)) / FPS + 0.01;
+                    video.currentTime = sourceFrameAt(item, local >= 0 && local < item.durationInFrames ? local : 0) / FPS + 0.01;
                   }}
                 />
               ) : (

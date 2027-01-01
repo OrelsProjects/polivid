@@ -7,6 +7,7 @@
  *
  * Nothing here touches the network or the disk, so it can be tested on its own.
  */
+import { isRetouched } from "@/lib/editor/overlay";
 import { isWordByWord } from "@/lib/editor/caption-words";
 import { timelineDurationInFrames, type TextItem, type Timeline, type TimelineItem, type VideoItem } from "@/lib/editor/schema";
 
@@ -40,6 +41,9 @@ const isPlainPass = (item: TimelineItem): item is VideoItem =>
   !item.transitionOut &&
   item.opacity === 1 &&
   item.trimStart === 0 &&
+  !isRetouched(item) &&
+  !item.effects &&
+  !item.crop &&
   item.transform.x === 0 &&
   item.transform.y === 0 &&
   item.transform.scale === 1 &&
@@ -118,7 +122,7 @@ export const loopRenderPlan = (timeline: Timeline): LoopRenderPlan | null => {
   const sounds = shown.filter((track) => track.kind === "audio" && !track.muted).flatMap((track) => track.items);
   const voice = sounds[0];
   if (sounds.length !== 1 || !voice || voice.kind !== "audio") return null;
-  if (voice.from !== 0 || voice.trimStart !== 0 || voice.volume !== 1 || voice.fadeIn || voice.fadeOut) return null;
+  if (voice.from !== 0 || voice.trimStart !== 0 || voice.volume !== 1 || voice.fadeIn || voice.fadeOut || voice.speed || voice.levels?.length) return null;
   if (!base.muted && passes.some((pass) => pass.volume !== 0)) return null;
 
   return {

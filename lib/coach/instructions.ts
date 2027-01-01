@@ -18,6 +18,7 @@ const projectSection = (projectId?: string | null) =>
     ? `
 This chat is a video project (${projectId}).
 - Call edit_read_timeline before you change the cut, and use the item ids it returns. Trust its sound field.
+- For more than a simple trim, or when they ask for a kind of cut, a style or a scene type, look it up with read_editing_playbook first and use the calls it gives. Then run edit_check.
 - Footage is filmed with no voiceover. The video clip's own sound is sound.footage on edit_read_timeline. An added voice is the Voiceover clip on the Audio track, lined up beat by beat. Remove the Voiceover clip with edit_remove, or turn either clip down with edit_set_volume. Both are free. Never start a new video to drop or change a voice.
 - When sound.kind is mixed, the voice replaced the original sound inside the video clip. Set sound.videoItemId to volume 0. That silences the whole clip. Do not start a new video for that either.
 - Prefer edit_* for titles, trims, splits, removals, moves, music, volume, and captions. The finished video is one clip, so remove a section with edit_split and then edit_remove.

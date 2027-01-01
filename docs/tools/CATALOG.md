@@ -2198,7 +2198,8 @@ Inputs:
 | fadeOutSec | no | Fade out, in seconds. |
 | seconds | no | Length when the file's length is unknown. |
 | role | no | music (default) or sfx. |
-| durationSec | no | Play only this many seconds of it. |
+| durationSec | no | Play only this many seconds of it. Left out, music stops with the picture. |
+| sourceStartSec | no | Where in the song to start, such as its chorus, in seconds of the file. |
 
 ### edit_set_volume
 
@@ -2240,6 +2241,444 @@ Inputs:
 | Field | Required | Description |
 | --- | --- | --- |
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+
+### edit_make_cut
+
+**Make a cut.** Join two neighboring clips with any kind of cut: straight, J-cut, L-cut, or one of 19 transitions. Free.
+
+No side effects.
+
+Use when:
+- j: the next shot is heard before it is seen. l: the last shot is still heard after the picture changes. Both separate the sound for you.
+- fade is a dissolve. dip-black and dip-white go through a color. flash, whip, push, slide, cover, wipe, soft-wipe, iris, clock, split, spin, zoom, cross-zoom, blur, glitch and light-leak are the rest.
+- straight takes any cut back to a plain one and closes the gap.
+- Two neighboring sounds can be joined with fade.
+
+Don't use when:
+- Only one clip should fade in or out, such as at the very start or end. Use edit_set_transition.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| firstId | yes | The earlier clip. |
+| secondId | yes | The clip after it, on the same track. |
+| kind | yes | The kind of cut. |
+| seconds | no | How long the sound leads or trails (default 0.5), or the transition lasts (each has its usual length). |
+| direction | no | Which way it moves, for push, slide, cover, whip, wipe, soft-wipe and split. |
+| method | no | handles uses spare footage and keeps the video's length. overlap slides the later clip under the earlier one, so the video gets shorter. auto picks handles when there is enough spare footage. |
+
+### edit_adjust_cut
+
+**Adjust a cut.** The four trims editors use to fix a cut: ripple, roll, slip and slide. Sound, captions and titles stay in place with the picture. Free.
+
+No side effects.
+
+Use when:
+- ripple: make a clip longer or shorter at one edge, and everything after moves to match.
+- roll: move the cut between two clips earlier or later. Nothing else moves.
+- slip: show an earlier or later part of the same footage in the same place.
+- slide: move a clip between its neighbors, which get longer and shorter to fit.
+
+Don't use when:
+- An edge should move and leave a gap. Use edit_trim.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| trim | yes | Which trim. |
+| itemId | yes | The clip to trim. For roll, the one before the cut. |
+| nextId | no | For roll: the clip after the cut. Left out, the next one on the track. |
+| edge | no | For ripple: which edge. Defaults to end. |
+| bySec | yes | How far. ripple and roll: above 0 moves the edge or cut later. slip: above 0 shows later footage. slide: above 0 moves the clip later. |
+
+### edit_cut_range
+
+**Cut time out.** Take one or more stretches of time out of every track at once, and close the gaps. Free.
+
+No side effects.
+
+Use when:
+- Removing pauses, mistakes, filler, or whole sections in one call. All the times are as the timeline is now, so they don't shift under each other.
+- Music plays on through the cut. cutMusic true cuts it too.
+- close false lifts the footage out and leaves the gap. trackIds limits it to some tracks.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| ranges | yes | The stretches to take out. |
+| close | no | Close the gaps. Defaults to true. |
+| cutMusic | no | Cut the music as well. Defaults to false. |
+| trackIds | no | Only these tracks. Left out, all of them. |
+
+### edit_insert_gap
+
+**Open up time.** Push everything from a moment on later, to make room. Free.
+
+No side effects.
+
+Use when:
+- You need room for a title card, a pause, or a clip. For a clip, edit_add_media with placement insert does it in one step.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| atSec | yes | Where the time opens, in seconds of the timeline. |
+| seconds | yes | How much room to make. |
+
+### edit_reorder_shots
+
+**Put the shots in another order.** Reorder the shots of the main track, back to back. Each one takes its separated sound, captions and titles along. Music stays. Free.
+
+No side effects.
+
+Use when:
+- The story works better in another order: the strongest moment first, a cold open, a flashback.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemIds | yes | Clip ids of the main track in the order you want. Any you leave out follow in their old order. |
+
+### edit_set_speed
+
+**Speed, ramps and reverse.** Play a clip faster, slower or backwards, slide its speed from one value to another, or make it fit a length. Free.
+
+No side effects.
+
+Use when:
+- speed 0.5 is half speed, 2 is double. fitSec picks the speed that makes the clip exactly that long.
+- speedTo ramps evenly from speed to speedTo over the clip.
+- points is a real speed ramp: normal, slow on the hit, normal again. The speed slides between points, and the clip becomes a few pieces that play as one.
+- Everything after the clip moves to match its new length, and captions over it stretch with it.
+
+Don't use when:
+- Slow motion below 0.5 on ordinary footage: frames repeat, so it looks stepped.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video or audio clip id. Audio can only take speed and fitSec. |
+| speed | no | 1 is as filmed. |
+| speedTo | no | The speed at the clip's end. The clip then plays without its own sound. |
+| fitSec | no | Make the clip this long by changing its speed. |
+| reverse | no | Play it backwards, without its own sound. false puts it back. |
+| points | no | Speeds at moments of the clip, as the timeline is now. |
+
+### edit_freeze_frame
+
+**Freeze a frame.** Stop the picture on one frame for a while, then carry on. Everything after moves later. Free.
+
+No side effects.
+
+Use when:
+- Naming a character, a punchline, holding the last frame under a closing title, or making a shot long enough for a line.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video clip id. |
+| atSec | no | The frame to hold, in seconds of the timeline. Left out, the clip's last frame. |
+| seconds | no | How long it holds. Defaults to 1.5. |
+
+### edit_keyframes
+
+**Animate a clip.** Move, zoom, turn or fade a video, picture or text clip through points you set, with easing. Free.
+
+No side effects.
+
+Use when:
+- A camera move that follows something, a picture flying in, text that drifts, a fade to half strength.
+- Give only what changes. A value you leave out of a point keeps going between the points that have it.
+
+Don't use when:
+- It is one plain zoom. edit_punch_in or edit_set_image_motion is quicker.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video, picture or text clip id. |
+| keyframes | yes | The points. An empty list removes the animation. |
+| add | no | Keep the points already there. Defaults to false, which replaces them. |
+
+### edit_punch_in
+
+**Punch in.** Go closer on part of a shot for a while: as a hard cut, a slow push, or a quick snap. Free.
+
+No side effects.
+
+Use when:
+- Making one take look like two cameras, hiding a jump cut, or stressing a word or a reaction.
+- cut jumps to the closer size, smooth pushes in slowly over the time, snap gets there in a fifth of a second.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video or picture clip id. |
+| scale | no | How much closer. Defaults to 1.25. Above 1.5 starts to look soft. |
+| startSec | no | When it goes in, in seconds of the timeline. Defaults to the clip's start. |
+| endSec | no | When it goes back out. Defaults to the clip's end. |
+| x | no | What to go closer on, percent of the picture from the left. 50 is the middle. |
+| y | no | Percent from the top. Faces are often at 30 to 40. |
+| style | no | Defaults to cut. |
+
+### edit_split_screen
+
+**Split screen.** Show 2 to 4 clips at the same time: side by side, stacked, in a grid, or one in a corner of another. Free.
+
+No side effects.
+
+Use when:
+- Two sides of a call, before and after, a reaction in the corner, several things at once.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemIds | yes | Clip ids in the order they fill the layout. They all start with the first. |
+| layout | yes | In the inset layouts the first clip stays full and the second goes in the corner. |
+| gap | no | Space between the pictures, percent of the frame. Defaults to 0. |
+| radius | no | Rounded corners. 50 makes a square inset round. |
+| insetSize | no | Size of the corner picture, percent of the frame. Defaults to 32. |
+
+### edit_set_region
+
+**Put a clip in a box.** Show a video or picture clip in one part of the frame, with rounded corners if you like, or back at full size. Free.
+
+No side effects.
+
+Use when:
+- A picture-in-picture at an exact place, a shape split screen doesn't offer, or making video smaller than the frame.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video or picture clip id. |
+| x | no | Left edge, percent of the frame. |
+| y | no | Top edge, percent of the frame. |
+| width | no | Percent of the frame. |
+| height | no | Percent of the frame. |
+| radius | no | Rounded corners, percent of the shorter side. |
+| reset | no | Fill the frame again. |
+
+### edit_set_levels
+
+**Ride the volume.** Draw a volume line on a clip, so it gets louder and quieter where you say. Free.
+
+No side effects.
+
+Use when:
+- Music that swells at the end, a dip under one line, a loud word brought down, a pulled-out silence before a hit.
+
+Don't use when:
+- The music should drop under all the speech. Use edit_duck.
+- The whole clip is too loud or quiet. Use edit_set_audio.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Audio or video clip id. |
+| points | yes | The volume slides in a straight line between points. An empty list removes the line. |
+
+### edit_duck
+
+**Duck the music.** Bring the music down while people talk, and back up between lines. Free.
+
+No side effects.
+
+Use when:
+- There is music under speech. It follows the captions, or else every clip with its own sound, or the ranges you pass.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemIds | no | The clips to bring down. Defaults to all music. |
+| byDb | no | How far down. Defaults to 12. |
+| attackSec | no | How long the drop takes, ending as the words start. Defaults to 0.25. |
+| releaseSec | no | How long the rise takes. Defaults to 0.6. |
+| ranges | no | When someone talks, if you know better. |
+
+### edit_set_markers
+
+**Markers and beats.** Mark moments on the timeline, or lay a grid of beats from a song's tempo. Nothing is drawn on the video. Free.
+
+No side effects.
+
+Use when:
+- Before cutting to music, or to keep notes on where things happen. edit_read_timeline lists them.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| add | no | Markers to add. |
+| bpm | no | Adds a beat marker on every beat of this tempo. analyze_media measures it. |
+| firstBeatSec | no | When the first beat falls on the timeline. Defaults to 0. |
+| every | no | Only every nth beat. 4 is once a bar in most songs. |
+| clear | no | Remove markers first. |
+
+### edit_fit_to_beats
+
+**Cut on the beat.** Trim the shots of the main track so that every cut lands on a beat. Free.
+
+No side effects.
+
+Use when:
+- A montage, a music video, or a fast promo. Uses the tempo you pass, or the beat markers on the timeline.
+
+Don't use when:
+- There is speech in the shots: it trims their ends, and would cut words off.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| bpm | no | The song's tempo. Left out, the beat markers are used. |
+| firstBeatSec | no | When the first beat falls on the timeline. Defaults to 0. |
+| every | no | Cut only on every nth beat. Defaults to 1. |
+| shortestSec | no | No shot gets shorter than this. Defaults to 0.4. |
+
+### edit_set_finish
+
+**Finish the whole video.** Settings for the whole video: cinema bars, film grain, the color behind the pictures, and the loudness of the export. Free.
+
+No side effects.
+
+Use when:
+- A wide cinema shape inside the frame, a touch of grain, black behind fades, or bringing the sound to the level platforms play at.
+- Only what you pass changes. none or 0 turns one off.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| letterbox | no | Shape of the picture between the bars. 2.39 is wide cinema, 1.85 is standard cinema. |
+| grain | no | Film grain. 10 to 25 is subtle. |
+| background | no | CSS color shown where there is no picture, such as #000000. none puts the usual one back. |
+| loudness | no | LUFS the export is brought to. -14 suits social video, -16 podcasts, -23 European TV. none leaves the mix as it is. |
+
+### edit_check
+
+**Check the edit.** An instant look for mistakes in an edit: gaps, flash frames, sound out of sync, silence, text too fast to read, and the kind and rhythm of every cut. Free.
+
+Read only.
+
+Use when:
+- After every round of edits and always before export_edit. Fix the errors, look at the warnings, and use your judgement on the tips.
+- It reads the timeline only. To see and hear the edit, use edit_review.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+
+### edit_review
+
+**See and hear the edit.** Draws the edit as a contact sheet of frames around every cut, with its sound as a waveform, loudness, silences and peaks. Takes a minute or two. Free.
+
+Read only. Long-running.
+
+MCP only.
+
+Use when:
+- You want to see what you made before calling it done: does each cut work, is anything covered, is the text readable?
+- Pass startSec and endSec to look closely at one part.
+- It returns a reviewId. Call get_edit_review until it is ready.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| startSec | no | Only from here. Defaults to the start. |
+| endSec | no | Only to here. Defaults to the end. |
+| frames | no | How many frames to draw. Defaults to enough for each cut, 24 at most. |
+
+### analyze_media
+
+**Look at raw footage or music.** Studies one file before you cut it: frames through it, where its shots change, its silences, its loudness, and the tempo and beats of music. Takes a minute or two. Free.
+
+Read only. Long-running.
+
+MCP only.
+
+Use when:
+- Before the first cut, for every clip and song you plan to use, so that you choose moments you have seen.
+- Times in the answer are seconds of the file. Use them as sourceStartSec in edit_add_media.
+- It returns a reviewId. Call get_edit_review until it is ready.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| videoId | no | A finished video from list_my_videos. |
+| mediaKey | no | Or the upload key of a video or audio file. |
+| songId | no | Or a song from list_songs. |
+| frames | no | How many frames to draw. Defaults to 16. |
+
+### read_editing_playbook
+
+**Read the editing playbook.** How to edit like a professional with these tools: every cut, transition, trim, speed change, sound and text option, when to use each one, and the exact call. Free.
+
+Read only.
+
+Use when:
+- Before you edit, and whenever you aren't sure which cut, length, sound level or order to use.
+- No arguments: the list of chapters and topics. topics: full entries by id. chapter: a whole chapter. search: words such as j-cut, trailer, or music too loud.
+- Recipes by kind of scene are in the chapters scenes and short-form. symptoms and sound-problems turn a complaint into a fix.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| topics | no | Ids of entries to read in full, such as j-cut or dialogue-scene. |
+| chapter | no | A whole chapter. |
+| search | no | Plain words to look for. |
+
+### get_edit_review
+
+**Read a review.** The result of edit_review or analyze_media: the pictures, and the measurements of picture and sound. Free.
+
+Read only.
+
+MCP only.
+
+Use when:
+- You started a review and need its result. If it isn't ready, wait about 15 seconds and ask again.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| reviewId | yes | The reviewId edit_review or analyze_media returned. |
 
 ### edit_set_project
 
@@ -2360,6 +2799,9 @@ No side effects.
 Use when:
 - They want a smooth blend from one clip into the next.
 
+Don't use when:
+- They want any other kind of cut, or the video's length kept. Use edit_make_cut.
+
 Inputs:
 
 | Field | Required | Description |
@@ -2371,16 +2813,16 @@ Inputs:
 
 ### edit_set_transition
 
-**Set a transition.** Set how a clip enters or leaves: fade, slide, wipe, zoom, or none. Free.
+**Set a transition.** Set how one clip enters or leaves on its own, such as a fade in from black at the start. Free.
 
 No side effects.
 
 Use when:
-- They want a clip, picture, scene, or title to fade, slide, wipe, or zoom in or out.
+- A clip, picture, scene, or title should fade, slide, wipe, or zoom in or out by itself: the first clip, the last one, a layer, a title.
 
 Don't use when:
 - It is an audio clip. Use edit_set_audio fades.
-- Two clips should blend into each other. Use edit_crossfade.
+- It is between two clips. Use edit_make_cut, which sets both sides and their footage.
 
 Inputs:
 
@@ -2388,9 +2830,10 @@ Inputs:
 | --- | --- | --- |
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
-| type | yes | fade, slide, wipe, zoom, or none to remove it. |
+| type | yes | The transition, or none to remove it. |
 | edge | no | Which end. Defaults to both. |
 | seconds | no | Length. Defaults to 0.4. |
+| direction | no | Which way it moves, for the types that move. |
 
 ### edit_set_transform
 
@@ -2443,6 +2886,12 @@ Inputs:
 | position | no | Where the words sit: top, center, or bottom. |
 | animationIn | no | How the words appear. |
 | animationOut | no | How the words leave. |
+| uppercase | no | Show it in capitals. |
+| italic | no | True slants the letters. |
+| letterSpacing | no | Extra space between letters, in pixels. Cinema titles use 6 to 20. |
+| outline | no | A line around the letters, in pixels. It keeps words readable over any picture. null removes it. |
+| shadow | no | CSS text-shadow, e.g. "0 4px 18px rgba(0,0,0,0.6)". null removes it. |
+| radius | no | Rounded corners of the box behind the words, in pixels. |
 
 ### edit_style_captions
 
@@ -2467,6 +2916,12 @@ Inputs:
 | position | no | Where the words sit: top, center, or bottom. |
 | animationIn | no | How the words appear. |
 | animationOut | no | How the words leave. |
+| uppercase | no | Show it in capitals. |
+| italic | no | True slants the letters. |
+| letterSpacing | no | Extra space between letters, in pixels. Cinema titles use 6 to 20. |
+| outline | no | A line around the letters, in pixels. It keeps words readable over any picture. null removes it. |
+| shadow | no | CSS text-shadow, e.g. "0 4px 18px rgba(0,0,0,0.6)". null removes it. |
+| radius | no | Rounded corners of the box behind the words, in pixels. |
 
 ### edit_caption_preset
 
@@ -2507,12 +2962,16 @@ Inputs:
 
 ### edit_set_audio
 
-**Set sound.** Change a clip's volume, an audio clip's fade in and out, or mark it as music, sfx, or voice. Free.
+**Set sound.** Change a clip's volume, fade its sound in or out, or mark an audio clip as music, sfx, or voice. Free.
 
 No side effects.
 
 Use when:
-- The music should fade out at the end, a sound effect is too quiet, or the voice should duck.
+- The music should fade out at the end, a sound effect is too quiet, or a cut clicks.
+- A fade of 0.03 to 0.1 s on both sides of a cut hides a click or a jump in background noise.
+
+Don't use when:
+- The level should change along the way. Use edit_set_levels, or edit_duck for music under speech.
 
 Inputs:
 
@@ -2521,9 +2980,29 @@ Inputs:
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Audio or video clip id from edit_read_timeline. |
 | volume | no | 0 silent, 1 as recorded, 2 double. |
-| fadeInSec | no | Audio clips only. |
-| fadeOutSec | no | Audio clips only. |
+| fadeInSec | no | The sound fades in over this long. Not the picture. |
+| fadeOutSec | no | The sound fades out over this long. Not the picture. |
 | role | no | music, sfx, or voice. Audio clips only. |
+
+### edit_separate_sound
+
+**Separate sound from video.** Put a video clip's sound on an audio track as its own clip, in sync, so picture and sound move and trim apart. Free.
+
+No side effects.
+
+Use when:
+- The sound should be trimmed, moved or kept apart from its picture: a voice carried over other pictures, a sound used somewhere else, a mistake cut from only one of them.
+
+Don't use when:
+- They want a J-cut or an L-cut. edit_make_cut does it in one step.
+- They only want it quieter or silent. Use edit_set_volume.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video clip id from edit_read_timeline. The result's second changed id is the new sound clip. |
 
 ### edit_set_image_motion
 
@@ -2574,7 +3053,7 @@ Inputs:
 
 ### edit_set_effects
 
-**Effects on clips.** Give video and picture clips a colour look, adjust their colours, blur, darken the corners, mirror them, or make them shake, pulse, flicker or glitch. Free.
+**Effects on clips.** Grade and treat video and picture clips: color looks, exposure and color, blur, vignette, mirror, green screen, blend modes, and movement such as handheld, shake or glitch. Free.
 
 No side effects.
 
@@ -2582,10 +3061,11 @@ Use when:
 - They want it black and white, vintage, warmer, brighter, blurred, flipped, or with a glitch or shake.
 - Only what you pass changes. 0, none or false turns one thing off; reset true clears the rest first.
 - For an effect on part of a clip, edit_split it first.
+- To match two shots, change brightness, contrast, warmth and tint on one until an edit_review shows them alike. Put a look on afterwards, on all of them.
 
 Don't use when:
 - They want a slow zoom or pan. Use edit_set_image_motion.
-- They want a fade between clips. Use edit_crossfade or edit_set_transition.
+- They want a fade between clips. Use edit_make_cut.
 
 Inputs:
 
@@ -2593,15 +3073,22 @@ Inputs:
 | --- | --- | --- |
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemIds | no | Video or picture clip ids from edit_read_timeline. Omit for every one of them. |
-| look | no | A ready-made colour look. bw is black and white, noir is high-contrast black and white. |
+| look | no | A ready-made color look. cinematic is teal and orange, film is a soft print, bleach is harsh and gray, bw is black and white, noir is high-contrast black and white. |
 | brightness | no | 0 is unchanged. |
 | contrast | no | 0 is unchanged. |
 | saturation | no | 0 is unchanged, -100 is grey. |
 | warmth | no | Below 0 is cooler, above 0 warmer. |
+| tint | no | Below 0 is greener, above 0 more magenta. |
+| shadows | no | The dark half only. Above 0 opens it up. |
+| highlights | no | The bright half only. Below 0 calms a blown sky. |
+| fade | no | Lifts black to gray, like an old print. |
 | blur | no | 0 is sharp. |
 | vignette | no | How dark the corners get. |
 | mirror | no | Flip left to right. |
 | movement | no | Movement that runs for the whole clip. |
+| key | no | Make a green or blue screen see-through, so the layer under it shows. |
+| keyStrength | no | How much of the screen color goes. Defaults to 50. |
+| blend | no | How the clip mixes with the layers under it. screen for light leaks and fire on black, multiply for paper and ink. |
 | reset | no | Clear every effect first. |
 
 ### edit_add_media
@@ -2624,11 +3111,31 @@ Inputs:
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | mediaKey | no | Upload key of a picture, video, or audio file. |
 | videoId | no | A finished video from list_my_videos, placed as a clip. |
-| placement | no | Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it. |
+| placement | no | Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it; insert opens the main track at startSec and pushes the rest later. |
+| sourceStartSec | no | Where in the file to start, in seconds of the file. With durationSec it picks the exact part to use. |
 | startSec | no | Where it starts. Defaults to 0. Not used with placement end. |
 | durationSec | no | How long it shows. Pictures default to 3 s; clips and sounds to their length. |
 | trackId | no | Track to put it on, instead of placement. Defaults to the first unlocked track of the right kind. |
 | role | no | For audio: music, sfx, or voice. |
+
+### edit_replace_media
+
+**Replace a clip's file.** Swap the file a clip shows or plays for another one, keeping its place, length, move, look and transitions. Free.
+
+No side effects.
+
+Use when:
+- A better take, a new version of a shot, or another picture should stand exactly where this one does.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video, picture or audio clip id from edit_read_timeline. |
+| mediaKey | no | Upload key of a file of the same kind. |
+| videoId | no | Or a finished video from list_my_videos. |
+| sourceStartSec | no | Where in the new file to start. |
 
 ### edit_plan_shots
 
@@ -2680,9 +3187,10 @@ No side effects.
 Use when:
 - You have several edits planned, e.g. trim three clips and restyle the titles.
 - Each op names an edit tool and its arguments, without projectId.
+- An op can use a clip an earlier op made or changed: "$2" is the first clip of op 2, "$2.3" its third, "$2.last" its last. Split a clip in op 1 and its right half is "$1.2".
 
 Don't use when:
-- The edits need media lookups (music, media, captions). Call those tools on their own.
+- Adding captions. Call edit_add_captions on its own, after the cut is settled.
 
 Inputs:
 

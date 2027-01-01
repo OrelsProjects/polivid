@@ -3,8 +3,11 @@ import { z } from "zod";
 import { CROP_RATIOS, MIN_CROP } from "@/lib/editor/crop";
 import {
   AUDIO_ROLES,
+  BLEND_MODES,
+  DIRECTIONS,
   FIT_MODES,
   IMAGE_MOTIONS,
+  KEY_COLORS,
   LOOK_IDS,
   MOVEMENTS,
   TEXT_ALIGNS,
@@ -17,8 +20,14 @@ import { idField } from "@/lib/tools/fields";
 import { GENERATION_MODEL_IDS } from "@/lib/video/models";
 import { MAX_PROMPT_LENGTH, VIDEO_FORMATS } from "@/lib/video/schema";
 import { MAX_SKIT_BEATS, MAX_SKIT_HOLD, MAX_SKIT_SHOT, MAX_SKIT_SOUND } from "@/lib/video/skit";
+import { CUTTING_EDITS, cuttingTools } from "./edit-cutting";
+import { editTool, free, positionField, projectField } from "./edit-shared";
 
-/** Edit tools that edit_batch can run. They change only the timeline and need no media lookup. */
+/** Edits that place a file from the library. */
+const FILE_EDITS = ["edit_add_media", "edit_add_music", "edit_replace_media"] as const;
+export type FileEdit = (typeof FILE_EDITS)[number];
+
+/** Edit tools that edit_batch can run. They change only the timeline. */
 export const BATCHABLE_EDITS = [
   "edit_add_text",
   "edit_update_text",
@@ -41,21 +50,16 @@ export const BATCHABLE_EDITS = [
   "edit_remove_captions",
   "edit_caption_preset",
   "edit_set_audio",
+  "edit_separate_sound",
   "edit_set_image_motion",
   "edit_crop",
   "edit_set_effects",
+  ...CUTTING_EDITS,
+  ...FILE_EDITS,
 ] as const;
-
-const projectField = () =>
-  idField("Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used.").optional();
-
-const positionField = () =>
-  z.enum(["top", "center", "bottom"]).optional().describe("Where the words sit: top, center, or bottom.");
 
 const oneClip =
   "The finished video is one clip. Split it, then remove the piece you do not want.";
-
-const free = { readOnly: false, spendsCredits: false, destructive: false, longRunning: false } as const;
 
 export const timelineEditTools = [
   defineTool({
@@ -205,7 +209,8 @@ export const timelineEditTools = [
       fadeOutSec: z.number().min(0).optional().describe("Fade out, in seconds."),
       seconds: z.number().positive().optional().describe("Length when the file's length is unknown."),
       role: z.enum(["music", "sfx"]).optional().describe("music (default) or sfx."),
-      durationSec: z.number().positive().optional().describe("Play only this many seconds of it."),
+      durationSec: z.number().positive().optional().describe("Play only this many seconds of it. Left out, music stops with the picture."),
+      sourceStartSec: z.number().min(0).optional().describe("Where in the song to start, such as its chorus, in seconds of the file."),
     }),
     effects: free,
     approval: "none",
@@ -266,35 +271,29 @@ const textStyleFields = () => ({
   position: positionField(),
   animationIn: animationField("How the words appear."),
   animationOut: animationField("How the words leave."),
+  uppercase: z.boolean().optional().describe("Show it in capitals."),
+  italic: z.boolean().optional().describe("True slants the letters."),
+  letterSpacing: z.number().min(-10).max(40).optional().describe("Extra space between letters, in pixels. Cinema titles use 6 to 20."),
+  outline: z
+    .object({ color: z.string().trim().max(40).optional(), width: z.number().min(0).max(40) })
+    .nullable()
+    .optional()
+    .describe("A line around the letters, in pixels. It keeps words readable over any picture. null removes it."),
+  shadow: z.string().trim().max(200).nullable().optional().describe('CSS text-shadow, e.g. "0 4px 18px rgba(0,0,0,0.6)". null removes it.'),
+  radius: z.number().min(0).max(400).optional().describe("Rounded corners of the box behind the words, in pixels."),
 });
 
 const animationField = (description: string) =>
   z
     .object({
-      type: z.enum(TEXT_ANIMATIONS).describe("none, fade, slide, or pop (scales up with a small bounce)."),
+      type: z.enum(TEXT_ANIMATIONS).describe("fade, slide, rise, zoom, blur, reveal (uncovered from one side), typewriter, tracking (letters closing up), pop (a small bounce), or none."),
       seconds: z.number().min(0).max(3).optional().describe("Length of the animation."),
     })
     .optional()
     .describe(description);
 
-const editTool = (definition: {
-  name: string;
-  title: string;
-  summary: string;
-  whenToUse: string[];
-  avoidWhen?: string[];
-  inputSchema: z.ZodType;
-}) =>
-  defineTool({
-    ...definition,
-    category: "editor",
-    effects: free,
-    approval: "none",
-    runsOn: "server",
-    surfaces: ["coach", "mcp"],
-  });
-
 export const moreEditTools = [
+  ...cuttingTools,
   editTool({
     name: "edit_set_project",
     title: "Rename or reshape",
@@ -371,6 +370,7 @@ export const moreEditTools = [
     title: "Crossfade two clips",
     summary: "Overlap two clips on the same track with a fade between them. Free.",
     whenToUse: ["They want a smooth blend from one clip into the next."],
+    avoidWhen: ["They want any other kind of cut, or the video's length kept. Use edit_make_cut."],
     inputSchema: z.object({
       projectId: projectField(),
       firstId: idField("The earlier clip."),
@@ -381,15 +381,16 @@ export const moreEditTools = [
   editTool({
     name: "edit_set_transition",
     title: "Set a transition",
-    summary: "Set how a clip enters or leaves: fade, slide, wipe, zoom, or none. Free.",
-    whenToUse: ["They want a clip, picture, scene, or title to fade, slide, wipe, or zoom in or out."],
-    avoidWhen: ["It is an audio clip. Use edit_set_audio fades.", "Two clips should blend into each other. Use edit_crossfade."],
+    summary: "Set how one clip enters or leaves on its own, such as a fade in from black at the start. Free.",
+    whenToUse: ["A clip, picture, scene, or title should fade, slide, wipe, or zoom in or out by itself: the first clip, the last one, a layer, a title."],
+    avoidWhen: ["It is an audio clip. Use edit_set_audio fades.", "It is between two clips. Use edit_make_cut, which sets both sides and their footage."],
     inputSchema: z.object({
       projectId: projectField(),
       itemId: idField("Clip id from edit_read_timeline."),
-      type: z.enum([...TRANSITION_TYPES, "none"]).describe("fade, slide, wipe, zoom, or none to remove it."),
+      type: z.enum([...TRANSITION_TYPES, "none"]).describe("The transition, or none to remove it."),
       edge: z.enum(["in", "out", "both"]).optional().describe("Which end. Defaults to both."),
       seconds: z.number().min(0.03).max(3).optional().describe("Length. Defaults to 0.4."),
+      direction: z.enum(DIRECTIONS).optional().describe("Which way it moves, for the types that move."),
     }),
   }),
   editTool({
@@ -459,15 +460,32 @@ export const moreEditTools = [
   editTool({
     name: "edit_set_audio",
     title: "Set sound",
-    summary: "Change a clip's volume, an audio clip's fade in and out, or mark it as music, sfx, or voice. Free.",
-    whenToUse: ["The music should fade out at the end, a sound effect is too quiet, or the voice should duck."],
+    summary: "Change a clip's volume, fade its sound in or out, or mark an audio clip as music, sfx, or voice. Free.",
+    whenToUse: [
+      "The music should fade out at the end, a sound effect is too quiet, or a cut clicks.",
+      "A fade of 0.03 to 0.1 s on both sides of a cut hides a click or a jump in background noise.",
+    ],
+    avoidWhen: ["The level should change along the way. Use edit_set_levels, or edit_duck for music under speech."],
     inputSchema: z.object({
       projectId: projectField(),
       itemId: idField("Audio or video clip id from edit_read_timeline."),
       volume: z.number().min(0).max(2).optional().describe("0 silent, 1 as recorded, 2 double."),
-      fadeInSec: z.number().min(0).max(30).optional().describe("Audio clips only."),
-      fadeOutSec: z.number().min(0).max(30).optional().describe("Audio clips only."),
+      fadeInSec: z.number().min(0).max(30).optional().describe("The sound fades in over this long. Not the picture."),
+      fadeOutSec: z.number().min(0).max(30).optional().describe("The sound fades out over this long. Not the picture."),
       role: z.enum(AUDIO_ROLES).optional().describe("music, sfx, or voice. Audio clips only."),
+    }),
+  }),
+  editTool({
+    name: "edit_separate_sound",
+    title: "Separate sound from video",
+    summary: "Put a video clip's sound on an audio track as its own clip, in sync, so picture and sound move and trim apart. Free.",
+    whenToUse: [
+      "The sound should be trimmed, moved or kept apart from its picture: a voice carried over other pictures, a sound used somewhere else, a mistake cut from only one of them.",
+    ],
+    avoidWhen: ["They want a J-cut or an L-cut. edit_make_cut does it in one step.", "They only want it quieter or silent. Use edit_set_volume."],
+    inputSchema: z.object({
+      projectId: projectField(),
+      itemId: idField("Video clip id from edit_read_timeline. The result's second changed id is the new sound clip."),
     }),
   }),
   editTool({
@@ -507,13 +525,14 @@ export const moreEditTools = [
   editTool({
     name: "edit_set_effects",
     title: "Effects on clips",
-    summary: "Give video and picture clips a colour look, adjust their colours, blur, darken the corners, mirror them, or make them shake, pulse, flicker or glitch. Free.",
+    summary: "Grade and treat video and picture clips: color looks, exposure and color, blur, vignette, mirror, green screen, blend modes, and movement such as handheld, shake or glitch. Free.",
     whenToUse: [
       "They want it black and white, vintage, warmer, brighter, blurred, flipped, or with a glitch or shake.",
       "Only what you pass changes. 0, none or false turns one thing off; reset true clears the rest first.",
       "For an effect on part of a clip, edit_split it first.",
+      "To match two shots, change brightness, contrast, warmth and tint on one until an edit_review shows them alike. Put a look on afterwards, on all of them.",
     ],
-    avoidWhen: ["They want a slow zoom or pan. Use edit_set_image_motion.", "They want a fade between clips. Use edit_crossfade or edit_set_transition."],
+    avoidWhen: ["They want a slow zoom or pan. Use edit_set_image_motion.", "They want a fade between clips. Use edit_make_cut."],
     inputSchema: z.object({
       projectId: projectField(),
       itemIds: z
@@ -522,15 +541,22 @@ export const moreEditTools = [
         .max(200)
         .optional()
         .describe("Video or picture clip ids from edit_read_timeline. Omit for every one of them."),
-      look: z.enum([...LOOK_IDS, "none"]).optional().describe("A ready-made colour look. bw is black and white, noir is high-contrast black and white."),
+      look: z.enum([...LOOK_IDS, "none"]).optional().describe("A ready-made color look. cinematic is teal and orange, film is a soft print, bleach is harsh and gray, bw is black and white, noir is high-contrast black and white."),
       brightness: z.number().min(-100).max(100).optional().describe("0 is unchanged."),
       contrast: z.number().min(-100).max(100).optional().describe("0 is unchanged."),
       saturation: z.number().min(-100).max(100).optional().describe("0 is unchanged, -100 is grey."),
       warmth: z.number().min(-100).max(100).optional().describe("Below 0 is cooler, above 0 warmer."),
+      tint: z.number().min(-100).max(100).optional().describe("Below 0 is greener, above 0 more magenta."),
+      shadows: z.number().min(-100).max(100).optional().describe("The dark half only. Above 0 opens it up."),
+      highlights: z.number().min(-100).max(100).optional().describe("The bright half only. Below 0 calms a blown sky."),
+      fade: z.number().min(0).max(100).optional().describe("Lifts black to gray, like an old print."),
       blur: z.number().min(0).max(100).optional().describe("0 is sharp."),
       vignette: z.number().min(0).max(100).optional().describe("How dark the corners get."),
       mirror: z.boolean().optional().describe("Flip left to right."),
       movement: z.enum([...MOVEMENTS, "none"]).optional().describe("Movement that runs for the whole clip."),
+      key: z.enum([...KEY_COLORS, "none"]).optional().describe("Make a green or blue screen see-through, so the layer under it shows."),
+      keyStrength: z.number().min(0).max(100).optional().describe("How much of the screen color goes. Defaults to 50."),
+      blend: z.enum([...BLEND_MODES, "normal"]).optional().describe("How the clip mixes with the layers under it. screen for light leaks and fire on black, multiply for paper and ink."),
       reset: z.boolean().optional().describe("Clear every effect first."),
     }),
   }),
@@ -549,9 +575,10 @@ export const moreEditTools = [
       mediaKey: z.string().trim().min(1).max(200).optional().describe("Upload key of a picture, video, or audio file."),
       videoId: idField("A finished video from list_my_videos, placed as a clip.").optional(),
       placement: z
-        .enum(["end", "over"])
+        .enum(["end", "over", "insert"])
         .optional()
-        .describe("Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it."),
+        .describe("Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it; insert opens the main track at startSec and pushes the rest later."),
+      sourceStartSec: z.number().min(0).optional().describe("Where in the file to start, in seconds of the file. With durationSec it picks the exact part to use."),
       startSec: z.number().min(0).optional().describe("Where it starts. Defaults to 0. Not used with placement end."),
       durationSec: z.number().positive().max(600).optional().describe("How long it shows. Pictures default to 3 s; clips and sounds to their length."),
       trackId: idField("Track to put it on, instead of placement. Defaults to the first unlocked track of the right kind.").optional(),
@@ -561,6 +588,19 @@ export const moreEditTools = [
     approval: "none",
     runsOn: "server",
     surfaces: ["coach", "mcp"],
+  }),
+  editTool({
+    name: "edit_replace_media",
+    title: "Replace a clip's file",
+    summary: "Swap the file a clip shows or plays for another one, keeping its place, length, move, look and transitions. Free.",
+    whenToUse: ["A better take, a new version of a shot, or another picture should stand exactly where this one does."],
+    inputSchema: z.object({
+      projectId: projectField(),
+      itemId: idField("Video, picture or audio clip id from edit_read_timeline."),
+      mediaKey: z.string().trim().min(1).max(200).optional().describe("Upload key of a file of the same kind."),
+      videoId: idField("Or a finished video from list_my_videos.").optional(),
+      sourceStartSec: z.number().min(0).optional().describe("Where in the new file to start."),
+    }),
   }),
   defineTool({
     name: "edit_plan_shots",
@@ -625,8 +665,9 @@ export const moreEditTools = [
     whenToUse: [
       "You have several edits planned, e.g. trim three clips and restyle the titles.",
       "Each op names an edit tool and its arguments, without projectId.",
+      'An op can use a clip an earlier op made or changed: "$2" is the first clip of op 2, "$2.3" its third, "$2.last" its last. Split a clip in op 1 and its right half is "$1.2".',
     ],
-    avoidWhen: ["The edits need media lookups (music, media, captions). Call those tools on their own."],
+    avoidWhen: ["Adding captions. Call edit_add_captions on its own, after the cut is settled."],
     inputSchema: z.object({
       projectId: projectField(),
       ops: z

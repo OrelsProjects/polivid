@@ -15,6 +15,7 @@ import { chromeForRender } from "./chrome-executable";
 import { directAssetUrl } from "./render-assets";
 import { isFrameExtractionFailure } from "./render-failure";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
+import { levelLoudness } from "./loudness";
 import { overlayFilter, type OverlayPlan } from "./overlay";
 import type { Timeline } from "./schema";
 
@@ -90,7 +91,7 @@ const withFrameRetry = async <T>(work: () => Promise<T>) => {
 };
 
 /** Where the renderer reads each of the timeline's files. */
-const assetUrlsFor = async (userId: string, timeline: Timeline) => {
+export const assetUrlsFor = async (userId: string, timeline: Timeline) => {
   const origin = publicAppUrl();
   // Clips are read straight from S3 where possible; the website's asset route is the fallback.
   const direct = new Map(
@@ -170,7 +171,8 @@ export const renderOverVideo = async (
       { timeout: 10 * 60_000, maxBuffer: 16 * 1024 * 1024 },
     );
     await markVideoJobProgress(jobId, "finalize", 92);
-    await saveFootage(jobId, new Uint8Array(await readFile(output)));
+    const leveled = overlay.finish?.loudness ? await levelLoudness(output, overlay.finish.loudness) : output;
+    await saveFootage(jobId, new Uint8Array(await readFile(leveled)));
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }
@@ -211,7 +213,8 @@ export const renderEditProject = async (
     );
     // Past the frames: the file is saved next, which the progress page shows as its own step.
     await markVideoJobProgress(jobId, "finalize", 92);
-    await saveFootage(jobId, new Uint8Array(await readFile(outputLocation)));
+    const leveled = timeline.finish?.loudness ? await levelLoudness(outputLocation, timeline.finish.loudness) : outputLocation;
+    await saveFootage(jobId, new Uint8Array(await readFile(leveled)));
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => undefined);
   }

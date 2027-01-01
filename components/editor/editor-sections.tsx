@@ -15,6 +15,7 @@ import {
   useEditorSourceVideoId,
   useEditorTimeline,
 } from "./editor-provider";
+import { FinishSection } from "./inspector/finish-section";
 import { InspectorPanel } from "./inspector/inspector-panel";
 import { AudioSection, MediaSection, TextSection } from "./media-panel";
 import { ShotsPanel } from "./shots-panel";
@@ -102,6 +103,7 @@ function SettingsSection() {
           ))}
         </div>
       </section>
+      <FinishSection />
       {sourceVideoId ? (
         <section className="flex flex-col gap-2">
           <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Original</h3>

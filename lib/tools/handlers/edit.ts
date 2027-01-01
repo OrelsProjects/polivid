@@ -6,8 +6,10 @@ import {
   addMusicEdit,
   captionLinesFromTranscript,
   readTimeline,
+  replaceMediaEdit,
   type EditChange,
 } from "@/lib/editor/coach-edits";
+import { checkEdit } from "@/lib/editor/check";
 import { spokenVideoId } from "@/lib/editor/draft";
 import {
   applyProjectEdit,
@@ -36,7 +38,8 @@ import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { getVideoForUser } from "@/lib/videos";
 import { AddShotError, filmAddedShots, planAddedShots, type AddedShotPlan } from "@/lib/editor/add-shot";
 import { asRecord, text } from "./support";
-import { combinePlans, EDIT_BUILDERS, EditInputError, type EditPlan } from "./edit-builders";
+import { batchPlan, EDIT_BUILDERS, EditInputError, type EditPlan } from "./edit-builders";
+import type { FileEdit } from "@/lib/tools/defs/edit";
 
 const MAX_TRANSCRIPT_BYTES = 8_000_000;
 
@@ -48,6 +51,7 @@ const saved = (project: EditProjectView, change: EditChange, summary: string) =>
   project,
   changedItemIds: change.changedItemIds,
   summary,
+  ...(change.note ? { note: change.note } : {}),
 });
 
 const runEdit = async (
@@ -161,8 +165,25 @@ export const editStyleCaptionsHandler = planHandler("edit_style_captions");
 export const editRemoveCaptionsHandler = planHandler("edit_remove_captions");
 export const editCaptionPresetHandler = planHandler("edit_caption_preset");
 export const editSetAudioHandler = planHandler("edit_set_audio");
+export const editSeparateSoundHandler = planHandler("edit_separate_sound");
 export const editSetImageMotionHandler = planHandler("edit_set_image_motion");
 export const editSetEffectsHandler = planHandler("edit_set_effects");
+export const editMakeCutHandler = planHandler("edit_make_cut");
+export const editAdjustCutHandler = planHandler("edit_adjust_cut");
+export const editCutRangeHandler = planHandler("edit_cut_range");
+export const editInsertGapHandler = planHandler("edit_insert_gap");
+export const editReorderShotsHandler = planHandler("edit_reorder_shots");
+export const editSetSpeedHandler = planHandler("edit_set_speed");
+export const editFreezeFrameHandler = planHandler("edit_freeze_frame");
+export const editKeyframesHandler = planHandler("edit_keyframes");
+export const editPunchInHandler = planHandler("edit_punch_in");
+export const editSplitScreenHandler = planHandler("edit_split_screen");
+export const editSetRegionHandler = planHandler("edit_set_region");
+export const editSetLevelsHandler = planHandler("edit_set_levels");
+export const editDuckHandler = planHandler("edit_duck");
+export const editSetMarkersHandler = planHandler("edit_set_markers");
+export const editFitToBeatsHandler = planHandler("edit_fit_to_beats");
+export const editSetFinishHandler = planHandler("edit_set_finish");
 
 /** The real size of a clip's file, for a timeline saved before it kept one. */
 const mediaSize = async (ctx: ToolContext, row: Record<string, unknown>) => {
@@ -199,37 +220,17 @@ const musicAsset = async (ctx: ToolContext, row: Record<string, unknown>, durati
   const key = text(row.mediaKey) || ctx.attachedMedia.find((item) => item.kind === "audio")?.key;
   if (!key) return { error: "Pass a song id, or attach an audio file." };
   if (!isOwnedUploadKey(ctx.userId, key)) return { error: "That audio file is not in your library." };
-  const seconds = numberOf(row.seconds);
+  // The file's own length is what counts: a wrong one plays past its end, or cuts it short.
+  const seconds = (await probeUpload(key).catch(() => null))?.durationSec || numberOf(row.seconds);
   return {
     id: crypto.randomUUID(),
     kind: "audio",
     source: { type: "upload", key },
     name: "Audio",
-    durationInFrames: Math.max(1, seconds != null ? Math.round(seconds * FPS) : durationInFrames),
+    durationInFrames: Math.max(1, seconds ? Math.round(seconds * FPS) : durationInFrames),
     width: null,
     height: null,
   };
-};
-
-export const editAddMusicHandler: ToolHandler = async (input, ctx) => {
-  const row = asRecord(input);
-  const projectId = projectIdOf(row, ctx);
-  if (!projectId) return { error: "This chat has no video project yet." };
-  const current = await getProjectForUser(ctx.userId, projectId);
-  if (!current) return { error: "That project was not found." };
-  const asset = await musicAsset(ctx, row, timelineDurationInFrames(current.timeline));
-  if ("error" in asset) return asset;
-  const role = row.role === "sfx" ? "sfx" : "music";
-  return runEdit(ctx, row, role === "sfx" ? "Added a sound effect." : "Added music under the video.", (timeline) =>
-    addMusicEdit(timeline, asset, {
-      startSec: numberOf(row.startSec),
-      volume: numberOf(row.volume),
-      fadeInSec: numberOf(row.fadeInSec),
-      fadeOutSec: numberOf(row.fadeOutSec),
-      durationSec: numberOf(row.durationSec),
-      role,
-    }),
-  );
 };
 
 export const editSetVolumeHandler = planHandler("edit_set_volume");
@@ -315,42 +316,115 @@ const mediaAsset = async (ctx: ToolContext, row: Record<string, unknown>): Promi
   };
 };
 
-export const editAddMediaHandler: ToolHandler = async (input, ctx) => {
-  const row = asRecord(input);
-  if (!projectIdOf(row, ctx)) return { error: "This chat has no video project yet. Pass projectId from open_in_editor." };
-  const asset = await mediaAsset(ctx, row);
-  if ("error" in asset) return asset;
-  const role = row.role === "music" || row.role === "sfx" || row.role === "voice" ? row.role : undefined;
-  return runEdit(ctx, row, `Added ${asset.kind === "image" ? "a picture" : asset.kind === "audio" ? "a sound" : "a clip"}.`, (timeline) =>
-    addMediaEdit(timeline, asset, {
-      startSec: numberOf(row.startSec),
-      durationSec: numberOf(row.durationSec),
-      trackId: text(row.trackId) || undefined,
-      role,
-      placement: row.placement === "end" || row.placement === "over" ? row.placement : undefined,
+/** The edits that place a file: it has to be found before the timeline can change. */
+const FILE_EDITS: Record<
+  FileEdit,
+  {
+    find: (ctx: ToolContext, row: Record<string, unknown>, durationInFrames: number) => Promise<Asset | { error: string }>;
+    plan: (asset: Asset, row: Record<string, unknown>) => EditPlan;
+  }
+> = {
+  edit_add_music: {
+    find: musicAsset,
+    plan: (asset, row) => {
+      const role = row.role === "sfx" ? "sfx" : "music";
+      return {
+        summary: role === "sfx" ? "Added a sound effect." : "Added music under the video.",
+        edit: (timeline) =>
+          addMusicEdit(timeline, asset, {
+            startSec: numberOf(row.startSec),
+            volume: numberOf(row.volume),
+            fadeInSec: numberOf(row.fadeInSec),
+            fadeOutSec: numberOf(row.fadeOutSec),
+            durationSec: numberOf(row.durationSec),
+            sourceStartSec: numberOf(row.sourceStartSec),
+            role,
+          }),
+      };
+    },
+  },
+  edit_add_media: {
+    find: mediaAsset,
+    plan: (asset, row) => ({
+      summary: `Added ${asset.kind === "image" ? "a picture" : asset.kind === "audio" ? "a sound" : "a clip"}.`,
+      edit: (timeline) =>
+        addMediaEdit(timeline, asset, {
+          startSec: numberOf(row.startSec),
+          durationSec: numberOf(row.durationSec),
+          trackId: text(row.trackId) || undefined,
+          role: row.role === "music" || row.role === "sfx" || row.role === "voice" ? row.role : undefined,
+          sourceStartSec: numberOf(row.sourceStartSec),
+          placement: row.placement === "end" || row.placement === "over" || row.placement === "insert" ? row.placement : undefined,
+        }),
     }),
-  );
+  },
+  /** Swaps a clip's file and keeps its place, its length and how it looks. */
+  edit_replace_media: {
+    find: mediaAsset,
+    plan: (asset, row) => ({
+      summary: "Replaced the clip's file.",
+      edit: (timeline) => replaceMediaEdit(timeline, asset, { itemId: text(row.itemId), sourceStartSec: numberOf(row.sourceStartSec) }),
+    }),
+  },
+};
+const isFileEdit = (tool: string): tool is FileEdit => tool in FILE_EDITS;
+
+const fileHandler =
+  (name: FileEdit): ToolHandler =>
+  async (input, ctx) => {
+    const row = asRecord(input);
+    const projectId = projectIdOf(row, ctx);
+    if (!projectId) return { error: "This chat has no video project yet. Pass projectId from open_in_editor." };
+    const current = await getProjectForUser(ctx.userId, projectId);
+    if (!current) return { error: "That project was not found." };
+    const asset = await FILE_EDITS[name].find(ctx, row, timelineDurationInFrames(current.timeline));
+    return "error" in asset ? asset : runPlan(ctx, row, () => FILE_EDITS[name].plan(asset, row));
+  };
+
+export const editAddMusicHandler = fileHandler("edit_add_music");
+export const editAddMediaHandler = fileHandler("edit_add_media");
+export const editReplaceMediaHandler = fileHandler("edit_replace_media");
+
+/** Mistakes and rhythm, read from the timeline alone. */
+export const editCheckHandler: ToolHandler = async (input, ctx) => {
+  const projectId = projectIdOf(asRecord(input), ctx);
+  if (!projectId) return { error: "This chat has no video project yet. Pass projectId from open_in_editor." };
+  const project = await getProjectForUser(ctx.userId, projectId);
+  if (!project) return { error: "That project was not found." };
+  const check = checkEdit(project.timeline);
+  const count = (severity: string) => check.issues.filter((issue) => issue.severity === severity).length;
+  return {
+    projectId: project.id,
+    version: project.version,
+    passed: count("error") === 0,
+    counts: { errors: count("error"), warnings: count("warning"), tips: count("tip") },
+    ...check,
+    next: count("error")
+      ? "Fix the errors, then check again."
+      : "Nothing is broken. This can't judge the pictures or the mix: use edit_review to see and hear it before you export.",
+  };
 };
 
 export const editBatchHandler: ToolHandler = async (input, ctx) => {
   const row = asRecord(input);
   const ops = Array.isArray(row.ops) ? row.ops : [];
   if (ops.length === 0) return { error: "Pass at least one op." };
-  const plans: EditPlan[] = [];
+  const projectId = projectIdOf(row, ctx);
+  const current = projectId ? await getProjectForUser(ctx.userId, projectId) : null;
+  if (!current) return { error: "That project was not found. Pass projectId from open_in_editor." };
+  const named: Parameters<typeof batchPlan>[0][number][] = [];
   for (const [index, raw] of ops.entries()) {
     const op = asRecord(raw);
-    const name = text(op.tool) as keyof typeof EDIT_BUILDERS;
-    const build = EDIT_BUILDERS[name];
-    if (!build) return { error: `Op ${index + 1}: ${String(op.tool)} can't run in a batch.` };
-    try {
-      plans.push(build(asRecord(op.args)));
-    } catch (error) {
-      if (error instanceof EditInputError) return { error: `Op ${index + 1} (${name}): ${error.message}` };
-      throw error;
-    }
+    const tool = text(op.tool);
+    const args = asRecord(op.args);
+    if (isFileEdit(tool)) {
+      const asset = await FILE_EDITS[tool].find(ctx, args, timelineDurationInFrames(current.timeline));
+      if ("error" in asset) return { error: `Op ${index + 1} (${tool}): ${asset.error}` };
+      named.push({ tool, args, build: (filled) => FILE_EDITS[tool].plan(asset, filled) });
+    } else if (tool in EDIT_BUILDERS) named.push({ tool: tool as keyof typeof EDIT_BUILDERS, args });
+    else return { error: `Op ${index + 1}: ${String(op.tool)} can't run in a batch.` };
   }
-  const plan = combinePlans(plans);
-  return runEdit(ctx, row, plan.summary, plan.edit, { title: plan.title });
+  return runPlan(ctx, row, () => batchPlan(named));
 };
 
 const projectOrError = (input: unknown, ctx: ToolContext) => {

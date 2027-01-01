@@ -1,0 +1,20 @@
+/** Chapter names on their own. Tool definitions are loaded in the browser too, which has no use for the whole text. */
+export const PLAYBOOK_CHAPTER_IDS = [
+  "start",
+  "where-to-cut",
+  "cuts",
+  "transitions",
+  "trims",
+  "continuity",
+  "pace",
+  "speed-and-movement",
+  "sound",
+  "picture",
+  "layers",
+  "text",
+  "structure",
+  "scenes",
+  "short-form",
+  "ai-footage",
+  "review",
+] as const;

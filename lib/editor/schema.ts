@@ -19,8 +19,39 @@ export type TrackKind = (typeof TRACK_KINDS)[number];
 export const ITEM_KINDS = ["video", "image", "scene", "text", "audio"] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
-export const TRANSITION_TYPES = ["fade", "slide", "wipe", "zoom"] as const;
+export const TRANSITION_TYPES = [
+  "fade",
+  "slide",
+  "wipe",
+  "zoom",
+  "push",
+  "cover",
+  "whip",
+  "blur",
+  "soft-wipe",
+  "iris",
+  "clock",
+  "split",
+  "spin",
+  "cross-zoom",
+  "glitch",
+  "dip-black",
+  "dip-white",
+  "flash",
+  "light-leak",
+] as const;
 export type TransitionType = (typeof TRANSITION_TYPES)[number];
+
+export const DIRECTIONS = ["left", "right", "up", "down"] as const;
+export type Direction = (typeof DIRECTIONS)[number];
+
+/** How a move starts and stops. `hold` keeps the last value and then jumps, which is a cut-in. */
+export const EASINGS = ["linear", "ease-in", "ease-out", "ease-in-out", "snap", "overshoot", "hold"] as const;
+export type EasingId = (typeof EASINGS)[number];
+
+/** How a layer's colors mix with what is under it. */
+export const BLEND_MODES = ["screen", "multiply", "overlay", "soft-light", "lighten", "darken", "add", "difference"] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
 
 export const FIT_MODES = ["cover", "contain"] as const;
 export type FitMode = (typeof FIT_MODES)[number];
@@ -28,7 +59,7 @@ export type FitMode = (typeof FIT_MODES)[number];
 export const TEXT_ALIGNS = ["left", "center", "right"] as const;
 export type TextAlign = (typeof TEXT_ALIGNS)[number];
 
-export const TEXT_ANIMATIONS = ["none", "fade", "slide", "pop"] as const;
+export const TEXT_ANIMATIONS = ["none", "fade", "slide", "pop", "rise", "zoom", "blur", "reveal", "typewriter", "tracking"] as const;
 export type TextAnimationType = (typeof TEXT_ANIMATIONS)[number];
 
 export const AssetSourceSchema = z.discriminatedUnion("type", [
@@ -89,11 +120,31 @@ export const CropSchema = z.object({
 });
 export type Crop = z.infer<typeof CropSchema>;
 
-export const LOOK_IDS = ["vivid", "warm", "cool", "vintage", "faded", "dreamy", "bw", "noir"] as const;
+export const LOOK_IDS = [
+  "vivid",
+  "warm",
+  "cool",
+  "vintage",
+  "faded",
+  "dreamy",
+  "bw",
+  "noir",
+  "cinematic",
+  "film",
+  "bleach",
+  "golden",
+  "night",
+  "pastel",
+  "sickly",
+  "sepia",
+] as const;
 export type LookId = (typeof LOOK_IDS)[number];
 
-export const MOVEMENTS = ["shake", "pulse", "flicker", "glitch"] as const;
+export const MOVEMENTS = ["shake", "pulse", "flicker", "glitch", "handheld", "strobe"] as const;
 export type Movement = (typeof MOVEMENTS)[number];
+
+export const KEY_COLORS = ["green", "blue"] as const;
+export type KeyColor = (typeof KEY_COLORS)[number];
 
 const AdjustmentSchema = z.number().min(-100).max(100).optional();
 const AmountSchema = z.number().min(0).max(100).optional();
@@ -107,12 +158,24 @@ export const EffectsSchema = z.object({
   saturation: AdjustmentSchema,
   /** Below 0 is cooler, above 0 warmer. */
   warmth: AdjustmentSchema,
+  /** Below 0 is greener, above 0 more magenta. */
+  tint: AdjustmentSchema,
+  /** The dark half of the picture. Black itself stays black. */
+  shadows: AdjustmentSchema,
+  /** The bright half of the picture. White itself stays white. */
+  highlights: AdjustmentSchema,
+  /** Lifts black to grey, like a faded print. */
+  fade: AmountSchema,
   blur: AmountSchema,
   /** Darkened corners. */
   vignette: AmountSchema,
   /** Flipped left to right. */
   mirror: z.boolean().optional(),
   movement: z.enum(MOVEMENTS).optional(),
+  /** Makes a green or blue screen see-through, so the layer under it shows. */
+  key: z.enum(KEY_COLORS).optional(),
+  /** How much of that color is removed. 50 when unset. */
+  keyStrength: AmountSchema,
 });
 export type Effects = z.infer<typeof EffectsSchema>;
 
@@ -131,6 +194,8 @@ export type Transform = z.infer<typeof TransformSchema>;
 export const TransitionSchema = z.object({
   type: z.enum(TRANSITION_TYPES),
   durationInFrames: z.number().int().min(1).max(90),
+  /** Where it moves. Each type has its own default. */
+  direction: z.enum(DIRECTIONS).optional(),
 });
 export type Transition = z.infer<typeof TransitionSchema>;
 
@@ -224,6 +289,29 @@ export const ImageMotionSchema = z.object({
 });
 export type ImageMotion = z.infer<typeof ImageMotionSchema>;
 
+/** One point of an animated position. Values left out carry on from the point before. `at` counts frames from the clip's start. */
+export const KeyframeSchema = z.object({
+  at: z.number().int().min(0),
+  x: z.number().min(-400).max(400).optional(),
+  y: z.number().min(-400).max(400).optional(),
+  scale: z.number().min(0.05).max(10).optional(),
+  rotation: z.number().min(-3600).max(3600).optional(),
+  opacity: z.number().min(0).max(1).optional(),
+  /** How the move arrives at this point. */
+  ease: z.enum(EASINGS).optional(),
+});
+export type Keyframe = z.infer<typeof KeyframeSchema>;
+export const MAX_KEYFRAMES = 60;
+
+/** One point of a volume line: the clip's volume is multiplied by `gain` there, and slides between points. */
+export const LevelSchema = z.object({ at: z.number().int().min(0), gain: z.number().min(0).max(4) });
+export type Level = z.infer<typeof LevelSchema>;
+export const MAX_LEVELS = 400;
+
+export const MIN_SPEED = 0.1;
+export const MAX_SPEED = 10;
+const SpeedSchema = z.number().min(MIN_SPEED).max(MAX_SPEED).optional();
+
 export const VideoItemSchema = z.object({
   ...ItemBaseSchema,
   kind: z.literal("video"),
@@ -239,6 +327,20 @@ export const VideoItemSchema = z.object({
   effects: EffectsSchema.optional(),
   /** A slow camera move over the clip, the same moves a still can make. */
   motion: ImageMotionSchema.optional(),
+  /** 1 or unset plays as filmed, 0.5 is half speed. */
+  speed: SpeedSchema,
+  /** The speed it reaches by its end, for a speed ramp. A ramped clip is silent. */
+  speedTo: SpeedSchema,
+  /** Plays its part of the file backwards, silently. */
+  reverse: z.boolean().optional(),
+  /** Holds the frame at `trimStart` for the whole clip, silently. */
+  freeze: z.boolean().optional(),
+  /** The clip's own sound comes up over this many frames, and goes down. */
+  fadeIn: z.number().int().min(0).optional(),
+  fadeOut: z.number().int().min(0).optional(),
+  levels: z.array(LevelSchema).max(MAX_LEVELS).optional(),
+  keyframes: z.array(KeyframeSchema).max(MAX_KEYFRAMES).optional(),
+  blend: z.enum(BLEND_MODES).optional(),
   layout: LayoutTagSchema.optional(),
 });
 export type VideoItem = z.infer<typeof VideoItemSchema>;
@@ -255,6 +357,8 @@ export const ImageItemSchema = z.object({
   region: RegionSchema.optional(),
   focus: FocusSchema.optional(),
   radius: RadiusSchema.optional(),
+  keyframes: z.array(KeyframeSchema).max(MAX_KEYFRAMES).optional(),
+  blend: z.enum(BLEND_MODES).optional(),
   layout: LayoutTagSchema.optional(),
 });
 export type ImageItem = z.infer<typeof ImageItemSchema>;
@@ -298,6 +402,7 @@ export const TextItemSchema = z.object({
   highlight: TextHighlightSchema.optional(),
   /** When each word is spoken, in frames from the start of this clip. Set on captions made from timed speech. */
   words: z.array(CaptionWordSchema).max(200).optional(),
+  keyframes: z.array(KeyframeSchema).max(MAX_KEYFRAMES).optional(),
   layout: LayoutTagSchema.optional(),
 });
 export type TextItem = z.infer<typeof TextItemSchema>;
@@ -311,6 +416,8 @@ export const AudioItemSchema = z.object({
   volume: z.number().min(0).max(2),
   fadeIn: z.number().int().min(0),
   fadeOut: z.number().int().min(0),
+  speed: SpeedSchema,
+  levels: z.array(LevelSchema).max(MAX_LEVELS).optional(),
 });
 export type AudioItem = z.infer<typeof AudioItemSchema>;
 
@@ -334,11 +441,35 @@ export const TrackSchema = z.object({
 });
 export type Track = z.infer<typeof TrackSchema>;
 
+/** A named moment: a beat of the music, or a note. It draws nothing in the finished video. */
+export const MarkerSchema = z.object({
+  id: z.string().min(1),
+  at: z.number().int().min(0),
+  label: z.string().max(80),
+});
+export type Marker = z.infer<typeof MarkerSchema>;
+export const MAX_MARKERS = 500;
+
+/** What is done to the whole video rather than to one clip. */
+export const FinishSchema = z.object({
+  /** What shows where there is no picture, and what a cut to black cuts to. A CSS color. */
+  background: z.string().min(1).max(40).optional(),
+  /** Width over height of the picture area, with black bars around it. 2.39 is wide cinema. */
+  letterbox: z.number().min(0.4).max(4).optional(),
+  /** Moving film grain over the picture. */
+  grain: z.number().min(0).max(100).optional(),
+  /** The loudness the export is brought to, in LUFS. Unset leaves the mix as it is. */
+  loudness: z.number().min(-31).max(-9).optional(),
+});
+export type Finish = z.infer<typeof FinishSchema>;
+
 export const TimelineSchema = z.object({
   version: z.literal(1),
   format: z.enum(VIDEO_FORMATS),
   tracks: z.array(TrackSchema).min(1),
   assets: z.array(AssetSchema),
+  markers: z.array(MarkerSchema).max(MAX_MARKERS).optional(),
+  finish: FinishSchema.optional(),
 });
 export type Timeline = z.infer<typeof TimelineSchema>;
 
@@ -417,6 +548,11 @@ export const findTrack = (timeline: Timeline, trackId: string) =>
 
 export const assetById = (timeline: Timeline, assetId: string) =>
   timeline.assets.find((asset) => asset.id === assetId) ?? null;
+
+/** True when a silent video clip's sound sits on an audio track as a clip of its own. */
+export const soundIsSeparate = (timeline: Timeline, item: VideoItem) =>
+  item.volume === 0 &&
+  timeline.tracks.some((track) => track.items.some((entry) => entry.kind === "audio" && entry.assetId === item.assetId));
 
 export const hasTransform = (item: TimelineItem): item is VideoItem | ImageItem | TextItem =>
   item.kind === "video" || item.kind === "image" || item.kind === "text";

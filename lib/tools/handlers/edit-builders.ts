@@ -14,6 +14,7 @@ import {
   removeEdit,
   removeTrackEdit,
   reorderTrackEdit,
+  separateSoundEdit,
   setFormatEdit,
   setVolumeEdit,
   splitEdit,
@@ -24,7 +25,6 @@ import {
   trimEdit,
   updateTextEdit,
   updateTrackEdit,
-  type EditChange,
   type TextPosition,
   type TextStyleInput,
   type TransitionEdge,
@@ -32,8 +32,11 @@ import {
 import { CROP_RATIOS, type CropRatio } from "@/lib/editor/crop";
 import {
   AUDIO_ROLES,
+  BLEND_MODES,
+  DIRECTIONS,
   FIT_MODES,
   IMAGE_MOTIONS,
+  KEY_COLORS,
   LOOK_IDS,
   MOVEMENTS,
   TEXT_ALIGNS,
@@ -41,48 +44,38 @@ import {
   TRACK_KINDS,
   TRANSITION_TYPES,
   type AudioRole,
+  type BlendMode,
+  type Direction,
   type FitMode,
   type ImageMotionKind,
+  type KeyColor,
   type LookId,
   type Movement,
   type TextAlign,
   type TextAnimationType,
-  type Timeline,
   type TrackKind,
   type TransitionType,
 } from "@/lib/editor/schema";
-import type { BATCHABLE_EDITS } from "@/lib/tools/defs/edit";
+import type { BATCHABLE_EDITS, FileEdit } from "@/lib/tools/defs/edit";
 import { VIDEO_FORMATS, type VideoFormat } from "@/lib/video/schema";
+import { CUTTING_BUILDERS } from "./cutting-builders";
+import { bool, EditInputError, num, oneOf, required, str, type EditPlan, type Row } from "./edit-input";
 
-type Row = Record<string, unknown>;
-
-/** One timeline edit, ready to run against the saved timeline. */
-export interface EditPlan {
-  summary: string;
-  edit: (timeline: Timeline) => EditChange;
-  /** A new project title, for edit_set_project. */
-  title?: string;
-}
-
-export class EditInputError extends Error {}
-
-const str = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-const num = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : undefined);
-const bool = (value: unknown) => (typeof value === "boolean" ? value : undefined);
-const oneOf = <T extends string>(values: readonly T[], value: unknown): T | undefined =>
-  typeof value === "string" && (values as readonly string[]).includes(value) ? (value as T) : undefined;
 const position = (value: unknown) => oneOf<TextPosition>(["top", "center", "bottom"], value);
-
-const required = (value: string, message: string) => {
-  if (!value) throw new EditInputError(message);
-  return value;
-};
 
 const animation = (value: unknown) => {
   if (!value || typeof value !== "object") return undefined;
   const row = value as Row;
   const type = oneOf<TextAnimationType>(TEXT_ANIMATIONS, row.type);
   return type ? { type, seconds: num(row.seconds) } : undefined;
+};
+
+const outline = (value: unknown): TextStyleInput["outline"] => {
+  if (value === null) return null;
+  if (!value || typeof value !== "object") return undefined;
+  const row = value as Row;
+  const width = num(row.width);
+  return width ? { color: str(row.color) || "#000000", width } : null;
 };
 
 const textStyle = (row: Row): TextStyleInput => ({
@@ -95,9 +88,15 @@ const textStyle = (row: Row): TextStyleInput => ({
   position: position(row.position),
   animationIn: animation(row.animationIn),
   animationOut: animation(row.animationOut),
+  uppercase: bool(row.uppercase),
+  italic: bool(row.italic),
+  letterSpacing: num(row.letterSpacing),
+  outline: outline(row.outline),
+  shadow: row.shadow === null ? null : typeof row.shadow === "string" ? row.shadow : undefined,
+  radius: num(row.radius),
 });
 
-type BatchableEdit = (typeof BATCHABLE_EDITS)[number];
+type BatchableEdit = Exclude<(typeof BATCHABLE_EDITS)[number], FileEdit>;
 
 /** Turns tool arguments into a timeline edit. Throws EditInputError for arguments the agent can fix. */
 export const EDIT_BUILDERS: Record<BatchableEdit, (row: Row) => EditPlan> = {
@@ -198,11 +197,11 @@ export const EDIT_BUILDERS: Record<BatchableEdit, (row: Row) => EditPlan> = {
   edit_set_transition: (row) => {
     const itemId = required(str(row.itemId), "Pass the clip id.");
     const type = oneOf<TransitionType | "none">([...TRANSITION_TYPES, "none"], row.type);
-    if (!type) throw new EditInputError("Pass type: fade, slide, wipe, zoom, or none.");
+    if (!type) throw new EditInputError("Pass a transition type, or none.");
     const edge = oneOf<TransitionEdge>(["in", "out", "both"], row.edge);
     return {
       summary: type === "none" ? "Removed the transition." : `Set a ${type} transition.`,
-      edit: (timeline) => transitionEdit(timeline, { itemId, type, edge, seconds: num(row.seconds) }),
+      edit: (timeline) => transitionEdit(timeline, { itemId, type, edge, seconds: num(row.seconds), direction: oneOf<Direction>(DIRECTIONS, row.direction) }),
     };
   },
   edit_set_transform: (row) => {
@@ -254,6 +253,10 @@ export const EDIT_BUILDERS: Record<BatchableEdit, (row: Row) => EditPlan> = {
         }),
     };
   },
+  edit_separate_sound: (row) => {
+    const itemId = required(str(row.itemId), "Pass the clip id.");
+    return { summary: "Put the clip's sound on its own track.", edit: (timeline) => separateSoundEdit(timeline, { itemId }) };
+  },
   edit_set_image_motion: (row) => {
     const itemId = required(str(row.itemId), "Pass the clip id.");
     const motion = oneOf<ImageMotionKind | "none">([...IMAGE_MOTIONS, "none"], row.motion);
@@ -295,33 +298,82 @@ export const EDIT_BUILDERS: Record<BatchableEdit, (row: Row) => EditPlan> = {
       contrast: level(row.contrast, -100),
       saturation: level(row.saturation, -100),
       warmth: level(row.warmth, -100),
+      tint: level(row.tint, -100),
+      shadows: level(row.shadows, -100),
+      highlights: level(row.highlights, -100),
+      fade: level(row.fade, 0),
       blur: level(row.blur, 0),
       vignette: level(row.vignette, 0),
       mirror: bool(row.mirror),
       movement: oneOf<Movement | "none">([...MOVEMENTS, "none"], row.movement),
+      key: oneOf<KeyColor | "none">([...KEY_COLORS, "none"], row.key),
+      keyStrength: level(row.keyStrength, 0),
     };
+    const blend = oneOf<BlendMode | "normal">([...BLEND_MODES, "normal"], row.blend);
     const reset = row.reset === true;
-    const changed = Object.entries(effects).filter(([, value]) => value !== undefined);
+    const changed = Object.entries({ ...effects, blend }).filter(([, value]) => value !== undefined);
     if (changed.length === 0 && !reset) throw new EditInputError("Pass at least one effect, or reset.");
     return {
       summary: changed.length === 0 ? "Removed the effects." : `Changed the effects: ${changed.map(([name, value]) => `${name} ${String(value)}`).join(", ")}.`,
-      edit: (timeline) => effectsEdit(timeline, { itemIds, reset, effects }),
+      edit: (timeline) => effectsEdit(timeline, { itemIds, reset, effects, blend }),
     };
   },
+  ...CUTTING_BUILDERS,
 };
 
-/** Several plans as one edit. Changed ids are merged; the last title wins. */
-export const combinePlans = (plans: EditPlan[]): EditPlan => ({
-  summary: plans.map((plan) => plan.summary).join(" "),
-  title: plans.reduce<string | undefined>((title, plan) => plan.title ?? title, undefined),
-  edit: (timeline) => {
-    let next = timeline;
-    const changed = new Set<string>();
-    for (const plan of plans) {
-      const change = plan.edit(next);
-      next = change.timeline;
-      for (const id of change.changedItemIds) changed.add(id);
-    }
-    return { timeline: next, changedItemIds: [...changed] };
-  },
-});
+/** "$2" is the first clip op 2 made or changed, "$2.3" its third, "$2.last" its last. */
+const REFERENCE = /^\$(\d+)(?:\.(\d+|last))?$/;
+
+const withReferences = (value: unknown, made: readonly string[][]): unknown => {
+  if (Array.isArray(value)) return value.map((entry) => withReferences(entry, made));
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([name, entry]) => [name, withReferences(entry, made)]));
+  const found = typeof value === "string" ? value.match(REFERENCE) : null;
+  if (!found) return value;
+  const clips = made[Number(found[1]) - 1];
+  const id = found[2] === "last" ? clips?.at(-1) : clips?.[Number(found[2] ?? 1) - 1];
+  if (!id) throw new EditInputError(`${String(value)} points at a clip that no earlier op made or changed.`);
+  return id;
+};
+
+export type BatchOp =
+  | { tool: BatchableEdit; args: Row }
+  /** An edit that places a file, with the file already found. */
+  | { tool: FileEdit; args: Row; build: (args: Row) => EditPlan };
+
+const planOf = (op: BatchOp, args: Row) => ("build" in op ? op.build(args) : EDIT_BUILDERS[op.tool](args));
+
+/**
+ * Several edits as one. Each runs on the timeline the one before it left, so an op can use a clip that
+ * an earlier op made, by its place in the list.
+ */
+export const batchPlan = (ops: readonly BatchOp[]): EditPlan => {
+  // Built once up front, so arguments that can't work are turned down before anything runs.
+  const plans = ops.map((op, index) => inOp(index, op.tool, () => planOf(op, op.args)));
+  return {
+    summary: plans.map((plan) => plan.summary).join(" "),
+    title: plans.reduce<string | undefined>((title, plan) => plan.title ?? title, undefined),
+    edit: (timeline) => {
+      let next = timeline;
+      const made: string[][] = [];
+      const notes: string[] = [];
+      for (const [index, op] of ops.entries()) {
+        const change = inOp(index, op.tool, () => planOf(op, withReferences(op.args, made) as Row).edit(next));
+        next = change.timeline;
+        made.push(change.changedItemIds);
+        if (change.note) notes.push(`${index + 1}. ${change.note}`);
+      }
+      return { timeline: next, changedItemIds: [...new Set(made.flat())], note: notes.join(" ") || undefined };
+    },
+  };
+};
+
+/** Says which op of the list went wrong. */
+const inOp = <T>(index: number, tool: string, work: () => T): T => {
+  try {
+    return work();
+  } catch (error) {
+    throw new EditInputError(`Op ${index + 1} (${tool}): ${error instanceof Error ? error.message : "it failed."}`);
+  }
+};
+
+export { EditInputError, type EditPlan };

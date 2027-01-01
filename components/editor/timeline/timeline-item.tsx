@@ -1,7 +1,8 @@
 "use client";
 
+import { sourceSpan } from "@/lib/editor/clip-time";
 import { moveItem, trimItem } from "@/lib/editor/operations";
-import { snapCandidates, snapFrame } from "@/lib/editor/snapping";
+import { snapCandidates, snapFrame, syncCandidates } from "@/lib/editor/snapping";
 import { assetById, type Timeline, type TimelineItem, type Track } from "@/lib/editor/schema";
 import { formatTimecode } from "@/lib/editor/timecode";
 import { browserAssetUrl } from "@/lib/editor/asset-url";
@@ -16,6 +17,7 @@ import {
   useGetEditorPlayback,
 } from "../editor-provider";
 import { ClipFilmstrip } from "./clip-filmstrip";
+import { ClipWaveform } from "./clip-waveform";
 import { VideoFilmstrip } from "./video-filmstrip";
 
 const KIND_LABEL: Record<TimelineItem["kind"], string> = {
@@ -47,13 +49,18 @@ export function TimelineItemView({
   const filmstripSrc =
     item.kind === "video" && asset?.source.type === "production" ? productionFilmstripUrl(asset.source.assetId) : null;
   const imageSrc = item.kind === "image" && asset ? browserAssetUrl(asset) : null;
+  // A video clip's own sound, separated from its picture.
+  const footageSound = item.kind === "audio" && asset?.kind === "video";
+  const soundVideoId = footageSound && asset?.source.type === "video" ? asset.source.videoId : null;
   const label =
     item.kind === "text"
       ? item.text
       : item.kind === "scene"
         ? item.scene.headline
         : item.kind === "audio" && asset?.name
-          ? asset.name
+          ? footageSound
+            ? `Sound · ${asset.name}`
+            : asset.name
           : KIND_LABEL[item.kind];
 
   const handlePointerDown = (event: React.PointerEvent<HTMLElement>, mode: "move" | "start" | "end") => {
@@ -72,7 +79,7 @@ export function TimelineItemView({
       const delta = Math.round((moveEvent.clientX - startX) / zoom);
       const candidates = snapCandidates(timeline, getPlayback().playheadFrame, [item.id]);
       if (mode === "move") {
-        const from = snapFrame(Math.max(0, startFrom + delta), candidates, zoom);
+        const from = snapFrame(Math.max(0, startFrom + delta), [...syncCandidates(timeline, item.id), ...candidates], zoom);
         actions.updateTimeline(moveItem(timeline, item.id, from, track.id));
         return;
       }
@@ -103,7 +110,7 @@ export function TimelineItemView({
         "absolute top-1 bottom-1 overflow-hidden rounded-lg text-left shadow-sm",
         item.kind === "video" || item.kind === "image" ? "bg-neutral-900" : null,
         item.kind === "text" && "bg-amber-400",
-        item.kind === "audio" && "bg-primary",
+        item.kind === "audio" && (footageSound ? "bg-[oklch(0.42_0.08_210)]" : "bg-primary"),
         item.kind === "scene" && "bg-primary/80",
         selected && "ring-2 ring-primary",
         highlighted && "ring-2 ring-primary motion-safe:animate-pulse",
@@ -122,15 +129,24 @@ export function TimelineItemView({
         <ClipFilmstrip
           videoId={videoId}
           startSeconds={item.trimStart / FPS}
-          durationSeconds={item.durationInFrames / FPS}
+          durationSeconds={sourceSpan(item) / FPS}
           width={width}
+        />
+      ) : null}
+      {soundVideoId && item.kind === "audio" ? (
+        <ClipWaveform
+          videoId={soundVideoId}
+          startSeconds={item.trimStart / FPS}
+          durationSeconds={sourceSpan(item) / FPS}
+          width={width}
+          hideEmpty
         />
       ) : null}
       {filmstripSrc && item.kind === "video" ? (
         <VideoFilmstrip
           src={filmstripSrc}
           startSeconds={item.trimStart / FPS}
-          durationSeconds={item.durationInFrames / FPS}
+          durationSeconds={sourceSpan(item) / FPS}
           width={width}
         />
       ) : null}

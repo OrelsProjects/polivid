@@ -21,6 +21,14 @@ export interface OverlayPlan {
   durationInFrames: number;
 }
 
+/** Plays at another speed, moves, or mixes with what is under it, which only the full render can draw. */
+export const isRetouched = (item: VideoItem) =>
+  Boolean(item.speed || item.speedTo || item.reverse || item.freeze || item.keyframes?.length || item.blend || item.fadeIn || item.fadeOut || item.levels?.length);
+
+/** A layer that changes the picture under it can't be drawn on a see-through background. */
+const needsPicture = (item: TimelineItem) =>
+  Boolean(("blend" in item && item.blend) || [item.transitionIn, item.transitionOut].some((edge) => edge?.type === "light-leak" || edge?.type === "glitch"));
+
 const isPlainFullFrame = (item: VideoItem) =>
   !item.region &&
   !item.radius &&
@@ -31,6 +39,7 @@ const isPlainFullFrame = (item: VideoItem) =>
   !item.transitionOut &&
   item.opacity === 1 &&
   item.trimStart === item.from &&
+  !isRetouched(item) &&
   item.transform.x === 0 &&
   item.transform.y === 0 &&
   item.transform.scale === 1 &&
@@ -52,6 +61,7 @@ const coversAll = (items: readonly TimelineItem[], total: number) => {
  * render. Its sound must be that same video's own sound, played as it is.
  */
 export const overlayPlan = (timeline: Timeline): OverlayPlan | null => {
+  if (timeline.finish?.grain || timeline.finish?.letterbox) return null;
   const total = timelineDurationInFrames(timeline);
   const visual = timeline.tracks.filter((track) => !track.hidden && track.kind === "visual");
   // The lowest visual track made only of cuts of one video asset, playing straight through.
@@ -72,7 +82,7 @@ export const overlayPlan = (timeline: Timeline): OverlayPlan | null => {
   // The sound must be that video's own, from its start, untouched: it's taken from the file as is.
   const sounds = timeline.tracks.filter((track) => track.kind === "audio" && !track.hidden && !track.muted).flatMap((track) => track.items);
   const ownSound = sounds.every((item) => {
-    if (item.kind !== "audio" || item.from !== 0 || item.trimStart !== 0 || item.volume !== 1 || item.fadeIn || item.fadeOut) return false;
+    if (item.kind !== "audio" || item.from !== 0 || item.trimStart !== 0 || item.volume !== 1 || item.fadeIn || item.fadeOut || item.speed || item.levels?.length) return false;
     const source = timeline.assets.find((candidate) => candidate.id === item.assetId)?.source;
     return source?.type === "video" && source.videoId === videoId;
   });
@@ -81,6 +91,7 @@ export const overlayPlan = (timeline: Timeline): OverlayPlan | null => {
   // Everything under the video is hidden by it, so only the tracks above it are drawn.
   const baseAt = timeline.tracks.indexOf(base);
   const above = timeline.tracks.slice(baseAt + 1).filter((track) => !track.hidden && track.kind !== "audio" && track.items.length > 0);
+  if (above.some((track) => track.items.some(needsPicture))) return null;
   const used = new Set(above.flatMap((track) => track.items.flatMap((item) => ("assetId" in item ? [item.assetId] : []))));
   const focus = (base.items[0] as VideoItem).focus ?? { x: 50, y: 50 };
   return {

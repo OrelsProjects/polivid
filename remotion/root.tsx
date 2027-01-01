@@ -17,7 +17,8 @@ const TimelineVideo = (props: Record<string, unknown>) => {
     props.assetUrls && typeof props.assetUrls === "object" && !Array.isArray(props.assetUrls)
       ? (props.assetUrls as Record<string, string>)
       : {};
-  return <TimelineComposition timeline={timeline} assetUrls={assetUrls} transparent={props.transparent === true} />;
+  const labels = props.labels && typeof props.labels === "object" ? (props.labels as Record<string, string>) : undefined;
+  return <TimelineComposition timeline={timeline} assetUrls={assetUrls} transparent={props.transparent === true} labels={labels} />;
 };
 
 const emptyFilm: FilmProps = { code: "const film = () => () => {};", words: [], seconds: 1, width: 1080, height: 1920 };

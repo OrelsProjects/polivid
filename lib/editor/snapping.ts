@@ -1,4 +1,5 @@
-import type { Timeline } from "./schema";
+import { averageSpeed, isSilencedByTiming } from "./clip-time";
+import { findItem, type Timeline } from "./schema";
 
 export const SNAP_TOLERANCE_PX = 8;
 
@@ -12,6 +13,25 @@ export const snapCandidates = (timeline: Timeline, playheadFrame: number, exclud
     }
   }
   return edges;
+};
+
+/**
+ * Starts that put a video clip and its separated sound back in sync: where the clip would play the
+ * same moment of the file as the other one does.
+ */
+export const syncCandidates = (timeline: Timeline, itemId: string) => {
+  const item = findItem(timeline, itemId)?.item;
+  if (item?.kind !== "video" && item?.kind !== "audio") return [];
+  if (isSilencedByTiming(item)) return [];
+  const speed = averageSpeed(item);
+  const other = item.kind === "video" ? "audio" : "video";
+  return timeline.tracks.flatMap((track) =>
+    track.items.flatMap((entry) => {
+      if (entry.kind !== other || entry.assetId !== item.assetId || isSilencedByTiming(entry) || averageSpeed(entry) !== speed) return [];
+      const from = Math.round(entry.from + (item.trimStart - entry.trimStart) / speed);
+      return from >= 0 ? [from] : [];
+    }),
+  );
 };
 
 export const snapFrame = (frame: number, candidates: number[], pixelsPerFrame: number, tolerancePx = SNAP_TOLERANCE_PX) => {

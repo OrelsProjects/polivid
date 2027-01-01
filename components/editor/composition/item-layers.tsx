@@ -1,11 +1,13 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import {
   AbsoluteFill,
   Audio,
   Easing,
+  Freeze,
   Html5Video,
   Img,
   OffthreadVideo,
+  Sequence,
   getRemotionEnvironment,
   interpolate,
   useCurrentFrame,
@@ -16,6 +18,8 @@ import { GraphicFrame } from "@/components/video/graphic";
 import { SketchFrame } from "@/components/video/sketch";
 import { CaptionText } from "./caption-text";
 import { MediaBox } from "./media-box";
+import { animatedAt, levelAt } from "@/lib/editor/animate";
+import { averageSpeed, isRemapped, isSilencedByTiming, sourceFrameAt } from "@/lib/editor/clip-time";
 import { vignetteStyle } from "@/lib/editor/effects";
 import { coverFrame } from "@/lib/editor/framing";
 import { focusPosition, regionBoxStyle, textBoxStyle } from "@/lib/editor/layout-box";
@@ -45,6 +49,15 @@ function InRegion({ box, children }: { box: ReturnType<typeof regionBoxStyle>; c
   return box ? <div style={box}>{children}</div> : <>{children}</>;
 }
 
+/** Turns a clip's sound up and down over its length. Two of these overlapped keep the loudness steady. */
+const videoGain = (item: VideoItem) => (frame: number) => {
+  const edge = (value: number) => Math.sin((Math.min(1, Math.max(0, value)) * Math.PI) / 2);
+  let gain = item.volume * levelAt(item.levels, frame);
+  if (item.fadeIn) gain *= edge(frame / item.fadeIn);
+  if (item.fadeOut) gain *= edge((item.durationInFrames - frame) / item.fadeOut);
+  return gain;
+};
+
 export function VideoLayer({
   item,
   asset,
@@ -66,13 +79,31 @@ export function VideoLayer({
       </AbsoluteFill>
     );
   }
+  const silent = muted || isSilencedByTiming(item);
+  const shaped = Boolean(item.fadeIn || item.fadeOut || item.levels?.length);
   const media = {
     src,
     trimBefore: item.trimStart,
-    volume: muted ? 0 : item.volume,
-    muted,
+    volume: silent ? 0 : shaped ? videoGain(item) : item.volume,
+    muted: silent,
     onError: () => setFailed(true),
   };
+  const play = (props: Partial<typeof media> & { playbackRate?: number; style: CSSProperties }) =>
+    getRemotionEnvironment().isPlayer ? <Html5Video {...media} {...props} /> : <OffthreadVideo {...media} {...props} />;
+  const draw = (placed: CSSProperties) => {
+    if (item.freeze) return <Freeze frame={0}>{play({ style: placed })}</Freeze>;
+    if (isRemapped(item)) {
+      // Every frame is its own moment of the file, which no single playback rate can give.
+      return (
+        <Sequence from={frame} layout="none">
+          {play({ style: placed, trimBefore: Math.round(sourceFrameAt(item, frame)) })}
+        </Sequence>
+      );
+    }
+    const speed = averageSpeed(item);
+    return play(speed === 1 ? { style: placed } : { style: placed, playbackRate: speed });
+  };
+  const { transform, opacity } = animatedAt(item, frame);
   const style = {
     width: "100%",
     height: "100%",
@@ -83,16 +114,14 @@ export function VideoLayer({
       ? { transform: imageMotionTransform(item.motion, frame / Math.max(1, item.durationInFrames - 1)) }
       : {}),
   };
-  const vignette = vignetteStyle(item.effects, item.opacity);
+  const vignette = vignetteStyle(item.effects, opacity);
   // In a region, the clip covers its box instead of the frame. The transform is relative to that box.
-  const layer = { ...transformStyle(coverFrame(item.transform), item.opacity), ...(item.focus ? { transformOrigin: focusPosition(item.focus) } : {}) };
+  const layer = { ...transformStyle(coverFrame(transform), opacity), ...(item.focus ? { transformOrigin: focusPosition(item.focus) } : {}) };
   return (
     <InRegion box={regionBoxStyle(item, { width, height })}>
       <AbsoluteFill style={layer}>
         <MediaBox item={item} asset={asset} frame={{ width, height }} localFrame={frame} style={style}>
-          {(placed) =>
-            getRemotionEnvironment().isPlayer ? <Html5Video {...media} style={placed} /> : <OffthreadVideo {...media} style={placed} />
-          }
+          {draw}
         </MediaBox>
       </AbsoluteFill>
       {vignette ? <div style={vignette} /> : null}
@@ -134,11 +163,12 @@ export function ImageLayer({ item, asset, src }: { item: ImageItem; asset: Asset
   }
   const focus = focusPosition(item.focus);
   // On a picture smaller than the frame the corners are the picture's own, not the frame's.
-  const inset = item.transform.scale < 1;
-  const vignette = vignetteStyle(item.effects, inset ? 1 : item.opacity);
+  const { transform, opacity } = animatedAt(item, frame);
+  const inset = transform.scale < 1;
+  const vignette = vignetteStyle(item.effects, inset ? 1 : opacity);
   return (
     <InRegion box={regionBoxStyle(item, { width, height })}>
-      <AbsoluteFill style={{ ...transformStyle(item.transform, item.opacity), overflow: "hidden", ...(focus ? { transformOrigin: focus } : {}) }}>
+      <AbsoluteFill style={{ ...transformStyle(transform, opacity), overflow: "hidden", ...(focus ? { transformOrigin: focus } : {}) }}>
         <MediaBox
           item={item}
           asset={asset}
@@ -193,41 +223,86 @@ export function SceneLayer({ item }: { item: SceneItem }) {
 }
 
 export function TextLayer({ item }: { item: TextItem }) {
-  const frame = useCurrentFrame();
+  return <TextAtFrame item={item} frame={useCurrentFrame()} />;
+}
+
+/** A text clip at one frame of it: its position, its way in and out, and its words. */
+export function TextAtFrame({ item, frame }: { item: TextItem; frame: number }) {
   const inLen = item.animationIn.durationInFrames;
   const outLen = item.animationOut.durationInFrames;
-  const incoming =
-    item.animationIn.type === "none" || inLen <= 0
-      ? 1
-      : interpolate(frame, [0, inLen], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const outgoing =
-    item.animationOut.type === "none" || outLen <= 0
-      ? 1
-      : interpolate(frame, [item.durationInFrames - outLen, item.durationInFrames], [1, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        });
-  const progress = incoming * outgoing;
-  const slide = item.animationIn.type === "slide" ? (1 - incoming) * 40 : item.animationOut.type === "slide" ? (1 - outgoing) * -40 : 0;
+  const coming = item.animationIn.type;
+  const going = item.animationOut.type;
+  const incoming = coming === "none" || inLen <= 0 ? 1 : Math.min(1, Math.max(0, frame / inLen));
+  const outgoing = going === "none" || outLen <= 0 ? 1 : Math.min(1, Math.max(0, (item.durationInFrames - frame) / outLen));
+  const slide = coming === "slide" ? (1 - incoming) * 40 : going === "slide" ? (1 - outgoing) * -40 : 0;
   // Pop grows in from 60% with a small overshoot, and shrinks away the same way.
-  const popIn = item.animationIn.type === "pop" ? popScale(frame, inLen) : 1;
-  const popOut = item.animationOut.type === "pop" ? popScale(item.durationInFrames - frame, outLen) : 1;
-  const opacity = item.animationIn.type === "pop" || item.animationOut.type === "pop"
-    ? Math.min(item.animationIn.type === "pop" ? Math.min(1, incoming * 2) : incoming, item.animationOut.type === "pop" ? Math.min(1, outgoing * 2) : outgoing)
-    : progress;
-  const scale = popIn * popOut;
+  const popIn = coming === "pop" ? popScale(frame, inLen) : 1;
+  const popOut = going === "pop" ? popScale(item.durationInFrames - frame, outLen) : 1;
+  const entry = textEdge(coming, incoming);
+  const exit = textEdge(going, outgoing);
+  const scale = popIn * popOut * entry.scale * exit.scale;
+  const blur = entry.blur + exit.blur;
+  const shown = Math.min(entry.shown, exit.shown);
+  const spacing = entry.spacing + exit.spacing;
+  const typed = coming === "typewriter" ? incoming : 1;
+  const { transform, opacity: animated } = animatedAt(item, frame);
+  const opacity =
+    animated *
+    (coming === "pop" || going === "pop"
+      ? Math.min(coming === "pop" ? Math.min(1, incoming * 2) : entry.opacity, going === "pop" ? Math.min(1, outgoing * 2) : exit.opacity)
+      : entry.opacity * exit.opacity);
+  const lift = slide + entry.lift - exit.lift;
 
   return (
-    <AbsoluteFill style={transformStyle(item.transform, opacity)}>
+    <AbsoluteFill style={transformStyle(transform, opacity)}>
       <div
         style={{
           ...textBoxStyle(item.style),
-          transform: scale === 1 ? `translateY(${slide}px)` : `translateY(${slide}px) scale(${scale})`,
+          transform: scale === 1 ? `translateY(${lift}px)` : `translateY(${lift}px) scale(${scale})`,
+          ...(blur > 0 ? { filter: `blur(${blur}px)` } : {}),
+          ...(shown < 1 ? { clipPath: `inset(-10% ${(1 - shown) * 100}% -10% 0)` } : {}),
+          ...(spacing ? { letterSpacing: (item.style.letterSpacing ?? 0) + spacing } : {}),
         }}
       >
-        <CaptionText item={item} frame={frame} />
+        {typed < 1 ? <TypedText text={item.text} share={typed} /> : <CaptionText item={item} frame={frame} />}
       </div>
     </AbsoluteFill>
+  );
+}
+
+/** What a text animation does at `progress`, 0 gone to 1 in place. Slide and pop are worked out on their own. */
+const textEdge = (type: TextItem["animationIn"]["type"], progress: number) => {
+  const still = { opacity: 1, scale: 1, blur: 0, shown: 1, spacing: 0, lift: 0 };
+  const left = 1 - progress;
+  const settled = 1 - left ** 3;
+  switch (type) {
+    case "fade":
+    case "slide":
+      return { ...still, opacity: progress };
+    case "rise":
+      return { ...still, opacity: progress, lift: (1 - settled) * 90 };
+    case "zoom":
+      return { ...still, opacity: progress, scale: 1 + (1 - settled) * 0.5 };
+    case "blur":
+      return { ...still, opacity: progress, blur: (1 - settled) * 24 };
+    case "reveal":
+      return { ...still, shown: settled };
+    case "tracking":
+      return { ...still, opacity: progress, spacing: (1 - settled) * 22 };
+    default:
+      return still;
+  }
+};
+
+/** The first part of the text. The rest keeps its place, so nothing shifts as it is typed. */
+function TypedText({ text, share }: { text: string; share: number }) {
+  const letters = [...text];
+  const count = Math.floor(letters.length * share);
+  return (
+    <>
+      {letters.slice(0, count).join("")}
+      <span style={{ opacity: 0 }}>{letters.slice(count).join("")}</span>
+    </>
   );
 }
 
@@ -246,8 +321,9 @@ export function AudioLayer({ item, src, muted }: { item: AudioItem; src: string 
     <Audio
       src={src}
       trimBefore={item.trimStart}
+      {...(item.speed && item.speed !== 1 ? { playbackRate: item.speed } : {})}
       volume={(frame) => {
-        let volume = item.volume;
+        let volume = item.volume * levelAt(item.levels, frame);
         if (item.fadeIn > 0 && frame < item.fadeIn) volume *= frame / item.fadeIn;
         if (item.fadeOut > 0 && frame > item.durationInFrames - item.fadeOut) {
           volume *= Math.max(0, (item.durationInFrames - frame) / item.fadeOut);

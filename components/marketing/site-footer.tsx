@@ -7,6 +7,7 @@ const COLUMNS = [
       { href: "/create?input=topic", label: "Topic to video" },
       { href: "/create?input=article", label: "Article to video" },
       { href: "/create?input=data", label: "Data story" },
+      { href: "/ai-playbook", label: "AI editing playbook" },
     ],
   },
   {

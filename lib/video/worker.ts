@@ -73,6 +73,8 @@ import { revoiceVideo } from "./compose/swap-voice";
 import { cutUpload } from "./compose/clip-cut";
 import { planSwapParts, swapPartKey, swapPartTaskSeconds, swapPartUrls } from "./compose/swap-parts";
 import { WORKER_HANDOFF } from "@/lib/jobs/dispatch";
+import { EDIT_REVIEW_MODE } from "@/lib/editor/review";
+import { runEditReview } from "@/lib/editor/review-job";
 import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "./worker-support";
 import { makeTwinVideo, TwinStopped } from "@/lib/twin/film";
 
@@ -228,6 +230,7 @@ export const settleRuns = () => Promise.allSettled([...runs.values()]);
 /** Picks what makes this job. A queued job and a restarted one take the same path. */
 const runJob = async (userId: string, jobId: string, input: JobInput) => {
   if (input.mode === "editor-export") return filmEditorExport(userId, jobId, input);
+  if (input.mode === EDIT_REVIEW_MODE) return runEditReview(userId, jobId);
   if (input.mode === "edit") return composeEdit(userId, jobId, input);
   if (input.mode === "captions") return composeCaptions(userId, jobId, input);
   // Twin Video uses sync.so, not OpenRouter, and has no demo: the request is turned down without a sync.so key.
@@ -1664,7 +1667,7 @@ const filmDemo = async (userId: string, jobId: string, input: JobInput) => {
 
 /** A failed edit export stays on its job, where the export dialog shows the error. It is not a video. */
 const saveFailedVideo = async (userId: string, jobId: string, input: ReturnType<typeof readJobInput>, message: string) => {
-  if (input.mode === "editor-export") return;
+  if (input.mode === "editor-export" || input.mode === EDIT_REVIEW_MODE) return;
   const format = isFormat(input.format) ? input.format : "9:16";
   try {
     await saveVideoForJob(userId, {

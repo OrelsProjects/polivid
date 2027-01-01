@@ -1,5 +1,6 @@
 "use client";
 
+import { sourceSpan } from "@/lib/editor/clip-time";
 import { VolumeX } from "lucide-react";
 import { assetById, type Timeline } from "@/lib/editor/schema";
 import { formatTimecode } from "@/lib/editor/timecode";
@@ -61,7 +62,7 @@ export function LinkedVideoSound({
             <ClipWaveform
               videoId={videoId}
               startSeconds={item.trimStart / FPS}
-              durationSeconds={item.durationInFrames / FPS}
+              durationSeconds={sourceSpan(item) / FPS}
               width={width}
               hideEmpty={labeled}
             />

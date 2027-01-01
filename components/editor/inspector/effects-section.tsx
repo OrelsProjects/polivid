@@ -5,17 +5,22 @@ import { Button } from "@/components/ui/button";
 import { LOOKS, MOVEMENT_NAMES, tidyEffects } from "@/lib/editor/effects";
 import { patchItem } from "@/lib/editor/operations";
 import {
+  BLEND_MODES,
   IMAGE_MOTIONS,
+  KEY_COLORS,
   LOOK_IDS,
   MOVEMENTS,
+  type BlendMode,
   type Effects,
   type ImageItem,
   type ImageMotionKind,
+  type KeyColor,
   type Timeline,
   type TimelineItem,
   type VideoItem,
 } from "@/lib/editor/schema";
 import { useEditorActions } from "../editor-provider";
+import { Choices } from "./choices";
 import { EffectSlider, useShowClip } from "./effect-slider";
 
 const SLIDERS = [
@@ -23,6 +28,10 @@ const SLIDERS = [
   { key: "contrast", label: "Contrast", min: -100 },
   { key: "saturation", label: "Saturation", min: -100 },
   { key: "warmth", label: "Warmth", min: -100 },
+  { key: "tint", label: "Green to pink", min: -100 },
+  { key: "shadows", label: "Shadows", min: -100 },
+  { key: "highlights", label: "Highlights", min: -100 },
+  { key: "fade", label: "Faded blacks", min: 0 },
   { key: "blur", label: "Blur", min: 0 },
   { key: "vignette", label: "Dark corners", min: 0 },
 ] as const;
@@ -36,37 +45,17 @@ const CAMERA: Record<ImageMotionKind, string> = {
   "pan-down": "Pan down",
 };
 
-function Choices<T extends string>({
-  label,
-  options,
-  value,
-  onPick,
-}: {
-  label: string;
-  options: readonly { id: T; name: string }[];
-  value: T | undefined;
-  onPick: (value: T | undefined) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-1" role="group" aria-label={label}>
-      <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
-      <div className="flex flex-wrap gap-1">
-        {[{ id: undefined, name: "None" }, ...options].map((option) => (
-          <Button
-            key={option.name}
-            type="button"
-            size="xs"
-            variant={value === option.id ? "default" : "ghost"}
-            aria-pressed={value === option.id}
-            onClick={() => onPick(option.id)}
-          >
-            {option.name}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
+const BLENDS: Record<BlendMode, string> = {
+  screen: "Screen",
+  multiply: "Multiply",
+  overlay: "Overlay",
+  "soft-light": "Soft light",
+  lighten: "Lighten",
+  darken: "Darken",
+  add: "Add",
+  difference: "Difference",
+};
+const KEYS: Record<KeyColor, string> = { green: "Green", blue: "Blue" };
 
 const withEffects = (timeline: Timeline, item: VideoItem | ImageItem, patch: Partial<Effects>) =>
   patchItem(timeline, item.id, { effects: tidyEffects({ ...item.effects, ...patch }) } as Partial<TimelineItem>);
@@ -78,6 +67,9 @@ export function EffectsSection({ item, timeline }: { item: VideoItem | ImageItem
   const effects = item.effects ?? {};
   const apply = (patch: Partial<Effects>) => actions.applyTimeline(withEffects(timeline, item, patch));
   const others = timeline.tracks.some((track) => track.items.some((other) => other.id !== item.id && (other.kind === "video" || other.kind === "image")));
+
+  // The bottom picture track has nothing below it to mix with.
+  const overSomething = item.blend !== undefined || !timeline.tracks.find((track) => track.kind === "visual")?.items.some((other) => other.id === item.id);
 
   const applyToAll = () => {
     let next = timeline;
@@ -117,6 +109,24 @@ export function EffectsSection({ item, timeline }: { item: VideoItem | ImageItem
           )
         }
       />
+      <Choices
+        label="Remove the screen behind"
+        options={KEY_COLORS.map((id) => ({ id, name: KEYS[id] }))}
+        value={effects.key}
+        onPick={(key) => apply({ key, keyStrength: key ? effects.keyStrength : undefined })}
+      />
+      {effects.key ? (
+        <EffectSlider label="How much" min={0} value={effects.keyStrength ?? 50} onChange={(value) => withEffects(timeline, item, { keyStrength: value })} />
+      ) : null}
+      {overSomething ? (
+        <Choices
+          label="Mix with the picture below"
+          none="Normal"
+          options={BLEND_MODES.map((id) => ({ id, name: BLENDS[id] }))}
+          value={item.blend}
+          onPick={(blend) => actions.applyTimeline(patchItem(timeline, item.id, { blend } as Partial<TimelineItem>))}
+        />
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" variant={effects.mirror ? "default" : "outline"} aria-pressed={effects.mirror === true} onClick={() => apply({ mirror: !effects.mirror })}>
           <FlipHorizontal2 data-icon="inline-start" />

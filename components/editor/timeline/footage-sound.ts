@@ -1,11 +1,11 @@
-import { assetById, type Timeline, type TimelineItem, type Track, type VideoItem } from "@/lib/editor/schema";
+import { assetById, soundIsSeparate, type Timeline, type TimelineItem, type Track, type VideoItem } from "@/lib/editor/schema";
 
-/** Video clips whose sound lives in the picture file, not on an audio item. */
+/** Video clips whose sound lives in the picture file, not on an audio item. Separated sound is an audio item. */
 export const footageSoundClips = (timeline: Timeline): VideoItem[] => {
   const clips: VideoItem[] = [];
   for (const track of timeline.tracks) {
     for (const item of track.items) {
-      if (item.kind !== "video") continue;
+      if (item.kind !== "video" || soundIsSeparate(timeline, item)) continue;
       if (assetById(timeline, item.assetId)?.source.type === "video") clips.push(item);
     }
   }

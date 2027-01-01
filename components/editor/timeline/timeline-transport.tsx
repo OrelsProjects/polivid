@@ -1,7 +1,7 @@
 "use client";
 
-import { Pause, Play, Scissors, SkipBack } from "lucide-react";
-import { addTrack, splitItem } from "@/lib/editor/operations";
+import { AudioLines, Pause, Play, Scissors, SkipBack } from "lucide-react";
+import { addTrack, canSeparateSound, separateSound, splitItem } from "@/lib/editor/operations";
 import { findItem, timelineDurationInFrames } from "@/lib/editor/schema";
 import { formatClock } from "@/lib/editor/timecode";
 import { useEditorActions, useEditorPlayback, useEditorSelection, useEditorTimeline } from "../editor-provider";
@@ -18,6 +18,16 @@ export function TimelineTransport() {
     !!selected &&
     playheadFrame > selected.item.from &&
     playheadFrame < selected.item.from + selected.item.durationInFrames;
+
+  const canSeparate = !!selected && canSeparateSound(timeline, selected.item.id);
+
+  const handleSeparate = () => {
+    if (!selected) return;
+    const separated = separateSound(timeline, selected.item.id);
+    actions.applyTimeline(separated.timeline);
+    const sound = findItem(separated.timeline, separated.soundId);
+    if (sound) actions.select({ trackId: sound.track.id, itemId: sound.item.id });
+  };
 
   const handlePlay = () => {
     if (playheadFrame >= durationInFrames) actions.setPlayhead(0);
@@ -38,6 +48,17 @@ export function TimelineTransport() {
       >
         <Scissors className="size-3.5" aria-hidden />
         Split
+      </button>
+      <button
+        type="button"
+        aria-label="Separate sound from video"
+        title="Put this clip's sound on its own track, to move and trim it apart from the picture"
+        disabled={!canSeparate}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:text-muted-foreground/50"
+        onClick={handleSeparate}
+      >
+        <AudioLines className="size-3.5" aria-hidden />
+        Separate sound
       </button>
       <button
         type="button"

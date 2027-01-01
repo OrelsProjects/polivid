@@ -83,7 +83,7 @@ export const loopCredits = (lengthSec: number) => {
 };
 
 export const videoJobCredits = (input: VideoCreditEstimateInput) => {
-  if (input.demo || input.mode === "editor-export") return 0;
+  if (input.demo || input.mode === "editor-export" || input.mode === "editor-review") return 0;
   if (isVoicedGraphicsJob({ mode: input.mode, model: input.modelSlug })) return voicedGraphicsCredits(input.length);
   if (input.mode === "motion-graphics") {
     const tier = input.tier ?? "pro";

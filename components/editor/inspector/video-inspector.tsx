@@ -2,10 +2,11 @@
 
 import { coverFrame } from "@/lib/editor/framing";
 import { patchItem } from "@/lib/editor/operations";
-import type { Timeline, VideoItem } from "@/lib/editor/schema";
+import { soundIsSeparate, type Timeline, type VideoItem } from "@/lib/editor/schema";
 import { useEditorActions } from "../editor-provider";
 import { CropSection } from "./crop-section";
 import { EffectsSection } from "./effects-section";
+import { SpeedSection } from "./speed-section";
 import { TransitionPicker } from "./transition-picker";
 
 const NumberField = ({
@@ -46,7 +47,13 @@ export function VideoInspector({ item, timeline }: { item: VideoItem; timeline: 
 
   return (
     <div className="flex flex-col gap-3">
-      <NumberField label="Volume" value={item.volume} min={0} max={2} onChange={(volume) => update({ volume })} />
+      {soundIsSeparate(timeline, item) ? (
+        <p className="text-xs text-muted-foreground">
+          This clip&apos;s sound is on its own track. Select it there to change its volume.
+        </p>
+      ) : (
+        <NumberField label="Volume" value={item.volume} min={0} max={2} onChange={(volume) => update({ volume })} />
+      )}
       <NumberField label="Opacity" value={item.opacity} min={0} max={1} onChange={(opacity) => update({ opacity })} />
       <NumberField
         label="Scale"
@@ -63,6 +70,7 @@ export function VideoInspector({ item, timeline }: { item: VideoItem; timeline: 
         step={1}
         onChange={(rotation) => update({ transform: { ...transform, rotation } })}
       />
+      <SpeedSection key={`speed-${item.id}`} item={item} timeline={timeline} />
       <CropSection key={`crop-${item.id}`} item={item} timeline={timeline} />
       <EffectsSection key={`effects-${item.id}`} item={item} timeline={timeline} />
       <TransitionPicker item={item} timeline={timeline} edge="transitionIn" />

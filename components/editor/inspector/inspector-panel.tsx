@@ -1,9 +1,10 @@
 "use client";
 
-import { deleteItem, setCrossfade } from "@/lib/editor/operations";
+import { deleteItem } from "@/lib/editor/operations";
 import { findItem } from "@/lib/editor/schema";
 import { Button } from "@/components/ui/button";
 import { useEditorActions, useEditorSelection, useEditorTimeline } from "../editor-provider";
+import { CutSection } from "./cut-section";
 import { AudioInspector } from "./audio-inspector";
 import { GraphicInspector } from "./graphic-inspector";
 import { ImageInspector } from "./image-inspector";
@@ -23,8 +24,7 @@ export function InspectorPanel() {
   }
 
   const { item, track } = found;
-  const neighbors = track.items.filter((entry) => entry.id !== item.id);
-  const neighbor = neighbors.find((entry) => entry.from >= item.from) ?? neighbors.at(-1);
+  const next = track.items.filter((entry) => entry.id !== item.id && entry.from >= item.from).sort((a, b) => a.from - b.from)[0];
 
   return (
     <div className="flex flex-col gap-4">
@@ -47,16 +47,7 @@ export function InspectorPanel() {
           <TransitionPicker item={item} timeline={timeline} edge="transitionOut" />
         </div>
       )}
-      {neighbor && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => actions.applyTimeline(setCrossfade(timeline, item.id, neighbor.id, 12))}
-        >
-          Crossfade with neighbor
-        </Button>
-      )}
+      {next && item.kind !== "text" && <CutSection key={`${item.id}-${next.id}`} item={item} next={next} timeline={timeline} />}
       <Button
         type="button"
         variant="destructive"
