@@ -9,6 +9,7 @@ export const TOOL_CATEGORIES = [
   "jobs",
   "editor",
   "account",
+  "projects",
   "navigate",
   "ask",
 ] as const;
@@ -23,6 +24,7 @@ export const TOOL_CATEGORY_LABELS: Record<ToolCategory, string> = {
   jobs: "Jobs",
   editor: "Editor",
   account: "Account",
+  projects: "Projects",
   navigate: "Navigate",
   ask: "Ask",
 };
@@ -98,6 +100,7 @@ export interface AttachedMedia {
 
 /** Everything a tool handler is allowed to know about the current turn. */
 export interface ToolContext {
+  /** Whose work the tool acts on. Over MCP this is the named project's id. For "projects" tools it is the account. */
   userId: string;
   /** Chat this turn belongs to, when the Coach is the caller. */
   threadId?: string;

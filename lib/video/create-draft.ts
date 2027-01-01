@@ -1,4 +1,6 @@
 import { MAX_CLIP_RANGES, type ClipRange } from "./clip-edit";
+import { openProjectId } from "@/lib/projects/browser";
+import { MAIN_PROJECT } from "@/lib/projects/rules";
 import { isCharacterId, isPresenterCharacter } from "@/lib/voice/constants";
 import { premadeVoiceById } from "@/lib/voice/premade";
 import { backgroundById, DEFAULT_BACKGROUND_ID } from "./backgrounds";
@@ -25,7 +27,9 @@ export interface SwapExtra {
   lookId: string;
 }
 
-export const createDraftStorageKey = (mode?: string) => `polivid:create:${mode ?? "prompt"}`;
+/** A project's drafts have their own keys, because the characters and uploads in them only exist there. */
+export const createDraftStorageKey = (mode?: string, project = openProjectId()) =>
+  `polivid:create:${project === MAIN_PROJECT ? "" : `${project}:`}${mode ?? "prompt"}`;
 
 export interface CreateDraft {
   prompt: string;

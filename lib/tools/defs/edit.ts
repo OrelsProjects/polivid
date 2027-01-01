@@ -42,7 +42,7 @@ export const BATCHABLE_EDITS = [
 ] as const;
 
 const projectField = () =>
-  idField("Editor project id. Omit it in this chat; the open project is used.").optional();
+  idField("Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used.").optional();
 
 const positionField = () =>
   z.enum(["top", "center", "bottom"]).optional().describe("Where the words sit: top, center, or bottom.");
@@ -293,7 +293,7 @@ export const moreEditTools = [
   editTool({
     name: "edit_set_project",
     title: "Rename or reshape",
-    summary: "Rename the project or change its frame (9:16, 1:1, 16:9). Free.",
+    summary: "Rename an edit timeline or change its frame (9:16, 1:1, 16:9). Free.",
     whenToUse: ["They want a different title or aspect ratio for the edit."],
     inputSchema: z.object({
       projectId: projectField(),

@@ -66,7 +66,7 @@ const SCRIPT = String.raw`
   var nextId = 1;
   var pending = {};
   var host = { serverTools: false, openLinks: false };
-  var state = { videoId: "", pollTimer: 0, polls: 0, last: null, quote: null, busy: false };
+  var state = { videoId: "", pageUrl: "", project: "", pollTimer: 0, polls: 0, last: null, quote: null, busy: false };
   var MAX_POLLS = 360;
 
   function send(message) { window.parent.postMessage(message, "*"); }
@@ -93,7 +93,7 @@ const SCRIPT = String.raw`
     c.className = "chip" + (kind ? " " + kind : "");
   }
 
-  function pageUrl(id) { return ORIGIN + "/videos/" + encodeURIComponent(id); }
+  function pageUrl(id) { return state.pageUrl || ORIGIN + "/videos/" + encodeURIComponent(id); }
 
   function openApp() {
     var waiting = state.last && state.last.needsConfirmation && state.quote && state.quote.id;
@@ -147,6 +147,8 @@ const SCRIPT = String.raw`
 
     var id = card.videoId || data.jobId || data.id || "";
     if (id) state.videoId = id;
+    if (typeof card.pageUrl === "string" && card.pageUrl.indexOf(ORIGIN + "/") === 0) state.pageUrl = card.pageUrl;
+    if (typeof card.project === "string") state.project = card.project;
     if (data.prompt || card.title) $("title").textContent = card.title || data.prompt;
     var parts = [];
     if (data.format) parts.push(data.format);
@@ -248,7 +250,7 @@ const SCRIPT = String.raw`
     if (!state.videoId || !host.serverTools) return;
     state.polls += 1;
     if (state.polls > MAX_POLLS) { stopPolling(); return; }
-    request("tools/call", { name: "get_video", arguments: { videoId: state.videoId } })
+    request("tools/call", { name: "get_video", arguments: state.project ? { videoId: state.videoId, project: state.project } : { videoId: state.videoId } })
       .then(function (result) { render(dataOf(result)); })
       .catch(function () { /* the next tick tries again */ });
   }

@@ -1,6 +1,8 @@
 import "server-only";
 import { getBalance } from "@/lib/billing/credits";
 import { db } from "@/lib/db";
+import type { Workspace } from "@/lib/projects/rules";
+import { mainWorkspace } from "@/lib/projects/store";
 import { priceToolCall } from "@/lib/tools/lookup-credits";
 import type { ToolDefinition } from "@/lib/tools/types";
 import { hashToken, newToken } from "./auth/tokens";
@@ -52,6 +54,21 @@ export const settledQuoteMessage = (outcome: QuoteOutcome) => {
 };
 
 /**
+ * The workspace a quote was made in, when it belongs to this account. A confirmation carries only the
+ * token, so this is how it runs in the project it was priced for. Null for anyone else's quote.
+ */
+export const quoteWorkspace = async (accountId: string, tokenHash: string): Promise<Workspace | null> => {
+  const row = await db.spendQuote.findUnique({
+    where: { tokenHash },
+    select: { user: { select: { id: true, name: true, ownerId: true } } },
+  });
+  if (!row) return null;
+  if (row.user.id === accountId) return mainWorkspace(accountId);
+  if (row.user.ownerId !== accountId) return null;
+  return { userId: row.user.id, id: row.user.id, name: row.user.name ?? "Project", main: false };
+};
+
+/**
  * A call that has to wait for the person: price it and hand back a single-use token. Nothing runs.
  * Pass `priced` when the caller already priced this exact call, so it isn't priced twice.
  */
@@ -60,6 +77,7 @@ export const quoteToolCall = async (
   definition: ToolDefinition,
   input: Record<string, unknown>,
   priced?: { credits: number | null },
+  preview?: { detail: string } | null,
 ) => {
   const [credits, balance] = await Promise.all([
     priced ? priced.credits : priceToolCall(userId, definition.name, input),
@@ -85,7 +103,7 @@ export const quoteToolCall = async (
   const cost =
     credits === null ? "an amount that can only be known once it runs" : credits === 0 ? "no credits" : `${credits} credits`;
   const what = definition.effects.destructive ? `${definition.title} can't be undone and costs ${cost}` : `${definition.title} costs ${cost}`;
-  const detail = definition.approvalDetail?.(input) ?? definition.summary;
+  const detail = preview?.detail ?? definition.approvalDetail?.(input) ?? definition.summary;
   const result: QuoteResult = {
     needsConfirmation: true,
     tool: definition.name,

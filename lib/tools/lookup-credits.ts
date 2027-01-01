@@ -8,6 +8,7 @@ import { refilmCredits } from "@/lib/production/refilm";
 import { getProductionForUser } from "@/lib/production/store";
 import { toolByName } from "@/lib/tools/registry";
 import { creditsForToolCall, type ToolCreditOptions } from "@/lib/tools/tool-credits";
+import { conceptsToMake, conceptVideoInput } from "@/lib/studio/source-work";
 import { readJobInput } from "@/lib/video/job-status";
 import { quoteLayoutStyle } from "@/lib/video/layout/request";
 import { GRAPHICS_MODEL } from "@/lib/video/graphics/options";
@@ -65,6 +66,12 @@ export const lookupCredits = async (userId: string, name: string, input: Record<
     } catch {
       return null;
     }
+  }
+  if (name === "make_source_videos") {
+    const ids = Array.isArray(input.conceptIds) ? input.conceptIds.map(text) : [];
+    const { chosen } = await conceptsToMake(userId, text(input.sourceId), ids);
+    const prices = chosen.map((concept) => creditsForToolCall("make_motion_graphics", conceptVideoInput(concept), { demo: !hasOpenRouterKey() }));
+    return prices.reduce<number | null>((sum, price) => (sum === null || price === null ? null : sum + price), 0);
   }
   if (name === "retry_video") {
     const id = text(input.videoId);

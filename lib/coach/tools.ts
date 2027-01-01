@@ -11,6 +11,8 @@ export const buildCoachTools = (ctx: ToolContext) => {
   const look = { suggested: false };
   const tools: ToolSet = {};
   for (const definition of TOOL_DEFS) {
+    // Agents reach these over MCP. The Coach works inside one chat, in the project that is open.
+    if (!definition.surfaces.includes("coach")) continue;
     if (definition.runsOn === "server") {
       const handler = toolHandlers[definition.name as keyof typeof toolHandlers];
       if (!handler) throw new Error(`Coach tool ${definition.name} has no handler.`);

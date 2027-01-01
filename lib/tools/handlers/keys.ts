@@ -110,6 +110,23 @@ export const HANDLER_KEYS = [
   "edit_revert_to_original",
   "get_credit_balance",
   "estimate_credits",
+  "delete_video",
+  "delete_character",
+  "delete_preset",
+  "delete_upload",
+  "list_my_edits",
+  "delete_edit",
+  "list_sources",
+  "add_source",
+  "suggest_source_concepts",
+  "make_source_videos",
+  "list_starter_characters",
+  "add_starter_character",
+  "list_projects",
+  "create_project",
+  "rename_project",
+  "delete_project",
+  "copy_character",
 ] as const;
 
 export type HandlerName = (typeof HANDLER_KEYS)[number];

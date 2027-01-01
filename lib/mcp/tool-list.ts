@@ -6,7 +6,13 @@ import { mcpAnnotations, toolInputJsonSchema } from "@/lib/tools/to-json-schema"
 import { TOOL_CATEGORIES, TOOL_CATEGORY_LABELS, type ToolDefinition } from "@/lib/tools/types";
 import { cardToolMeta } from "./apps/card-data";
 import { videoCardToolMeta } from "./apps/video-card";
-import { CONFIRM_FIELD, CONFIRM_SPEND_TOOL, DECLINE_SPEND_TOOL } from "./canonical";
+import { CONFIRM_FIELD, CONFIRM_SPEND_TOOL, DECLINE_SPEND_TOOL, PROJECT_FIELD } from "./canonical";
+
+/**
+ * Tools that act on the account's projects themselves. They run as the account and name projects in their
+ * own fields. Every other tool runs inside one project.
+ */
+export const isAccountTool = (definition: ToolDefinition) => definition.category === "projects";
 
 /** Tools that can come back with a quote over MCP. Whether one call does is `mcpNeedsQuote`. */
 export const needsConfirmation = (definition: ToolDefinition) => definition.approval === "user";
@@ -30,6 +36,9 @@ export const mcpNeedsQuote = (definition: ToolDefinition, credits: number | null
 
 const CONFIRM_DESCRIPTION =
   `Leave this out. When the call needs the person's OK it returns the price and a token, and nothing runs. After the person agrees, call ${CONFIRM_SPEND_TOOL} with that token instead of repeating this call.`;
+
+const PROJECT_DESCRIPTION =
+  "Project to work in: its id or exact name from list_projects. Ids of videos, characters, and uploads only work in the project they belong to. Omit for the main workspace.";
 
 const QUOTE_STEPS = `this call returns a quote (credits, balance, ${CONFIRM_FIELD}) and does nothing. Show the person the cost; if they agree, call ${CONFIRM_SPEND_TOOL} with the ${CONFIRM_FIELD}.`;
 
@@ -88,6 +97,7 @@ const jsonSchemaFor = (definition: ToolDefinition): Tool["inputSchema"] => {
   const schema = { ...(toolInputJsonSchema(definition.inputSchema) as Record<string, unknown>) };
   delete schema.$schema;
   const properties = { ...((schema.properties as Record<string, unknown> | undefined) ?? {}) };
+  if (!isAccountTool(definition)) properties[PROJECT_FIELD] = { type: "string", description: PROJECT_DESCRIPTION };
   if (needsConfirmation(definition)) properties[CONFIRM_FIELD] = { type: "string", description: CONFIRM_DESCRIPTION };
   return { ...schema, type: "object", properties } as Tool["inputSchema"];
 };
@@ -124,6 +134,8 @@ export const mcpInstructions = () => {
     "4. Videos and productions run in the background. Poll get_video or get_production until the status is ready, failed, or waiting for input.",
     "5. When a video is ready, open_in_editor gives a projectId. Every edit_* tool changes that timeline for free, and edit_read_timeline shows it.",
     "6. To attach your own picture, audio or video, import it with import_media_from_url (when listed) and pass the key it returns.",
+    "",
+    `Projects: an account can keep work apart in projects, each with its own characters, videos, uploads, songs, presets, productions and edits. Credits are shared. Every tool takes an optional ${PROJECT_FIELD}: an id or exact name from list_projects. Left out, the call runs in the main workspace, so when the person is working in a project, pass it on every call, reads and polling included. Once an account has projects, each result says where it ran in inProject. ${CONFIRM_SPEND_TOOL} runs in the project the quote was made in. copy_character brings a character into another project. In edit tools, projectId is something else: the id of an edit timeline.`,
     "",
     "Tools:",
   ];

@@ -20,7 +20,8 @@ const FIELDS = [
 /** Approve or deny. Everything is checked again here: the hidden fields are only a copy of the query string. */
 export const decideAuthorization = async (formData: FormData) => {
   const session = await auth();
-  const userId = session?.user?.id;
+  // The account, not the open project: a connected app reaches every project.
+  const userId = session?.accountId;
   if (!userId) redirect("/login");
   const params = Object.fromEntries(FIELDS.map((field) => [field, String(formData.get(field) ?? "")]));
   const check = await checkAuthorizeRequest(params);

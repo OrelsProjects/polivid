@@ -127,6 +127,29 @@ import {
   setCharacterVoiceHandler,
 } from "./characters";
 
+import {
+  deleteVideoHandler,
+  deleteCharacterHandler,
+  deletePresetHandler,
+  deleteUploadHandler,
+  listMyEditsHandler,
+  deleteEditHandler,
+  listSourcesHandler,
+  addSourceHandler,
+  suggestSourceConceptsHandler,
+  makeSourceVideosHandler,
+  listStarterCharactersHandler,
+  addStarterCharacterHandler,
+} from "./manage";
+
+import {
+  listProjectsHandler,
+  createProjectHandler,
+  renameProjectHandler,
+  deleteProjectHandler,
+  copyCharacterHandler,
+} from "./projects";
+
 export const toolHandlers: Record<HandlerName, ToolHandler> = {
   make_prompt_video: makePromptVideoHandler,
   make_voiceover_video: makeVoiceoverVideoHandler,
@@ -238,4 +261,21 @@ export const toolHandlers: Record<HandlerName, ToolHandler> = {
   edit_revert_to_original: editRevertToOriginalHandler,
   get_credit_balance: getCreditBalanceHandler,
   estimate_credits: estimateCreditsHandler,
+  delete_video: deleteVideoHandler,
+  delete_character: deleteCharacterHandler,
+  delete_preset: deletePresetHandler,
+  delete_upload: deleteUploadHandler,
+  list_my_edits: listMyEditsHandler,
+  delete_edit: deleteEditHandler,
+  list_sources: listSourcesHandler,
+  add_source: addSourceHandler,
+  suggest_source_concepts: suggestSourceConceptsHandler,
+  make_source_videos: makeSourceVideosHandler,
+  list_starter_characters: listStarterCharactersHandler,
+  add_starter_character: addStarterCharacterHandler,
+  list_projects: listProjectsHandler,
+  create_project: createProjectHandler,
+  rename_project: renameProjectHandler,
+  delete_project: deleteProjectHandler,
+  copy_character: copyCharacterHandler,
 };

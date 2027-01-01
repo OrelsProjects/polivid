@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { NEW_CHARACTER_ID } from "@/components/characters/character-detail";
+import { CopyToProject } from "@/components/projects/copy-to-project";
 import { HoverItem } from "@/components/motion/motion";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { CharacterSummary } from "@/lib/characters/types";
@@ -195,6 +196,7 @@ export function CharacterLibrary() {
                   <Pencil data-icon="inline-start" aria-hidden />
                   Edit
                 </Link>
+                <CopyToProject character={character} />
                 {pendingDelete === character.id ? (
                   <>
                     <Button

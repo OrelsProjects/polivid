@@ -3,6 +3,9 @@ import { createHash } from "node:crypto";
 /** The optional field MCP adds to every tool that needs a confirmation. */
 export const CONFIRM_FIELD = "confirmToken";
 
+/** The optional field MCP adds to every tool that works inside a project. */
+export const PROJECT_FIELD = "project";
+
 /** Runs a quoted call from its token alone, so agents don't have to repeat the original call. */
 export const CONFIRM_SPEND_TOOL = "confirm_spend";
 
@@ -24,6 +27,17 @@ export const splitConfirmToken = (args: unknown) => {
   if (!args || typeof args !== "object" || Array.isArray(args)) return { input: args ?? {}, confirmToken: "" };
   const { [CONFIRM_FIELD]: token, ...input } = args as Record<string, unknown>;
   return { input, confirmToken: typeof token === "string" ? token.trim() : "" };
+};
+
+/**
+ * Split the project off a tool call's arguments. `project` is null when none was named, and "" when what
+ * was sent can't be a name, which must be refused rather than read as the main workspace.
+ */
+export const splitProject = (args: unknown): { input: unknown; project: string | null } => {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return { input: args ?? {}, project: null };
+  const { [PROJECT_FIELD]: value, ...input } = args as Record<string, unknown>;
+  if (value === undefined || value === null) return { input, project: null };
+  return { input, project: typeof value === "string" ? value.trim() : "" };
 };
 
 /** Hash of the tool name and its input, without the confirm token. A quote only redeems for the exact same call. */

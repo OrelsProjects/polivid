@@ -10,8 +10,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getBalance } from "@/lib/billing/credits";
-import { getQuoteForUser } from "@/lib/mcp/confirm";
+import { getQuoteForUser, quoteWorkspace } from "@/lib/mcp/confirm";
 import { MCP_TOOLS } from "@/lib/mcp/tool-list";
+import { projectPath } from "@/lib/projects/links";
+import { previewCall } from "@/lib/tools/handlers/manage";
 import { decideQuote } from "./actions";
 
 export const metadata: Metadata = { title: "Approve a video" };
@@ -41,11 +43,12 @@ async function Approval({ params, searchParams }: Props) {
   await connection();
   const [{ quoteId }, { error }] = await Promise.all([params, searchParams]);
   const session = await auth();
-  const userId = session?.user?.id;
-  if (!userId) redirect(`/login?callbackUrl=${encodeURIComponent(`/approve/${quoteId}`)}`);
+  const accountId = session?.accountId;
+  if (!accountId) redirect(`/login?callbackUrl=${encodeURIComponent(`/approve/${quoteId}`)}`);
 
-  const quote = /^[a-f0-9]{64}$/.test(quoteId) ? await getQuoteForUser(userId, quoteId) : null;
-  if (!quote) {
+  const workspace = /^[a-f0-9]{64}$/.test(quoteId) ? await quoteWorkspace(accountId, quoteId) : null;
+  const quote = workspace ? await getQuoteForUser(workspace.userId, quoteId) : null;
+  if (!workspace || !quote) {
     return (
       <AuthCard title="Quote not found" subtitle="This link isn't for your account, or the quote was removed.">
         <Link href="/videos" className={cn(buttonVariants({ variant: "outline" }), "h-11 rounded-full")}>
@@ -57,17 +60,27 @@ async function Approval({ params, searchParams }: Props) {
 
   const definition = MCP_TOOLS.get(quote.toolName);
   const title = definition?.title ?? quote.toolName;
-  const detail = (quote.input && definition?.approvalDetail?.(quote.input)) || definition?.summary || "";
+  const open = !quote.used && !quote.expired;
+  const preview = open && quote.input ? await previewCall(workspace.userId, quote.toolName, quote.input) : null;
+  const what =
+    (preview && "detail" in preview && preview.detail) ||
+    (quote.input && definition?.approvalDetail?.(quote.input)) ||
+    definition?.summary ||
+    "";
+  const detail = workspace.main ? what : `${what} · in ${workspace.name}`;
+  // Opens the quote's project on the way when the browser has another one open.
+  const linkTo = (path: string) => (session?.project?.id === workspace.id ? path : projectPath(workspace.id, path));
   const cost = quote.credits === null ? "Priced when it runs" : quote.credits === 0 ? "No credits" : `${quote.credits} credits`;
-  const balance = await getBalance(userId);
+  const balance = await getBalance(accountId);
 
   if (quote.outcome?.kind === "approved") {
     return (
       <AuthCard title={title} subtitle={detail}>
         <Notice tone="ok">Approved. It has started.</Notice>
-        <Link href={quote.outcome.jobId ? `/videos/${encodeURIComponent(quote.outcome.jobId)}` : "/videos"} className={cn(buttonVariants(), "h-11 rounded-full bg-white text-black hover:bg-white/85")}>
+        {/* A plain link: this one may switch project, so it must never be prefetched. */}
+        <a href={linkTo(quote.outcome.jobId ? `/videos/${encodeURIComponent(quote.outcome.jobId)}` : "/videos")} className={cn(buttonVariants(), "h-11 rounded-full bg-white text-black hover:bg-white/85")}>
           See the video
-        </Link>
+        </a>
       </AuthCard>
     );
   }
@@ -76,9 +89,9 @@ async function Approval({ params, searchParams }: Props) {
     return (
       <AuthCard title={title} subtitle={detail}>
         <Notice tone="muted">{why}</Notice>
-        <Link href="/videos" className={cn(buttonVariants({ variant: "outline" }), "h-11 rounded-full")}>
+        <a href={linkTo("/videos")} className={cn(buttonVariants({ variant: "outline" }), "h-11 rounded-full")}>
           Go to your videos
-        </Link>
+        </a>
       </AuthCard>
     );
   }

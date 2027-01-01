@@ -8,16 +8,22 @@ import {
   type CallToolResult,
 } from "@modelcontextprotocol/sdk/types.js";
 import { signAssetToken } from "@/lib/editor/asset-token";
+import { projectPath } from "@/lib/projects/links";
+import { findWorkspace, type Workspace } from "@/lib/projects/rules";
+import { listWorkspaces, mainWorkspace } from "@/lib/projects/store";
 import { toolHandlers } from "@/lib/tools/handlers";
+import { previewCall } from "@/lib/tools/handlers/manage";
+import { unknownProject } from "@/lib/tools/handlers/projects";
 import { priceToolCall } from "@/lib/tools/lookup-credits";
 import type { ToolContext, ToolDefinition } from "@/lib/tools/types";
 import type { McpPrincipal } from "./auth/principal";
-import { CONFIRM_FIELD, DECLINE_SPEND_TOOL, splitConfirmToken } from "./canonical";
+import { CONFIRM_FIELD, DECLINE_SPEND_TOOL, splitConfirmToken, splitProject } from "./canonical";
 import {
   claimQuoteByHash,
   CONFIRM_SPEND_TOOL,
   declineQuoteByHash,
   quoteToolCall,
+  quoteWorkspace,
   recordQuoteOutcome,
   redeemQuote,
   settledQuoteMessage,
@@ -25,7 +31,7 @@ import {
   type QuoteVia,
 } from "./confirm";
 import { hashToken } from "./auth/tokens";
-import { listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
+import { isAccountTool, listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
 import { hasVideoCard, withVideoCard } from "./apps/card-data";
 import { MCP_APP_MIME_TYPE, VIDEO_CARD_URI, videoCardHtml, videoCardResourceMeta } from "./apps/video-card";
 import { publicOrigin } from "./origin";
@@ -75,20 +81,30 @@ export const callMcpTool = async (name: string, args: unknown, context: McpReque
   const handler = definition ? toolHandlers[definition.name as keyof typeof toolHandlers] : undefined;
   if (!definition || !handler) return errorResult(`Unknown tool: ${name}`);
 
-  const { input, confirmToken } = splitConfirmToken(args);
+  const { input: named, confirmToken } = splitConfirmToken(args);
+  const { input, project } = isAccountTool(definition) ? { input: named, project: null } : splitProject(named);
   const parsed = definition.inputSchema.safeParse(input);
   if (!parsed.success) {
     const issues = parsed.error.issues.map((issue) => `${issue.path.join(".") || "input"}: ${issue.message}`).join("; ");
     return errorResult(`Invalid arguments for ${name}: ${issues}`);
   }
   const data = (parsed.data ?? {}) as Record<string, unknown>;
-  const userId = context.principal.userId;
-  const run = runOptions(context);
+
+  const accountId = context.principal.userId;
+  const workspaces = await listWorkspaces(accountId);
+  // A named project that isn't there stops the call. It never falls back to another one.
+  const workspace =
+    project !== null
+      ? findWorkspace(workspaces, project)
+      : ((confirmToken ? await quoteWorkspace(accountId, hashToken(confirmToken)) : null) ?? mainWorkspace(accountId));
+  if (!workspace) return errorResult(await unknownProject(accountId, project ?? ""));
+  const userId = workspace.userId;
+  const run: RunOptions = { ...callOptions(context), workspace, hasProjects: workspaces.length > 1 };
 
   if (needsConfirmation(definition)) {
     if (!confirmToken) {
       const credits = await priceToolCall(userId, definition.name, data);
-      if (mcpNeedsQuote(definition, credits)) return toResult(await quoteToolCall(userId, definition, data, { credits }));
+      if (mcpNeedsQuote(definition, credits)) return quoteResult(definition, data, run, { credits });
       // Under the line: it runs now. A paid run says what it cost, so the agent can pass that on.
       return runTool(definition, data, run, credits ? ranWithoutAsking(credits, mcpApprovalLine(definition)) : undefined);
     }
@@ -97,11 +113,9 @@ export const callMcpTool = async (name: string, args: unknown, context: McpReque
       if (redeemed.settled) return settledResult(redeemed.settled, run);
       // A stale, used, or mismatched token gets a fresh quote in the same reply, so the agent
       // never loops on an old token. Nothing has run; the person still has to agree.
-      const fresh = await quoteToolCall(userId, definition, data);
-      return toResult({
-        ...fresh,
-        tokenProblem: redeemed.reason,
-        next: `${redeemed.reason} Nothing was started or charged. Use only this new confirmToken, never an earlier one. ${fresh.next}`,
+      return quoteResult(definition, data, run, undefined, {
+        reason: redeemed.reason,
+        note: "Use only this new confirmToken, never an earlier one. ",
       });
     }
     const result = await runTool(definition, data, run);
@@ -111,17 +125,63 @@ export const callMcpTool = async (name: string, args: unknown, context: McpReque
   return runTool(definition, data, run);
 };
 
-interface RunOptions {
-  userId: string;
+/** Who is calling and from where, before a project is picked. */
+export interface CallOptions {
+  /** The account the credential belongs to. Its projects are the only ones a call can reach. */
+  accountId: string;
   timezone?: string;
   origin?: string;
 }
 
-const runOptions = (context: McpRequestContext): RunOptions => ({
-  userId: context.principal.userId,
+interface RunOptions extends CallOptions {
+  /** The project the call runs in. */
+  workspace: Workspace;
+  /** An account with no projects sees no mention of them. */
+  hasProjects: boolean;
+}
+
+const callOptions = (context: McpRequestContext): CallOptions => ({
+  accountId: context.principal.userId,
   timezone: context.timezone ?? undefined,
   origin: context.origin,
 });
+
+/** Says which project a result came from, and makes its app link open there. */
+const placed = (definition: ToolDefinition, output: unknown, run: RunOptions): unknown => {
+  if (!run.hasProjects || isAccountTool(definition)) return output;
+  const row = output && typeof output === "object" && !Array.isArray(output) ? (output as Record<string, unknown>) : { result: output ?? null };
+  return {
+    ...row,
+    ...(typeof row.href === "string" ? { href: projectPath(run.workspace.id, row.href) } : {}),
+    inProject: { id: run.workspace.id, name: run.workspace.name },
+  };
+};
+
+/** Prices a call and hands back a token. `problem` says why an earlier token didn't work. */
+const quoteResult = async (
+  definition: ToolDefinition,
+  data: Record<string, unknown>,
+  run: RunOptions,
+  priced?: { credits: number | null },
+  problem?: { reason: string; note?: string },
+) => {
+  const preview = await previewCall(run.workspace.userId, definition.name, data);
+  if (preview && "error" in preview) return toResult(placed(definition, preview, run));
+  const fresh = await quoteToolCall(run.workspace.userId, definition, data, priced, preview);
+  return toResult(
+    placed(
+      definition,
+      problem
+        ? {
+            ...fresh,
+            tokenProblem: problem.reason,
+            next: `${problem.reason} Nothing was started or charged. ${problem.note ?? ""}${fresh.next}`,
+          }
+        : fresh,
+      run,
+    ),
+  );
+};
 
 /** Added to the result of a spend that ran without a quote. */
 const ranWithoutAsking = (credits: number, line: number) => ({
@@ -142,7 +202,7 @@ const runTool = async (
   extra?: Record<string, unknown>,
 ) => {
   const handler = toolHandlers[definition.name as keyof typeof toolHandlers];
-  const { userId } = run;
+  const { userId } = run.workspace;
   const ctx: ToolContext = {
     userId,
     attachedReferenceKeys: [],
@@ -154,14 +214,19 @@ const runTool = async (
   try {
     const handled = await handler(data, ctx);
     const plain = handled && typeof handled === "object" && !Array.isArray(handled) ? (handled as Record<string, unknown>) : null;
-    const output = extra && plain && typeof plain.error !== "string" ? { ...plain, ...extra } : handled;
+    const output = placed(definition, extra && plain && typeof plain.error !== "string" ? { ...plain, ...extra } : handled, run);
     if (!hasVideoCard(definition)) return toResult(output);
     const origin = run.origin ?? publicOrigin();
     return toResult(
-      withVideoCard(output, origin, (videoId) => {
-        const token = signAssetToken(userId, { type: "video", videoId }, PLAYBACK_LINK_MS);
-        return `${origin}/api/editor/assets/${encodeURIComponent(token)}`;
-      }),
+      withVideoCard(
+        output,
+        origin,
+        (videoId) => {
+          const token = signAssetToken(userId, { type: "video", videoId }, PLAYBACK_LINK_MS);
+          return `${origin}/api/editor/assets/${encodeURIComponent(token)}`;
+        },
+        run.hasProjects ? run.workspace.id : null,
+      ),
     );
   } catch (error) {
     console.error(`MCP tool ${definition.name} failed`, error);
@@ -207,20 +272,16 @@ const viaFrom = (args: unknown): QuoteVia =>
  * by the approval page. The arguments come from the quote, so nothing is repeated, and a quote
  * that was already settled reports what happened instead of running twice.
  */
-export const runQuote = async (tokenHash: string, run: RunOptions, via: QuoteVia): Promise<CallToolResult> => {
-  const claimed = await claimQuoteByHash(run.userId, tokenHash);
+export const runQuote = async (tokenHash: string, options: CallOptions, via: QuoteVia): Promise<CallToolResult> => {
+  const workspace = await quoteWorkspace(options.accountId, tokenHash);
+  if (!workspace) return errorResult("That confirm token is unknown. Nothing was started. Ask for a new quote.");
+  const run: RunOptions = { ...options, workspace, hasProjects: (await listWorkspaces(options.accountId)).length > 1 };
+  const claimed = await claimQuoteByHash(workspace.userId, tokenHash);
   if (!claimed.ok) {
     if (claimed.settled) return settledResult(claimed.settled, run);
     const definition = claimed.toolName ? MCP_TOOLS.get(claimed.toolName) : undefined;
     const input = claimed.input && typeof claimed.input === "object" && !Array.isArray(claimed.input) ? (claimed.input as Record<string, unknown>) : null;
-    if (definition && input && via !== "page") {
-      const fresh = await quoteToolCall(run.userId, definition, input);
-      return toResult({
-        ...fresh,
-        tokenProblem: claimed.reason,
-        next: `${claimed.reason} Nothing was started or charged. ${fresh.next}`,
-      });
-    }
+    if (definition && input && via !== "page") return quoteResult(definition, input, run, undefined, { reason: claimed.reason });
     return errorResult(`${claimed.reason} Nothing was started. Ask for a new quote.`);
   }
   const definition = MCP_TOOLS.get(claimed.toolName);
@@ -236,14 +297,16 @@ export const runQuote = async (tokenHash: string, run: RunOptions, via: QuoteVia
 const confirmSpend = async (args: unknown, context: McpRequestContext): Promise<CallToolResult> => {
   const token = tokenFrom(args);
   if (!token) return errorResult(`Pass the ${CONFIRM_FIELD} from the quote.`);
-  return runQuote(hashToken(token), runOptions(context), viaFrom(args));
+  return runQuote(hashToken(token), callOptions(context), viaFrom(args));
 };
 
 /** decline_spend: the person said no. The quote can't be confirmed afterwards. */
 const declineSpend = async (args: unknown, context: McpRequestContext): Promise<CallToolResult> => {
   const token = tokenFrom(args);
   if (!token) return errorResult(`Pass the ${CONFIRM_FIELD} from the quote.`);
-  const declined = await declineQuoteByHash(context.principal.userId, hashToken(token), viaFrom(args));
+  const workspace = await quoteWorkspace(context.principal.userId, hashToken(token));
+  if (!workspace) return toResult({ declined: false, next: "That quote is unknown." });
+  const declined = await declineQuoteByHash(workspace.userId, hashToken(token), viaFrom(args));
   if (!declined.ok) return toResult({ declined: false, next: declined.reason });
   return toResult({ declined: true, next: "Declined. Nothing was started or charged. Don't run it unless the person asks again." });
 };

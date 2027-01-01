@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { PageTransition } from "@/components/motion/motion";
 import { StoreProvider } from "@/components/store-provider";
 import { ThemeScope } from "@/components/studio/studio-frame";
+import { ProjectWatcher } from "@/components/projects/project-watcher";
 import { ViewAsBanner } from "@/components/admin/view-as-banner";
 
 /**
@@ -22,6 +23,7 @@ export default function StudioLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <ViewAsBanner />
       </Suspense>
+      <ProjectWatcher />
     </main>
   );
 }

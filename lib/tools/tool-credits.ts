@@ -30,6 +30,8 @@ export const LOOKUP_CREDIT_TOOLS = [
   "apply_layout_style",
   // Priced from its plan and the video it continues.
   "edit_add_shot",
+  // Priced from the saved scripts of the chosen concepts.
+  "make_source_videos",
 ] as const;
 
 const ONE_CREDIT_TOOLS = new Set([

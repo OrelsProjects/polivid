@@ -114,14 +114,19 @@ const PILL = "rounded-2xl border border-border bg-card/90 backdrop-blur-md";
 
 /**
  * Signed-in shell: a floating top bar with the brand, an icon rail, and the account.
- * `plan` and `account` are server-rendered slots for the right side. Only the pieces that
+ * `project` is the project switcher next to the brand, and `projectMenu` the same list for the small-screen
+ * menu. `plan` and `account` are server-rendered slots for the right side. Only the pieces that
  * read the pathname sit inside <Suspense>, so the rest of the shell prerenders.
  */
 export function StudioFrame({
+  project,
+  projectMenu,
   plan,
   account,
   children,
 }: {
+  project?: ReactNode;
+  projectMenu?: ReactNode;
   plan?: ReactNode;
   account?: ReactNode;
   children: ReactNode;
@@ -137,6 +142,7 @@ export function StudioFrame({
           <div className="relative grid grid-cols-[1fr_auto] items-center gap-2 lg:grid-cols-[1fr_auto_1fr]">
             <div className="pointer-events-auto flex items-center gap-2 justify-self-start">
               <Brand />
+              {project}
               <Suspense fallback={<CreateButton current={null} />}>
                 <CurrentCreateButton />
               </Suspense>
@@ -153,7 +159,7 @@ export function StudioFrame({
               {planSlot}
               {account}
               <Suspense fallback={<MenuButton open={false} onToggle={() => {}} />}>
-                <MobileMenu />
+                <MobileMenu projects={projectMenu} />
               </Suspense>
             </div>
           </div>
@@ -282,7 +288,7 @@ function MenuButton({ open, onToggle }: { open: boolean; onToggle: () => void })
 }
 
 /** Below lg: every destination with its name, in a panel under the bar. Closes on navigation and Escape. */
-function MobileMenu() {
+function MobileMenu({ projects }: { projects?: ReactNode }) {
   const pathname = usePathname();
   const current = currentHref(pathname);
   const [open, setOpen] = useState(false);
@@ -329,6 +335,7 @@ function MobileMenu() {
               </Link>
             );
           })}
+          {projects}
         </nav>
       ) : null}
     </>

@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VideoCard } from "@/components/video-card";
 import { getBalance } from "@/lib/billing/credits";
+import { MAIN_PROJECT } from "@/lib/projects/rules";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { listMyVideos } from "@/lib/videos";
@@ -97,7 +98,8 @@ async function WorkspaceStats() {
       chip: "bg-indigo-400/15 text-indigo-300",
     },
   ];
-  const name = user.name ?? user.email ?? "My workspace";
+  const inProject = user.project.id !== MAIN_PROJECT;
+  const name = inProject ? user.project.name : (user.name ?? user.email ?? "My workspace");
 
   return (
     <div className="flex flex-wrap items-center gap-4">
@@ -106,7 +108,7 @@ async function WorkspaceStats() {
           {name.charAt(0).toUpperCase()}
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className="text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">Workspace</span>
+          <span className="text-[9px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">{inProject ? "Project" : "Workspace"}</span>
           <span className="max-w-40 truncate text-sm font-semibold">{name}</span>
         </span>
       </div>

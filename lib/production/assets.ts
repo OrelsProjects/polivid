@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { getUpload, hasS3Config, putUpload } from "@/lib/storage/s3";
+import { deleteUpload, getUpload, hasS3Config, listObjectKeys, putUpload } from "@/lib/storage/s3";
 
 const LOCAL_DIR = path.join(process.cwd(), "data", "productions");
 const ID = /^[0-9a-f-]{36}$/i;
@@ -46,6 +46,16 @@ export const overwriteProductionBytes = async (storageKey: string, bytes: Uint8A
   const file = localPath(storageKey);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, bytes);
+};
+
+/** Removes every file this user's productions saved. For deleting a project. */
+export const deleteProductionFiles = async (userId: string) => {
+  const prefix = `productions/${userId}/`;
+  if (hasS3Config()) {
+    for (const key of await listObjectKeys(prefix)) await deleteUpload(key);
+    return;
+  }
+  await rm(localPath(`productions/${userId}`), { recursive: true, force: true });
 };
 
 const localPath = (key: string) => {

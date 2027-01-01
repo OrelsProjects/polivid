@@ -25,7 +25,7 @@ export const applyViewAs = async (session: Session | null): Promise<ViewAsSessio
   }
   const userId = readViewAs(value, admin.id!);
   if (!userId || userId === admin.id) return session;
-  const user = await db.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, image: true } });
+  const user = await db.user.findFirst({ where: { id: userId, ownerId: null }, select: { id: true, name: true, email: true, image: true } });
   if (!user) return session;
   return {
     ...session,

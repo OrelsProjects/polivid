@@ -14,7 +14,7 @@ import { decideAuthorization } from "./actions";
 export const metadata: Metadata = { title: "Connect an agent" };
 
 const GRANTS = [
-  { icon: Clapperboard, text: "See your videos, productions, characters, songs and uploads" },
+  { icon: Clapperboard, text: "See your videos, productions, characters, songs and uploads, in all your projects" },
   { icon: PenLine, text: "Plan, make and edit videos for you" },
   {
     icon: Coins,

@@ -1,12 +1,18 @@
 import "server-only";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { accountIdOf } from "@/lib/projects/account";
 import { canCreate } from "./access";
 import { CreationBlockedError, InsufficientCreditsError } from "./errors";
 import { isPaidSubscriptionStatus, nextRefillAt, splitRefund, splitSpend } from "./math";
 import { planById, type PlanId } from "./plans";
 
 type Tx = Prisma.TransactionClient;
+
+/*
+ * Every function here takes the id work is done under, which may be a project's. Credits, plans, and the
+ * ledger belong to the account behind it, so each one starts by finding that account.
+ */
 
 export interface CreditBalance {
   plan: PlanId;
@@ -58,7 +64,8 @@ const toBalance = (user: {
 
 /** Throws CreationBlockedError unless the account may create videos. */
 export const assertCanCreate = async (userId: string, tx?: Tx) => {
-  const user = await (tx ?? db).user.findUnique({ where: { id: userId }, select: { email: true, partnerId: true } });
+  const accountId = await accountIdOf(userId, tx);
+  const user = await (tx ?? db).user.findUnique({ where: { id: accountId }, select: { email: true, partnerId: true } });
   if (!user) throw new Error("User not found.");
   if (!canCreate(user)) throw new CreationBlockedError();
 };
@@ -96,7 +103,7 @@ const applyRefill = async (tx: Tx, userId: string, now = new Date()) => {
 };
 
 export const getBalance = async (userId: string): Promise<CreditBalance> => {
-  const user = await withTx(undefined, async (tx) => applyRefill(tx, userId));
+  const user = await withTx(undefined, async (tx) => applyRefill(tx, await accountIdOf(userId, tx)));
   return toBalance(user);
 };
 
@@ -105,7 +112,8 @@ const alreadyMoved = async (tx: Tx, idempotencyKey: string) =>
     where: { OR: [{ idempotencyKey: `${idempotencyKey}:plan` }, { idempotencyKey: `${idempotencyKey}:bonus` }] },
   });
 
-export const reserveCredits = async (userId: string, amount: number, move: CreditMove, tx?: Tx) => {
+export const reserveCredits = async (workId: string, amount: number, move: CreditMove, tx?: Tx) => {
+  const userId = await accountIdOf(workId, tx);
   await assertCanCreate(userId, tx);
   if (amount <= 0) return { fromPlan: 0, fromBonus: 0 };
   return withTx(tx, async (client) => {
@@ -161,12 +169,13 @@ export const reserveCredits = async (userId: string, amount: number, move: Credi
 };
 
 export const refundCredits = async (
-  userId: string,
+  workId: string,
   amount: number,
   move: CreditMove & { holdKey: string },
   tx?: Tx,
 ) => {
   if (amount <= 0) return { fromPlan: 0, fromBonus: 0 };
+  const userId = await accountIdOf(workId, tx);
   return withTx(tx, async (client) => {
     if (await alreadyMoved(client, move.idempotencyKey)) {
       const rows = await client.creditLedger.findMany({
@@ -226,7 +235,7 @@ export const refundCredits = async (
 };
 
 export const grantCredits = async (
-  userId: string,
+  workId: string,
   amount: number,
   move: CreditMove & { bucket?: "plan" | "bonus" },
   extra: Prisma.UserUpdateInput = {},
@@ -234,6 +243,7 @@ export const grantCredits = async (
 ) => {
   if (amount <= 0 && Object.keys(extra).length === 0) return;
   const bucket = move.bucket ?? "bonus";
+  const userId = await accountIdOf(workId, tx);
   return withTx(tx, async (client) => {
     const existing = await client.creditLedger.findUnique({ where: { idempotencyKey: move.idempotencyKey } });
     if (existing) return;
@@ -265,12 +275,13 @@ export const grantCredits = async (
 };
 
 export const setPlanCredits = async (
-  userId: string,
+  workId: string,
   amount: number,
   move: CreditMove,
   extra: Prisma.UserUpdateInput = {},
   tx?: Tx,
 ) => {
+  const userId = await accountIdOf(workId, tx);
   return withTx(tx, async (client) => {
     const existing = await client.creditLedger.findUnique({ where: { idempotencyKey: move.idempotencyKey } });
     if (existing) return;

@@ -4,6 +4,7 @@ import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import { db } from "@/lib/db";
 import { applyViewAs } from "@/lib/auth/view-as-session";
+import { applyProject } from "@/lib/projects/active";
 
 const emailProviders = () => {
   const resendApiKey = process.env.AUTH_RESEND_KEY ?? process.env.RESEND_API_KEY;
@@ -45,11 +46,13 @@ const nextAuth = NextAuth(() => ({
 
 export const { handlers, signIn, signOut } = nextAuth;
 
-/** Who is really signed in, ignoring "view as". Admin tools check this. */
+/** Who is really signed in, ignoring "view as" and the open project. Admin tools check this. */
 export const realAuth = () => nextAuth.auth();
 
 /**
  * The session the app acts on. While an admin views as another user (lib/auth/view-as.ts), it is that
- * user's, with `viewAs` naming the admin; otherwise it is the signed-in person's.
+ * user's, with `viewAs` naming the admin; otherwise it is the signed-in person's. With a project open
+ * (lib/projects/active.ts), `user.id` is the project's, so all work stays in it. `accountId` is always the
+ * account that signs in and pays: use it for billing, API keys, and connected apps.
  */
-export const auth = async () => applyViewAs(await nextAuth.auth());
+export const auth = async () => applyProject(await applyViewAs(await nextAuth.auth()));

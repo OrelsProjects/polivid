@@ -47,10 +47,16 @@ model User {
   partnerId          String?
   partner            Partner?       @relation(fields: [partnerId], references: [id])
   partnerLink        PartnerUser?
+  /// Set on a project: the account it belongs to. A project is a stand-in account with its own characters,
+  /// videos, and uploads. It spends its owner's credits, and nobody can sign in to it (lib/projects).
+  ownerId            String?
+  owner              User?          @relation("Projects", fields: [ownerId], references: [id], onDelete: Cascade)
+  projects           User[]         @relation("Projects")
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
 
   @@index([partnerId])
+  @@index([ownerId])
 }
 
 /// A product that makes videos for its own users through the partner API, under its own name.

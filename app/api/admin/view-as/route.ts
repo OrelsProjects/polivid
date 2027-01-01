@@ -16,7 +16,7 @@ export async function POST(request: Request) {
   if (!admin) return Response.json({ error: "Not found." }, { status: 404 });
   const body = (await request.json().catch(() => null)) as { userId?: unknown } | null;
   const userId = typeof body?.userId === "string" ? body.userId : "";
-  const user = userId ? await db.user.findUnique({ where: { id: userId }, select: { id: true, email: true } }) : null;
+  const user = userId ? await db.user.findFirst({ where: { id: userId, ownerId: null }, select: { id: true, email: true } }) : null;
   if (!user) return Response.json({ error: "That user doesn't exist." }, { status: 404 });
   if (user.id === admin.id) {
     (await cookies()).delete(VIEW_AS_COOKIE);

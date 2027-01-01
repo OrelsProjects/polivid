@@ -4,6 +4,8 @@ Generated from `lib/tools`. Do not edit by hand. Run `npm run tools:docs` after 
 
 Each entry is what the Coach is told, plus the inputs and an example. Legacy tools are omitted.
 
+Over MCP every tool outside Projects also takes `project`: the id or exact name of the project to work in. Left out, it is the main workspace.
+
 ## Make
 
 ### make_prompt_video
@@ -694,6 +696,27 @@ Examples:
 {"videoId":"929490c0-0f4b-4c91-a5b9-4fe5115e9480","style":"split-presenter"}
 ```
 
+### make_source_videos
+
+**Make videos from concepts.** Make one 9:16 motion-graphics video for each chosen concept of a source.
+
+Spends credits. Long-running. Needs approval at 200 credits or more.
+
+MCP only.
+
+Use when:
+- They picked concepts from list_sources or suggest_source_concepts to turn into videos.
+
+Don't use when:
+- They want another style, frame, or length. Pass the concept's script to a make_* tool.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| sourceId | yes | Source id from list_sources. |
+| conceptIds | yes | Concept ids that have no video yet. |
+
 ## Plan
 
 ### make_storyboard
@@ -954,6 +977,26 @@ Inputs:
 | --- | --- | --- |
 | productionId | yes | Production id from list_my_productions or start_production. |
 | audioId | yes | Audio segment id from get_production. |
+
+### suggest_source_concepts
+
+**Suggest concepts.** Find up to three short-video concepts in a saved source, each with a script. Replaces earlier ones that have no video. Free.
+
+Long-running.
+
+MCP only.
+
+Use when:
+- A source has no concepts yet, or they want different ones.
+
+Don't use when:
+- The writing is under 80 words. It is enough for one video, so use a make_* tool.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| sourceId | yes | Source id from list_sources. |
 
 ## Assets
 
@@ -1569,6 +1612,155 @@ Don't use when:
 Inputs:
 - None.
 
+### delete_video
+
+**Delete a video.** Delete one video for good, with its files. One still being made is stopped and its held credits come back.
+
+Destructive. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete that video.
+
+Don't use when:
+- They only want it stopped. Use cancel_video.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| videoId | yes | Video or job id from list_my_videos. |
+
+### delete_character
+
+**Delete a character.** Delete a saved character, with its looks and media list. A cloned voice no other character uses goes too.
+
+Destructive. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete that character.
+
+Don't use when:
+- They want one picture or look gone. Use character_remove_media or character_remove_look.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| characterId | yes | Saved character id from list_characters. |
+
+### delete_preset
+
+**Delete a preset.** Delete a visual preset the person saved.
+
+Destructive. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete a look from the custom list in list_presets.
+
+Don't use when:
+- It is one of PoliVid's own presets. Those can't be deleted.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| presetId | yes | Id from the custom list in list_presets. |
+
+### delete_upload
+
+**Delete an upload.** Delete an uploaded or generated picture, sound, or clip from the library.
+
+Destructive. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete that file.
+
+Don't use when:
+- A character uses it. Take it off with character_remove_media first, or the character loses that picture.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| key | yes | Upload key from list_uploads. |
+
+### list_sources
+
+**List sources.** List saved writing, such as articles and notes, with the video concepts found in each.
+
+Read only.
+
+MCP only.
+
+Use when:
+- They want videos from writing they saved before, or you need a source or concept id.
+
+Inputs:
+- None.
+
+### add_source
+
+**Add a source.** Save a piece of writing to make videos from.
+
+No side effects.
+
+MCP only.
+
+Use when:
+- They gave you an article, post, or notes to turn into several short videos.
+
+Don't use when:
+- They want one video from a script right now. Use a make_* tool.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| body | yes | The writing itself, as plain text. |
+| title | no | A short name for it. Omit to use its first line. |
+
+### list_starter_characters
+
+**List starter characters.** List ready-made presenters anyone can use, each with a picture and a voice.
+
+Read only.
+
+MCP only.
+
+Use when:
+- They need someone on screen and have no saved character, such as in a new project.
+
+Don't use when:
+- They want a character they already made. Use list_characters, or copy_character from another project.
+
+Inputs:
+- None.
+
+### add_starter_character
+
+**Add a starter character.** Save a ready-made presenter as a character, so videos can use it. Free. Adding it twice returns the same one.
+
+No side effects.
+
+MCP only.
+
+Use when:
+- They picked a presenter from list_starter_characters.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| starterId | yes | Id from list_starter_characters. |
+
 ## Jobs
 
 ### production_refilm_shot
@@ -1785,7 +1977,7 @@ Inputs:
 
 ### open_in_editor
 
-**Open in the editor.** Open a ready video or a finished production as an editor project. Does not spend credits.
+**Open in the editor.** Open a ready video or a finished production as an edit timeline. Does not spend credits.
 
 No side effects.
 
@@ -1806,7 +1998,7 @@ Inputs:
 
 ### export_edit
 
-**Export an edit.** Render an editor project to a video. Spends credits.
+**Export an edit.** Render an edit timeline to a video. Spends credits.
 
 Spends credits. Long-running. Needs approval at 200 credits or more.
 
@@ -1814,13 +2006,13 @@ Use when:
 - They finished an edit and want the video file.
 
 Don't use when:
-- There is no editor project yet. Call open_in_editor first.
+- There is no edit yet. Call open_in_editor first.
 
 Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | yes | Editor project id from open_in_editor. |
+| projectId | yes | Edit timeline id from open_in_editor. |
 
 ### edit_read_timeline
 
@@ -1836,7 +2028,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | detail | no | True adds every clip property (transform, opacity, text style, transitions, fades, trim) and the media list. |
 
 ### edit_add_text
@@ -1855,7 +2047,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | text | yes | The words on screen. |
 | startSec | no | When the words appear, in seconds. Defaults to 0. |
 | endSec | no | When the words leave, in seconds. Defaults to 3 seconds later. |
@@ -1874,7 +2066,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Text clip id from edit_read_timeline. |
 | text | no | Replacement words. |
 | position | no | Where the words sit: top, center, or bottom. |
@@ -1892,7 +2084,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | startSec | no | New start, in seconds. |
 | endSec | no | New end, in seconds. |
@@ -1910,7 +2102,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | atSec | yes | Where to cut, in seconds, inside the clip. |
 
@@ -1928,7 +2120,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | ripple | no | When true, later clips on that track slide left to close the gap. |
 
@@ -1946,7 +2138,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | startSec | no | New start, in seconds. Omit to keep the start when only changing track. |
 | trackId | no | Track to move it onto. Must be the same kind (visual, text, audio). |
@@ -1968,7 +2160,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | songId | no | Song id from list_songs or compose_song. |
 | mediaKey | no | Upload key for an audio file. Omit to use the attached audio. |
 | startSec | no | When the song starts, in seconds. Defaults to 0. |
@@ -1996,7 +2188,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | no | Audio or video clip id. |
 | trackId | no | Track id to mute or unmute. |
 | volume | no | Loudness from 0 to 2. |
@@ -2018,11 +2210,11 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 
 ### edit_set_project
 
-**Rename or reshape.** Rename the project or change its frame (9:16, 1:1, 16:9). Free.
+**Rename or reshape.** Rename an edit timeline or change its frame (9:16, 1:1, 16:9). Free.
 
 No side effects.
 
@@ -2033,7 +2225,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | title | no | New project title. |
 | format | no | New frame. Clips keep their framing; check with edit_read_timeline. |
 
@@ -2050,7 +2242,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | kind | yes | visual for video and pictures, text for titles, audio for sound. |
 | name | no | Track name. |
 | index | no | Position in the track list, 0 first. Omit to add at the end. |
@@ -2069,7 +2261,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | trackId | yes | Track id from edit_read_timeline. |
 | name | no | New name. |
 | muted | no | Silence an audio track. |
@@ -2092,7 +2284,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | trackId | yes | Track id from edit_read_timeline. |
 
 ### edit_reorder_track
@@ -2108,7 +2300,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | trackId | yes | Track id from edit_read_timeline. |
 | index | yes | New position, 0 first. |
 
@@ -2125,7 +2317,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | startSec | no | Where the copy starts. |
 | trackId | no | Track for the copy, same kind. |
@@ -2143,7 +2335,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | firstId | yes | The earlier clip. |
 | secondId | yes | The later clip. |
 | seconds | no | Overlap length. Defaults to 0.4. |
@@ -2165,7 +2357,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | type | yes | fade, slide, wipe, zoom, or none to remove it. |
 | edge | no | Which end. Defaults to both. |
@@ -2185,7 +2377,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Clip id from edit_read_timeline. |
 | x | no | Horizontal offset, percent of the frame width. 0 is centred. |
 | y | no | Vertical offset, percent of the frame height. 0 is centred, negative is up. |
@@ -2211,7 +2403,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemIds | yes | Text clip ids from edit_read_timeline. |
 | fontFamily | no | CSS font family, e.g. Inter, Georgia, Impact. |
 | fontSize | no | Size in pixels on the full-size frame. Titles 60-110, captions 36-48. |
@@ -2236,7 +2428,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | fontFamily | no | CSS font family, e.g. Inter, Georgia, Impact. |
 | fontSize | no | Size in pixels on the full-size frame. Titles 60-110, captions 36-48. |
 | fontWeight | no | 100 thin to 900 black. 700 is bold. |
@@ -2266,7 +2458,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | presetId | yes | The caption look. |
 
 ### edit_remove_captions
@@ -2282,7 +2474,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 
 ### edit_set_audio
 
@@ -2297,7 +2489,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Audio or video clip id from edit_read_timeline. |
 | volume | no | 0 silent, 1 as recorded, 2 double. |
 | fadeInSec | no | Audio clips only. |
@@ -2317,7 +2509,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | itemId | yes | Picture clip id from edit_read_timeline. |
 | motion | yes | The move, or none. |
 | amount | no | How far it travels, as a share of the frame. Defaults to 0.12. |
@@ -2339,7 +2531,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | mediaKey | no | Upload key of a picture, video, or audio file. |
 | videoId | no | A finished video from list_my_videos, placed as a clip. |
 | startSec | no | Where it starts. Defaults to 0. |
@@ -2365,7 +2557,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | script | yes | What happens next: [action] then the line, one beat per shot. |
 | model | no | Video model id from list_models. Defaults to the one the video was made with. |
 
@@ -2383,7 +2575,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | script | yes | The same script edit_plan_shots planned. |
 | model | no | The modelId edit_plan_shots returned. |
 | plan | no | The shots edit_plan_shots returned, unchanged or edited. Omit for a shot with no lines. |
@@ -2405,7 +2597,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | ops | yes | Edits to apply, in order. If any fails, none are saved. |
 
 ### edit_undo
@@ -2424,7 +2616,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 
 ### edit_list_revisions
 
@@ -2439,7 +2631,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 
 ### edit_restore_revision
 
@@ -2454,7 +2646,7 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | revisionId | yes | Revision id from edit_list_revisions. |
 
 ### edit_revert_to_original
@@ -2470,7 +2662,44 @@ Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
-| projectId | no | Editor project id. Omit it in this chat; the open project is used. |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+
+### list_my_edits
+
+**List edits.** List the edit timelines in the video editor, newest change first.
+
+Read only.
+
+MCP only.
+
+Use when:
+- You need the projectId of an edit made earlier, before calling an edit_* tool or export_edit.
+
+Don't use when:
+- They mean a PoliVid project that keeps videos and characters apart. Use list_projects.
+
+Inputs:
+- None.
+
+### delete_edit
+
+**Delete an edit.** Delete an edit timeline and its history. The video it came from and anything exported from it stay.
+
+Destructive. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete that edit.
+
+Don't use when:
+- They want the original cut back. Use edit_revert_to_original.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | yes | Edit timeline id from list_my_edits. |
 
 ## Account
 
@@ -2521,6 +2750,134 @@ Examples:
 ```json
 {"mode":"prompt","tier":"pro","length":30}
 ```
+
+## Projects
+
+### list_projects
+
+**List projects.** List the account's projects, with how many videos and characters each has.
+
+Read only.
+
+MCP only.
+
+Use when:
+- The person names a project, client, or brand, and you need its id or exact name.
+- Before working somewhere other than the main workspace.
+
+Don't use when:
+- You want the timelines of the video editor. Use list_my_edits.
+
+Inputs:
+- None.
+
+Examples:
+
+> Which projects do I have?
+
+```json
+{}
+```
+
+### create_project
+
+**Create a project.** Make an empty project with its own characters, videos, uploads, songs, presets, and edits. Credits are shared with the account.
+
+No side effects.
+
+MCP only.
+
+Use when:
+- They want work kept apart, such as for another client, brand, or show.
+
+Don't use when:
+- A project with that name exists. Pass it as project on the other tools.
+- They only want a new video. The account can keep 50 projects.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| name | yes | Project name, at most 60 characters. Each one is unique in the account. |
+
+Examples:
+
+> Start a project for Acme.
+
+```json
+{"name":"Acme"}
+```
+
+### rename_project
+
+**Rename a project.** Give a project a new name. Its id and everything in it stay the same.
+
+No side effects.
+
+MCP only.
+
+Use when:
+- They want a project called something else.
+
+Don't use when:
+- They mean the title of an edit. Use edit_set_project.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| project | yes | Project to rename: its id or exact current name. The main workspace can't be renamed. |
+| name | yes | Project name, at most 60 characters. Each one is unique in the account. |
+
+Examples:
+
+> Rename Acme to Acme 2027.
+
+```json
+{"project":"Acme","name":"Acme 2027"}
+```
+
+### delete_project
+
+**Delete a project.** Delete a project and everything in it: characters, videos, uploads, songs, presets, edits, and productions. Can't be undone.
+
+Destructive. Long-running. Needs approval.
+
+MCP only.
+
+Use when:
+- They asked to delete that whole project, by name.
+
+Don't use when:
+- They want one thing in it gone. Use delete_video, delete_character, delete_upload, delete_preset, or delete_edit.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| project | yes | Project to delete: its id or exact name. The main workspace can't be deleted. |
+
+### copy_character
+
+**Copy a character.** Copy a saved character, with its pictures, clips, looks, and voice, into another project. Free.
+
+Long-running.
+
+MCP only.
+
+Use when:
+- They want someone they already made in a different project. Projects start with no characters.
+
+Don't use when:
+- The character should stay the same in both. A copy is separate: later changes to one don't reach the other.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| characterId | yes | Saved character id, from list_characters in the project it is in now. |
+| to | yes | Project to copy it into: an id, an exact name, or main. |
+| from | no | Project it is in now: an id, an exact name, or main. Omit for the main workspace. |
 
 ## Navigate
 

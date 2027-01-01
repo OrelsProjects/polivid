@@ -8,6 +8,8 @@ import {
   StudioAccount,
   StudioPlanCard,
 } from "@/components/studio/studio-account";
+import { ProjectWatcher } from "@/components/projects/project-watcher";
+import { StudioProjects } from "@/components/projects/studio-projects";
 import { StudioFrame } from "@/components/studio/studio-frame";
 import { ViewAsBanner } from "@/components/admin/view-as-banner";
 import { hasOpenRouterKey, MODEL } from "@/lib/ai/openrouter";
@@ -23,6 +25,16 @@ import {
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
     <StudioFrame
+      project={
+        <Suspense fallback={<div className="hidden h-[52px] w-14 rounded-2xl border border-border bg-card sm:block" />}>
+          <StudioProjects />
+        </Suspense>
+      }
+      projectMenu={
+        <Suspense fallback={null}>
+          <StudioProjects menu />
+        </Suspense>
+      }
       plan={
         <Suspense fallback={<PlanCardFallback />}>
           <StudioPlanCard />
@@ -46,6 +58,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       <Suspense fallback={null}>
         <ViewAsBanner />
       </Suspense>
+      <ProjectWatcher />
     </StudioFrame>
   );
 }

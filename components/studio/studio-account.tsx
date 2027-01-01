@@ -22,6 +22,7 @@ export async function StudioPlanCard() {
 }
 
 export async function StudioAccount({ footer }: { footer?: ReactNode }) {
+  await connection();
   const [user, real] = await Promise.all([getCurrentUser(), realAuth()]);
   const label = user.name ?? user.email ?? "Signed in";
   return (

@@ -7,7 +7,7 @@ export const editorTools = [
     name: "open_in_editor",
     title: "Open in the editor",
     category: "editor",
-    summary: "Open a ready video or a finished production as an editor project. Does not spend credits.",
+    summary: "Open a ready video or a finished production as an edit timeline. Does not spend credits.",
     whenToUse: [
       "They want to trim, rearrange, or title a video that is already ready.",
       "Pass videoId or productionId, not both. Then call app_open_editor with the returned projectId.",
@@ -27,11 +27,11 @@ export const editorTools = [
     name: "export_edit",
     title: "Export an edit",
     category: "editor",
-    summary: "Render an editor project to a video. Spends credits.",
+    summary: "Render an edit timeline to a video. Spends credits.",
     whenToUse: ["They finished an edit and want the video file."],
-    avoidWhen: ["There is no editor project yet. Call open_in_editor first."],
+    avoidWhen: ["There is no edit yet. Call open_in_editor first."],
     inputSchema: z.object({
-      projectId: idField("Editor project id from open_in_editor."),
+      projectId: idField("Edit timeline id from open_in_editor."),
     }),
     effects: { readOnly: false, spendsCredits: true, destructive: false, longRunning: true },
     approval: "user",

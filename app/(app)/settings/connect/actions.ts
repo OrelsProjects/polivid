@@ -6,7 +6,8 @@ import { createApiKey, disconnectApp, revokeApiKey } from "@/lib/mcp/auth/store"
 
 const signedInUser = async () => {
   const session = await auth();
-  const userId = session?.user?.id;
+  // The account, not the open project: keys and apps reach every project.
+  const userId = session?.accountId;
   if (!userId) throw new Error("Sign in first.");
   return userId;
 };

@@ -5,7 +5,8 @@ import { appOrigin, getStripe, hasStripeKey } from "@/lib/billing/stripe";
 
 export async function POST() {
   const session = await auth();
-  const userId = session?.user?.id;
+  // The account, not the open project: plans and credits belong to it.
+  const userId = session?.accountId;
   if (!userId) return Response.json({ error: "Sign in to manage billing." }, { status: 401 });
   if (!hasStripeKey()) return Response.json({ error: "Billing is not set up on this server." }, { status: 503 });
 

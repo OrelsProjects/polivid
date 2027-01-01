@@ -24,7 +24,7 @@ export default function BillingPage({
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Billing</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Plans refill monthly. Boost credits never expire.
+          Plans refill monthly. Boost credits never expire. All your projects share these credits.
         </p>
       </div>
 

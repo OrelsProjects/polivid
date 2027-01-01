@@ -3,7 +3,7 @@
 PoliVid is an MCP server. Any agent that speaks MCP (Claude Code, Claude Desktop, claude.ai, ChatGPT, Cursor, or your own) can drive every tool in the registry, as the person who connected it.
 
 - Endpoint: `POST /api/mcp`. This is Streamable HTTP, stateless, and returns JSON responses.
-- Tools: every entry in `MCP_TOOL_DEFS` (`lib/tools/registry.ts`). There is no second list. A new tool in `lib/tools/defs` shows up here and in the Coach at the same time.
+- Tools: every entry in `MCP_TOOL_DEFS` (`lib/tools/registry.ts`). There is no second list. A new tool in `lib/tools/defs` shows up wherever its `surfaces` say: here, in the Coach, or both.
 - People connect from **Connect agents** (`/settings/connect`, linked in the account menu).
 
 ## Connecting
@@ -52,13 +52,26 @@ Set `APP_PUBLIC_URL` in production. It names the issuer and the resource. Locall
 
 Each call gets a `ToolContext` with that user, no chat attachments, and the timezone from the optional `X-Timezone` header (UTC otherwise). Remote agents attach media by passing upload keys.
 
+## Projects
+
+An account can keep work apart in projects (see Projects in [ARCHITECTURE.md](../ARCHITECTURE.md)). A token reaches every project of its account.
+
+- Every tool takes an optional `project`: an id or exact name from `list_projects`. Left out, the call runs in the main workspace. The listing adds the field (`lib/mcp/tool-list.ts`) and the adapter takes it off before the tool's own schema is checked, so a tool must not have a field called `project`.
+- A project that doesn't exist, or isn't the account's, stops the call. Nothing falls back to the main workspace.
+- Once the account has a project, every result has `inProject: { id, name }`, and app links go through `/p/<project>/…`.
+- A quote belongs to the project it was made in. `confirm_spend`, `decline_spend`, and the approval page find it with the token alone and run it there.
+- `list_projects`, `create_project`, `rename_project`, `delete_project`, and `copy_character` (category `projects`) act on the account. They name projects in their own fields and run with the account's id.
+- In `edit_*` tools, `projectId` is the id of an edit timeline, not of a project.
+
+Submitting a Twin Video consent statement is the one thing that stays in the app, because a person confirms on camera that the clips are them.
+
 ## Spending credits: quote, then confirm
 
 Tools with `approval: "user"` spend credits or can't be undone. The adapter prices every such call with `priceToolCall` (`lib/tools/lookup-credits.ts`), the same pricing the Coach uses, and then `mcpNeedsQuote` (`lib/mcp/tool-list.ts`) decides:
 
 - **Under 50 credits: it runs on the first call.** The person isn't asked. The line is `MCP_AUTO_APPROVE_UNDER_CREDITS` (`lib/billing/auto-approve.ts`). A paid run adds `autoApproved: { credits, note }` to its result, so the agent can say what it cost.
 - **50 credits or more, or a price that can't be known before it runs: quote, then confirm.** The two calls are described below.
-- **Destructive tools always quote**, even at 0 credits.
+- **Destructive tools always quote**, even at 0 credits. The quote names what will go (`previewCall`, `lib/tools/handlers/manage.ts`).
 - A tool with a lower `approvalCredits` keeps its own line: a storyboard asks at 30, and `production_refilm_shot` asks for any paid refilm.
 
 The MCP listing adds an optional `confirmToken` field to these tools, and each description states its line. The registry schema itself does not change.
@@ -88,7 +101,7 @@ Destructive tools that cost nothing (cancel, restore) go through the same flow a
 | --- | --- |
 | `app/api/mcp/route.ts` | Auth, then one stateless `Server` and transport per request |
 | `lib/mcp/server.ts` | `callMcpTool`: validate, quote or redeem, run the handler, shape the result |
-| `lib/mcp/tool-list.ts` | Tool listing (JSON Schema, annotations, `confirmToken`) and the server `instructions` |
+| `lib/mcp/tool-list.ts` | Tool listing (JSON Schema, annotations, `project`, `confirmToken`) and the server `instructions` |
 | `lib/mcp/confirm.ts`, `lib/mcp/canonical.ts` | Quote and redeem |
 | `lib/mcp/auth/*` | Tokens, PKCE, redirect rules, the key/client/token store, the authorize check |
 | `app/.well-known/*`, `app/api/oauth/*`, `app/oauth/authorize` | OAuth endpoints and the consent page |

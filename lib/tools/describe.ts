@@ -47,7 +47,9 @@ export const renderDescription = (definition: ToolDefinition, standardLine = AUT
 export const renderToolIndex = () => {
   const lines = ["Tools", "Pick the tool whose description matches the request. Read that description before you call it."];
   for (const category of TOOL_CATEGORIES) {
-    const tools = TOOL_DEFS.filter((definition) => live(definition) && definition.category === category);
+    const tools = TOOL_DEFS.filter(
+      (definition) => live(definition) && definition.category === category && definition.surfaces.includes("coach"),
+    );
     if (tools.length === 0) continue;
     lines.push("", TOOL_CATEGORY_LABELS[category]);
     for (const definition of tools) {
@@ -67,6 +69,7 @@ const toolSection = (definition: ToolDefinition) => {
     "",
     effectNotes(definition),
     "",
+    ...(definition.surfaces.includes("coach") ? [] : ["MCP only.", ""]),
     "Use when:",
     ...definition.whenToUse.map((item) => `- ${item}`),
   ];
@@ -100,6 +103,8 @@ export const renderCatalogMarkdown = () => {
     "Generated from `lib/tools`. Do not edit by hand. Run `npm run tools:docs` after changing a tool.",
     "",
     "Each entry is what the Coach is told, plus the inputs and an example. Legacy tools are omitted.",
+    "",
+    "Over MCP every tool outside Projects also takes `project`: the id or exact name of the project to work in. Left out, it is the main workspace.",
     "",
   ];
   for (const category of TOOL_CATEGORIES) {

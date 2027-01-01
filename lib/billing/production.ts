@@ -1,6 +1,7 @@
 import "server-only";
 import { hasOpenRouterKey } from "@/lib/ai/openrouter";
 import { db } from "@/lib/db";
+import { accountIdOf } from "@/lib/projects/account";
 import { estimatePlanCost } from "@/lib/production/cost";
 import { currentEntityData } from "@/lib/production/store";
 import { approveGeneration, cloneProductionPlan, loadStructure } from "@/lib/production/jobs/coordinator";
@@ -67,7 +68,7 @@ export const regenerateGenerationCharged = async (sourceId: string, userId: stri
 
 const latestHoldKey = async (productionId: string, userId: string) => {
   const hold = await db.creditLedger.findFirst({
-    where: { userId, refType: "production", refId: productionId, reason: "production_hold" },
+    where: { userId: await accountIdOf(userId), refType: "production", refId: productionId, reason: "production_hold" },
     orderBy: { createdAt: "desc" },
   });
   return hold?.idempotencyKey.replace(/:(plan|bonus)$/, "") ?? `production_hold:${productionId}`;

@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Connect agents" };
 async function Panels() {
   await connection();
   const user = await getCurrentUser();
-  const [keys, apps] = await Promise.all([listApiKeys(user.id), listConnectedApps(user.id)]);
+  const [keys, apps] = await Promise.all([listApiKeys(user.accountId), listConnectedApps(user.accountId)]);
   const mcpUrl = mcpResourceUrl();
   return (
     <>
@@ -43,7 +43,8 @@ export default function ConnectPage() {
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Connect agents</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Let Claude, ChatGPT, Cursor or your own agent drive PoliVid: every mode, model, edit and production. A spend under{" "}
+          Let Claude, ChatGPT, Cursor or your own agent drive PoliVid: every mode, model, edit and production, in
+          all your projects. A spend under{" "}
           {MCP_AUTO_APPROVE_UNDER_CREDITS} credits runs on its own. At {MCP_AUTO_APPROVE_UNDER_CREDITS} credits or more, the agent
           shows the price first and runs it only after you agree.
         </p>

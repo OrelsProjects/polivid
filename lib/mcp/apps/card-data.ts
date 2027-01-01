@@ -1,3 +1,4 @@
+import { projectPath } from "@/lib/projects/links";
 import type { ToolDefinition } from "@/lib/tools/types";
 import { videoCardToolMeta } from "./video-card";
 
@@ -17,8 +18,14 @@ const record = (value: unknown): Record<string, unknown> | null =>
  * Adds what the card needs to a tool result: the video id, a link to it in PoliVid, and, once it is
  * ready, a short-lived playback link (the card runs without the person's PoliVid session).
  * Quotes and errors pass through unchanged; the card renders them as they are.
+ * `projectId` is set once the account has projects, so the card's link and its polling stay in the right one.
  */
-export const withVideoCard = (output: unknown, origin: string, signPlayback: (videoId: string) => string) => {
+export const withVideoCard = (
+  output: unknown,
+  origin: string,
+  signPlayback: (videoId: string) => string,
+  projectId: string | null = null,
+) => {
   const row = record(output);
   if (!row || typeof row.error === "string" || row.needsConfirmation) return output;
   const videoId = typeof row.jobId === "string" ? row.jobId : typeof row.id === "string" ? row.id : "";
@@ -28,7 +35,8 @@ export const withVideoCard = (output: unknown, origin: string, signPlayback: (vi
     ...row,
     card: {
       videoId,
-      pageUrl: `${origin}/videos/${encodeURIComponent(videoId)}`,
+      pageUrl: `${origin}${projectPath(projectId, `/videos/${encodeURIComponent(videoId)}`)}`,
+      ...(projectId ? { project: projectId } : {}),
       ...(ready ? { playUrl: signPlayback(videoId) } : {}),
     },
   };

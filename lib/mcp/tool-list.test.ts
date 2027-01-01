@@ -3,8 +3,8 @@ import test from "node:test";
 import { MCP_AUTO_APPROVE_UNDER_CREDITS } from "@/lib/billing/auto-approve";
 import { renderDescription } from "@/lib/tools/describe";
 import { MCP_TOOL_DEFS } from "@/lib/tools/registry";
-import { CONFIRM_FIELD, CONFIRM_SPEND_TOOL, DECLINE_SPEND_TOOL } from "./canonical";
-import { listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
+import { CONFIRM_FIELD, CONFIRM_SPEND_TOOL, DECLINE_SPEND_TOOL, PROJECT_FIELD } from "./canonical";
+import { isAccountTool, listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
 
 const tool = (name: string) => {
   const definition = MCP_TOOLS.get(name);
@@ -37,6 +37,24 @@ test("no tool already uses the confirm field name", () => {
   for (const definition of MCP_TOOL_DEFS) {
     const shape = (definition.inputSchema as { shape?: Record<string, unknown> }).shape ?? {};
     assert.equal(CONFIRM_FIELD in shape, false, definition.name);
+  }
+});
+
+test("every tool can be pointed at a project, except the ones that manage projects", () => {
+  for (const definition of MCP_TOOL_DEFS) {
+    const listed = listMcpTools().find((tool) => tool.name === definition.name);
+    const shape = (definition.inputSchema as { shape?: Record<string, unknown> }).shape ?? {};
+    if (isAccountTool(definition)) continue;
+    // A tool's own field of that name would be taken off before the tool saw it.
+    assert.equal(PROJECT_FIELD in shape, false, definition.name);
+    assert.ok(listed?.inputSchema.properties && PROJECT_FIELD in listed.inputSchema.properties, definition.name);
+    assert.equal(listed.inputSchema.required?.includes(PROJECT_FIELD) ?? false, false, definition.name);
+  }
+});
+
+test("everything that deletes for good asks first", () => {
+  for (const name of ["delete_project", "delete_video", "delete_character", "delete_preset", "delete_upload", "delete_edit"]) {
+    assert.equal(mcpNeedsQuote(tool(name), 0), true, name);
   }
 });
 

@@ -84,11 +84,25 @@ Sizes: `9:16` is 1080×1920, `16:9` is 1920×1080, `1:1` is 1080×1080, all at 3
   - `app/login/check-email` is shown after a magic link is sent.
   - Post-login redirects only accept same-site relative paths (`safeCallbackUrl`).
 
+## Projects
+
+A project keeps its own characters, videos, uploads, songs, presets, productions, edits, and Coach chats. Credits, the plan, sign-in, API keys, and connected apps belong to the account and reach every project.
+
+- **A project is a stand-in account:** a `User` row whose `ownerId` is the real one. Every table and upload path is already kept apart by user id, so acting as the project's id separates everything with no extra filter to forget. Its email ends in `@projects.invalid`, so nobody can sign in to it.
+- **`session.user.id` is whose work to read and write.** `auth()` swaps in the open project (`lib/projects/active.ts`), from a cookie checked against `ownerId` on every request. `session.accountId` is who signs in and pays. Use it for Stripe, API keys, connected apps, and anything else about the person. `getCurrentUser()` has both.
+- **Credits** (`lib/billing/credits.ts`) take either id and find the account themselves, so the ledger always names the account.
+- **Listing people?** Filter `ownerId: null`, or projects show up as users.
+- **Links that leave the app** go through `/p/<project>/<path>`, which opens the project and then the page. Use a plain `<a>`, never `next/link`: a prefetch would switch project.
+- **Switching** always loads a new page, so nothing cached carries over. `components/projects/project-watcher.tsx` warns a tab when another one switched.
+- **Deleting** stops open work first so held credits come back, then removes the row, then the files and unused cloned voices.
+- "Project" in the editor's code (`EditProject`, `projectId`) is an older name for an edit timeline.
+
 ## Data model
 
 `prisma/schema.prisma`, on Postgres (AWS RDS; setup in [SETUP.md](SETUP.md)):
 
 - `User`, `Account`, `Session`, `VerificationToken`: the standard Auth.js adapter tables.
+  - `User.ownerId` marks a row as a project of another account (see Projects).
 - `Video`: one row per generation.
   - Scalar columns: `prompt`, `format`, `length`, `status`, `title`, `model`, `demo`, `error`.
   - JSON columns: `facts`, `quotes`, `plan`, `searchSources`. They match the types in `lib/video/schema.ts`, and `createVideo` and `toRecord` in `lib/videos.ts` convert between rows and `VideoRecord`.
@@ -122,6 +136,8 @@ app/
   (app)/dashboard/            home: the three primary video kinds, characters, recent videos
   (app)/create/               three-card chooser, and the form for each tool at /create/[mode]
   (app)/tools/                More tools: every tool outside the primary three
+  (app)/projects/             create, open, rename, and delete projects
+  p/[projectId]/              opens a project, then the page after it
   (app)/videos/               video list and video page (player, sources, script)
   (app)/productions/          staged AI production: plan, generate, review
   (studio)/coach/             Coach chat, full screen, no app sidebar
@@ -143,6 +159,7 @@ lib/
   video/worker.ts             runs a queued video job: progress, filming, saving
   video/demo.ts               fictional sample video
   production/                 staged production schemas, planner, jobs, adapters
+  projects/                   projects: who is acting, lookup, delete, copying a character
   tools/                      Coach and MCP tool registry, handlers, generated catalog source
   coach/                      Coach turn, instructions, and the thin AI SDK adapter
   ai/openrouter.ts, ai/prompts.ts
