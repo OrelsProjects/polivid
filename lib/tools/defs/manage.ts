@@ -82,6 +82,25 @@ export const manageTools = [
     surfaces: ["mcp"],
   }),
   defineTool({
+    name: "save_edit_as_draft",
+    title: "Save an edit as a new draft",
+    category: "editor",
+    summary: "Copy an edit timeline into a new edit, and return the new projectId. The first edit is not changed. Free.",
+    whenToUse: [
+      "They want to keep a cut, or try another version, without changing the edit they have.",
+      "They ask to save an edit as a draft or as a new video. export_edit then renders the draft as its own video.",
+    ],
+    avoidWhen: ["They want a second copy of one clip. Use edit_duplicate."],
+    inputSchema: z.object({
+      projectId: idField("Edit timeline id, from open_in_editor or list_my_edits."),
+      title: z.string().trim().min(1).max(200).optional().describe("Name for the draft. Omit it to use the edit's name with (draft) after it."),
+    }),
+    effects: quiet,
+    approval: "none",
+    runsOn: "server",
+    surfaces: ["mcp"],
+  }),
+  defineTool({
     name: "delete_edit",
     title: "Delete an edit",
     category: "editor",

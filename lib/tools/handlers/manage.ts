@@ -2,7 +2,7 @@ import "server-only";
 import { adoptStarter, listStarters, StarterError } from "@/lib/characters/starters";
 import { deleteCharacter } from "@/lib/characters/store";
 import { db } from "@/lib/db";
-import { deleteProjectForUser, listProjectsForUser } from "@/lib/editor/projects";
+import { deleteProjectForUser, listProjectsForUser, saveDraftForUser } from "@/lib/editor/projects";
 import { isOwnedUploadKey } from "@/lib/storage/upload-key";
 import { ConceptError } from "@/lib/studio/concepts";
 import { conceptsToMake, queueSourceVideos, SourceError, suggestForSource } from "@/lib/studio/source-work";
@@ -44,6 +44,13 @@ export const deleteUploadHandler: ToolHandler = async (input, ctx) => {
 export const listMyEditsHandler: ToolHandler = async (_input, ctx) => ({
   edits: (await listProjectsForUser(ctx.userId)).map(({ id, ...edit }) => ({ projectId: id, ...edit })),
 });
+
+export const saveEditAsDraftHandler: ToolHandler = async (input, ctx) => {
+  const row = asRecord(input);
+  const draft = await saveDraftForUser(ctx.userId, text(row.projectId), { title: text(row.title) });
+  if (!draft) return { error: "That edit was not found." };
+  return { projectId: draft.id, title: draft.title, href: `/editor/${draft.id}` };
+};
 
 export const deleteEditHandler: ToolHandler = async (input, ctx) => {
   const id = text(asRecord(input).projectId);

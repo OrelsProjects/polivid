@@ -8,6 +8,7 @@ import {
   readTimeline,
   type EditChange,
 } from "@/lib/editor/coach-edits";
+import { spokenVideoId } from "@/lib/editor/draft";
 import {
   applyProjectEdit,
   getProjectForUser,
@@ -130,7 +131,7 @@ export const editReadTimelineHandler: ToolHandler = async (input, ctx) => {
   const items = timeline.tracks.flatMap((track) => track.items);
   const videoItemId = items.find((item) => item.kind === "video")?.id ?? null;
   const voiceItemId = items.find((item) => item.kind === "audio" && item.name?.startsWith("Voiceover"))?.id ?? null;
-  const sound = await soundForProject(ctx.userId, project.sourceVideoId);
+  const sound = await soundForProject(ctx.userId, spokenVideoId(project));
   return {
     projectId: project.id,
     title: project.title,
@@ -262,7 +263,7 @@ export const editAddCaptionsHandler: ToolHandler = async (input, ctx) => {
   if (!projectId) return { error: "This chat has no video project yet." };
   const current = await getProjectForUser(ctx.userId, projectId);
   if (!current) return { error: "That project was not found." };
-  const lines = await captionLines(ctx, current.sourceVideoId, timelineDurationInFrames(current.timeline) / FPS);
+  const lines = await captionLines(ctx, spokenVideoId(current), timelineDurationInFrames(current.timeline) / FPS);
   if (lines.length === 0) return { error: "There's no speech to caption. Add titles with edit_add_text." };
   return runEdit(ctx, row, "Added captions.", (timeline) => addCaptionsEdit(timeline, lines));
 };

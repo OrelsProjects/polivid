@@ -2743,6 +2743,28 @@ Don't use when:
 Inputs:
 - None.
 
+### save_edit_as_draft
+
+**Save an edit as a new draft.** Copy an edit timeline into a new edit, and return the new projectId. The first edit is not changed. Free.
+
+No side effects.
+
+MCP only.
+
+Use when:
+- They want to keep a cut, or try another version, without changing the edit they have.
+- They ask to save an edit as a draft or as a new video. export_edit then renders the draft as its own video.
+
+Don't use when:
+- They want a second copy of one clip. Use edit_duplicate.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | yes | Edit timeline id, from open_in_editor or list_my_edits. |
+| title | no | Name for the draft. Omit it to use the edit's name with (draft) after it. |
+
 ### delete_edit
 
 **Delete an edit.** Delete an edit timeline and its history. The video it came from and anything exported from it stay.

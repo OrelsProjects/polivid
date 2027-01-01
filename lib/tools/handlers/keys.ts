@@ -117,6 +117,7 @@ export const HANDLER_KEYS = [
   "delete_preset",
   "delete_upload",
   "list_my_edits",
+  "save_edit_as_draft",
   "delete_edit",
   "list_sources",
   "add_source",

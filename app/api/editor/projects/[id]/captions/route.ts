@@ -1,5 +1,6 @@
 import { auth } from "@/auth";
 import { spokenWordsForVideo } from "@/lib/editor/caption-speech";
+import { spokenVideoId } from "@/lib/editor/draft";
 import { getProjectForUser } from "@/lib/editor/projects";
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,11 +17,12 @@ export async function POST(_request: Request, context: { params: Promise<{ id: s
   if (!ID.test(id)) return Response.json({ error: "Not found." }, { status: 404 });
   const project = await getProjectForUser(userId, id);
   if (!project) return Response.json({ error: "Not found." }, { status: 404 });
-  if (!project.sourceVideoId) {
-    return Response.json({ error: "Captions are made from the video this edit started from, and this edit has none." }, { status: 400 });
+  const videoId = spokenVideoId(project);
+  if (!videoId) {
+    return Response.json({ error: "Captions are made from the video this edit starts with, and this edit has none." }, { status: 400 });
   }
   try {
-    const words = await spokenWordsForVideo(userId, project.sourceVideoId);
+    const words = await spokenWordsForVideo(userId, videoId);
     if (words.length === 0) return Response.json({ error: "No speech was found in this video." }, { status: 422 });
     return Response.json({ words });
   } catch (error) {

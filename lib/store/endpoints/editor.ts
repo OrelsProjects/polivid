@@ -19,6 +19,11 @@ export const editorApi = api.injectEndpoints({
     saveEditProject: build.mutation<EditProjectView, SaveEditProjectBody>({
       query: ({ id, ...body }) => ({ url: `editor/projects/${id}`, method: "PUT", body }),
     }),
+    /** Keeps a cut as a new edit, and resolves to its id. */
+    saveEditDraft: build.mutation<string, { id: string; title: string; timeline: Timeline }>({
+      query: ({ id, title, timeline }) => ({ url: `editor/projects/${id}/draft`, method: "POST", body: { title, timeline } }),
+      transformResponse: (body: { id: string }) => body.id,
+    }),
     revertEditProject: build.mutation<EditProjectView, string>({
       query: (id) => ({ url: `editor/projects/${id}/revert`, method: "POST" }),
     }),
@@ -61,6 +66,7 @@ export const {
   useCreateEditProjectMutation,
   useSaveEditProjectMutation,
   useRevertEditProjectMutation,
+  useSaveEditDraftMutation,
   useExportEditProjectMutation,
   useRememberEditExportMutation,
   usePlanEditShotsMutation,

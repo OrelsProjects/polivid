@@ -23,6 +23,7 @@ import {
   useEditorTitle,
 } from "./editor-provider";
 import { ExportDialog } from "./export-dialog";
+import { SaveDraftButton } from "./save-draft-button";
 
 const SAVE_LABEL = {
   saved: "Saved",
@@ -113,6 +114,7 @@ export function EditorToolbar() {
           </DropdownMenuContent>
         </DropdownMenu>
         <span className="mx-1" />
+        <SaveDraftButton />
         <ExportDialog />
       </div>
     </header>

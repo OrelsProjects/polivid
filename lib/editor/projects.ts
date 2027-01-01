@@ -9,6 +9,7 @@ import { readJobInput } from "@/lib/video/job-status";
 import type { VideoFormat } from "@/lib/video/schema";
 import { getVideoForUser } from "@/lib/videos";
 import { OFF_VOICE_ID, STUDIO_VOICE_ID } from "@/lib/voice/constants";
+import { draftTitle } from "./draft";
 import { nextExportMark } from "./export-mark";
 import { timelineFromVideo } from "./from-video";
 import { emptyTimeline, TimelineSchema, type Timeline } from "./schema";
@@ -172,6 +173,25 @@ export const createProjectFromTimelineForUser = async (
     },
   });
   return toView(row);
+};
+
+/**
+ * Keeps an edit's cut as a new edit of its own. `cut` is the cut on screen, when it may be newer than
+ * the saved one. The draft isn't tied to the original video, so opening that video still opens the edit
+ * it always did, and exporting the draft makes a new video. Null when the edit isn't this person's.
+ */
+export const saveDraftForUser = async (
+  userId: string,
+  id: string,
+  options: { title?: string; cut?: { title: string; timeline: Timeline } } = {},
+) => {
+  const edit = await db.editProject.findFirst({ where: { id, userId }, select: { title: true, timeline: true } });
+  if (!edit) return null;
+  const timeline = options.cut?.timeline ?? parseTimeline(edit.timeline);
+  const named = options.title?.trim();
+  const others = named ? [] : await db.editProject.findMany({ where: { userId }, select: { title: true } });
+  const title = named || draftTitle(options.cut?.title || edit.title, others.map((other) => other.title));
+  return createProjectFromTimelineForUser(userId, { title, format: timeline.format, timeline });
 };
 
 const voiceLayerName = async (userId: string, videoId: string) => {
