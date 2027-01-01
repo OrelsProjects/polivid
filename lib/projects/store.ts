@@ -82,6 +82,15 @@ export const listWorkspaces = async (accountId: string): Promise<Workspace[]> =>
  */
 export const resolveProject = async (accountId: string, idOrName: string) => findWorkspace(await listWorkspaces(accountId), idOrName);
 
+/** Which of the given workspaces a video, or the job making it, belongs to. Null when it's in none of them. */
+export const videoWorkspace = async (all: readonly Workspace[], videoId: string): Promise<Workspace | null> => {
+  if (!videoId) return null;
+  const where = { id: videoId, userId: { in: all.map((item) => item.userId) } };
+  const select = { userId: true } as const;
+  const row = (await db.videoJob.findFirst({ where, select })) ?? (await db.video.findFirst({ where, select }));
+  return all.find((item) => item.userId === row?.userId) ?? null;
+};
+
 /** One of the account's projects by its id. Null for anyone else's. */
 export const ownedProject = async (accountId: string, projectId: string): Promise<Workspace | null> => {
   const row = await db.user.findFirst({ where: { id: projectId, ownerId: accountId }, select: { id: true, name: true } });

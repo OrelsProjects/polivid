@@ -91,6 +91,8 @@ The MCP listing adds an optional `confirmToken` field to these tools, and each d
 
 **Approve and Decline without the agent.** In hosts with MCP Apps, the quote shows on the PoliVid card with **Approve** and **Decline** buttons. They call `confirm_spend` or `decline_spend` straight through the host (`tools/call` with `via: "card"`), so nothing goes through the model. If the host can't make tool calls, the buttons open `/approve/<quoteId>` instead. That page requires the person's PoliVid session and has the same two buttons. `quoteId` is the token's hash, not the token.
 
+**The card's address changes with the card.** Hosts save the card page under its `ui://` address, so the address carries a fingerprint of the page, and a changed card is loaded fresh. Earlier addresses still open the current page. `get_video` called without a `project` finds the video in any of the account's projects, because cards saved before projects existed ask by id alone. A `project` that is named is never second-guessed.
+
 Each quote records its outcome (`approved` with the `jobId`, or `declined`). If the agent confirms a quote the person already settled, it gets that outcome back, plus the live `get_video` status for an approved video. It never gets a second run or a new quote. `decline_spend` is also listed for agents to use when the person says no in the chat.
 
 Destructive tools that cost nothing (cancel, restore) go through the same flow and quote `credits: 0`.

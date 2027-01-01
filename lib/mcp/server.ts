@@ -10,7 +10,7 @@ import {
 import { signAssetToken } from "@/lib/editor/asset-token";
 import { projectPath } from "@/lib/projects/links";
 import { findWorkspace, type Workspace } from "@/lib/projects/rules";
-import { listWorkspaces, mainWorkspace } from "@/lib/projects/store";
+import { listWorkspaces, mainWorkspace, videoWorkspace } from "@/lib/projects/store";
 import { toolHandlers } from "@/lib/tools/handlers";
 import { previewCall } from "@/lib/tools/handlers/manage";
 import { unknownProject } from "@/lib/tools/handlers/projects";
@@ -33,7 +33,7 @@ import {
 import { hashToken } from "./auth/tokens";
 import { isAccountTool, listMcpTools, MCP_TOOLS, mcpApprovalLine, mcpInstructions, mcpNeedsQuote, needsConfirmation } from "./tool-list";
 import { hasVideoCard, withVideoCard } from "./apps/card-data";
-import { MCP_APP_MIME_TYPE, VIDEO_CARD_URI, videoCardHtml, videoCardResourceMeta } from "./apps/video-card";
+import { isVideoCardUri, MCP_APP_MIME_TYPE, VIDEO_CARD_URI, videoCardHtml, videoCardResourceMeta } from "./apps/video-card";
 import { publicOrigin } from "./origin";
 
 /** Playback links in the card last long enough to watch, not long enough to pass around. */
@@ -93,10 +93,16 @@ export const callMcpTool = async (name: string, args: unknown, context: McpReque
   const accountId = context.principal.userId;
   const workspaces = await listWorkspaces(accountId);
   // A named project that isn't there stops the call. It never falls back to another one.
+  // With none named, a confirmed call runs where it was quoted, and get_video looks where the video is:
+  // card pages a host saved before projects existed ask for it by id alone.
   const workspace =
     project !== null
       ? findWorkspace(workspaces, project)
-      : ((confirmToken ? await quoteWorkspace(accountId, hashToken(confirmToken)) : null) ?? mainWorkspace(accountId));
+      : ((confirmToken ? await quoteWorkspace(accountId, hashToken(confirmToken)) : null) ??
+        (definition.name === "get_video" && workspaces.length > 1
+          ? await videoWorkspace(workspaces, String(data.videoId ?? "").trim())
+          : null) ??
+        mainWorkspace(accountId));
   if (!workspace) return errorResult(await unknownProject(accountId, project ?? ""));
   const userId = workspace.userId;
   const run: RunOptions = { ...callOptions(context), workspace, hasProjects: workspaces.length > 1 };
@@ -332,10 +338,10 @@ export const buildMcpServer = (context: McpRequestContext) => {
     ],
   }));
   server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
-    if (request.params.uri !== VIDEO_CARD_URI) throw new Error(`Unknown resource: ${request.params.uri}`);
+    if (!isVideoCardUri(request.params.uri)) throw new Error(`Unknown resource: ${request.params.uri}`);
     return {
       contents: [
-        { uri: VIDEO_CARD_URI, mimeType: MCP_APP_MIME_TYPE, text: videoCardHtml(origin), _meta: videoCardResourceMeta(origin) },
+        { uri: request.params.uri, mimeType: MCP_APP_MIME_TYPE, text: videoCardHtml(origin), _meta: videoCardResourceMeta(origin) },
       ],
     };
   });

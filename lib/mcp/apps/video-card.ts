@@ -8,7 +8,8 @@
  * only the logo and the video file from the PoliVid origin.
  */
 
-export const VIDEO_CARD_URI = "ui://polivid/video-card.html";
+import { createHash } from "node:crypto";
+
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 export const MCP_APPS_PROTOCOL_VERSION = "2026-01-26";
 
@@ -18,12 +19,6 @@ export const videoCardResourceMeta = (origin: string) => ({
     csp: { resourceDomains: [origin], connectDomains: [] as string[] },
     prefersBorder: false,
   },
-});
-
-/** Tool metadata pointing the host at the card. The flat key is the older form some hosts still read. */
-export const videoCardToolMeta = () => ({
-  ui: { resourceUri: VIDEO_CARD_URI },
-  "ui/resourceUri": VIDEO_CARD_URI,
 });
 
 const CSS = `
@@ -344,3 +339,18 @@ export const videoCardHtml = (origin: string) => `<!doctype html>
 <script>${SCRIPT}</script>
 </body>
 </html>`;
+
+/**
+ * The card's address. Hosts save the page under it, so it carries a fingerprint of the page: a changed
+ * card gets a new address and the host loads it, instead of running a copy from before the change.
+ */
+export const VIDEO_CARD_URI = `ui://polivid/video-card-${createHash("sha256").update(videoCardHtml("")).digest("hex").slice(0, 12)}.html`;
+
+/** Any version's address. Chats that still hold an earlier one get the current page. */
+export const isVideoCardUri = (uri: string) => /^ui:\/\/polivid\/video-card(-[0-9a-f]+)?\.html$/.test(uri);
+
+/** Tool metadata pointing the host at the card. The flat key is the older form some hosts still read. */
+export const videoCardToolMeta = () => ({
+  ui: { resourceUri: VIDEO_CARD_URI },
+  "ui/resourceUri": VIDEO_CARD_URI,
+});
