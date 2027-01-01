@@ -1,8 +1,10 @@
+import { Clapperboard } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActiveJobCards } from "@/components/active-job-cards";
 import { EmptyState } from "@/components/empty-state";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VideoCard } from "@/components/video-card";
 import { parseVideoFilter, VideoFilters, videoFilterHref, type VideoFilter } from "@/components/video-filters";
@@ -20,9 +22,15 @@ const EMPTY_FILTER: Record<Exclude<VideoFilter, "all">, string> = {
 export default function VideosPage({ searchParams }: PageProps<"/videos">) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">My videos</h1>
-        <p className="mt-1 text-sm text-muted-foreground">In progress and finished. Export is next.</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">My videos</h1>
+          <p className="mt-1 text-sm text-muted-foreground">In progress and finished. Export is next.</p>
+        </div>
+        <Link href="/editor" className={buttonVariants({ variant: "outline" })}>
+          <Clapperboard aria-hidden />
+          Drafts
+        </Link>
       </div>
       <Suspense fallback={<LibrarySkeleton />}>
         <FilteredLibrary searchParams={searchParams} />

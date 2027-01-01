@@ -7,15 +7,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listMyProjects } from "@/lib/editor/projects";
 import { formatDate } from "@/lib/video/format";
 
-export const metadata: Metadata = { title: "Editor" };
+export const metadata: Metadata = { title: "Drafts" };
 
 export default function EditorIndexPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-8 sm:px-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Editor</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Timeline edits. The original video stays untouched.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Drafts</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Your edits and drafts. Export one to make it a video.</p>
         </div>
         <NewProjectButton />
       </div>
