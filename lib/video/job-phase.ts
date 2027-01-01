@@ -1,3 +1,4 @@
+import type { ClipStage } from "./clip-progress";
 import type { JobStatus, JobStep } from "./job-status";
 import { isSeedanceFaceMessage } from "./seedance-guard";
 
@@ -32,6 +33,9 @@ export interface PhaseInput {
   clipStartedAt: string | null;
   /** Median seconds this model took for recent clips, or null with too little history. */
   typicalClipSec: number | null;
+  /** The model's own percent for the open clip, and where it is, when the model says. */
+  clipPercent?: number | null;
+  clipStage?: ClipStage | null;
   /** Whose voice a swap gets after the picture is made, when it will. */
   voiceName?: string | null;
 }
@@ -76,18 +80,33 @@ const generatingHeadline = (job: PhaseInput) => {
   return `${model} is generating the video`;
 };
 
-const generatingDetail = (job: PhaseInput, now: number | null) => {
+/** What the model itself says about the open clip, or null when it says nothing. */
+const reportedDetail = (job: Pick<PhaseInput, "clipPercent" | "clipStage">) => {
+  if (job.clipStage === "finalizing") return "Generated. Saving the clip.";
+  if (job.clipPercent) return `The clip is ${job.clipPercent}% generated.`;
+  if (job.clipStage === "submitting" || job.clipStage === "queued_at_provider") return "Waiting in the model's queue.";
+  return null;
+};
+
+/** How long the open clip has been out, what the model says about it, and how long it usually takes. */
+export const generatingDetail = (
+  job: Pick<PhaseInput, "clipStartedAt" | "typicalClipSec" | "clipPercent" | "clipStage">,
+  now: number | null,
+) => {
   const sentAt = job.clipStartedAt ? new Date(job.clipStartedAt).getTime() : NaN;
   const waited = now !== null && !Number.isNaN(sentAt) ? Math.max(0, (now - sentAt) / 1000) : null;
   const parts: string[] = [];
   if (waited !== null) parts.push(`Sent ${shortDuration(waited)} ago.`);
+  const reported = reportedDetail(job);
+  if (reported) parts.push(reported);
+  if (job.clipStage === "finalizing") return parts.join(" ");
   if (job.typicalClipSec) {
     parts.push(
       waited !== null && waited > job.typicalClipSec * 2
         ? `Taking longer than usual (${roughDuration(job.typicalClipSec)}).`
         : `Usually ${roughDuration(job.typicalClipSec)}.`,
     );
-  } else {
+  } else if (!job.clipPercent) {
     parts.push(FALLBACK_WAIT);
   }
   return parts.join(" ");

@@ -276,6 +276,10 @@ model ProviderJob {
   contentUrl    String?
   storedUrl     String?
   lastPolledAt  DateTime?
+  /// The model's own percent for this clip, from providers that report one.
+  progressPct   Int?
+  /// OpenRouter's step for this clip: submitting | queued_at_provider | generating | finalizing.
+  stage         String?
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

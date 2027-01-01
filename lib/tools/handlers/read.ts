@@ -100,6 +100,8 @@ export const getVideoHandler: ToolHandler = async (input, ctx) => {
       step: job.currentStep,
       stepLabel: job.currentStep ? stepLabel(job.currentStep, job.mode) : null,
       progressPct: ready ? 100 : job.progressPct,
+      // The model's own number for the clip being filmed. progressPct is estimated without it.
+      clipPercent: job.clipPercent,
       clipIndex: job.clipIndex,
       clipTotal: job.clipTotal,
       clipsDone: job.clipsDone,

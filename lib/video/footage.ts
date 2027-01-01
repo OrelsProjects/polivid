@@ -22,11 +22,16 @@ import {
   sleep,
   stopIfCanceled,
 } from "./provider-http";
+import { readClipReport, type ClipReport } from "./clip-progress";
 import type { VideoFormat } from "./schema";
 
 export { FootageStopped } from "./provider-http";
 
 const API = "https://openrouter.ai/api/v1";
+
+/** OpenRouter asks for 10 to 30 seconds between polls. A cancel is still noticed within 2.5. */
+const OPENROUTER_POLL_CHECKS = 4;
+const OPENROUTER_CHECK_MS = 2500;
 
 export const footageKey = (id: string) => `${assertVideoId(id)}.mp4`;
 
@@ -158,11 +163,13 @@ const MODEL_NAMES = new Intl.ListFormat("en", { type: "disjunction" }).format(
  * so the id can be saved even if this process stops.
  * `shouldContinue` is checked between polls so a canceled job can stop waiting.
  * A database error inside that check does not cancel the wait.
+ * `onReport` gets the step and percent the provider sends while it films, when it sends any.
  */
 export const renderFootage = async (
   input: FootageRequest,
   shouldContinue: () => Promise<boolean> = async () => true,
   onSubmitted?: (providerJobId: string, provider: VideoProvider) => Promise<void>,
+  onReport?: OnClipReport,
 ): Promise<FootageClip> => {
   const model = generationModelBySlug(input.model);
   if (!model) {
@@ -231,7 +238,7 @@ export const renderFootage = async (
       console.error("Could not save the video job id", error);
     }
   }
-  const bytes = await finishFootage(providerJobId, model.provider, shouldContinue);
+  const bytes = await finishFootage(providerJobId, model.provider, shouldContinue, onReport);
   // A talking head runs as long as its voice track, which the caller measures.
   return { durationSec: model.talkingHead ? input.length : duration, bytes };
 };
@@ -248,15 +255,18 @@ const talkingHeadRequest = (slug: string, resolution: string, input: FootageRequ
   });
 };
 
-/** Keeps polling a video that was already submitted to `provider`. */
+export type OnClipReport = (providerJobId: string, report: ClipReport) => Promise<void>;
+
+/** Keeps polling a video that was already submitted to `provider`. Only OpenRouter reports progress. */
 export const finishFootage = async (
   providerJobId: string,
   provider: VideoProvider,
   shouldContinue: () => Promise<boolean> = async () => true,
+  onReport?: OnClipReport,
 ) => {
   if (provider === "google") return finishGeminiVideo(providerJobId, shouldContinue);
   if (provider === "kling") return finishKlingVideo(providerJobId, shouldContinue);
-  await waitForJob(providerJobId, shouldContinue);
+  await waitForJob(providerJobId, shouldContinue, onReport);
   return downloadJob(providerJobId);
 };
 
@@ -297,8 +307,16 @@ const submitJob = async (body: Record<string, unknown>) => {
   }
 };
 
-const waitForJob = async (jobId: string, shouldContinue: () => Promise<boolean>) => {
+const waitForNextPoll = async (shouldContinue: () => Promise<boolean>) => {
+  for (let check = 0; check < OPENROUTER_POLL_CHECKS; check += 1) {
+    await stopIfCanceled(shouldContinue);
+    await sleep(OPENROUTER_CHECK_MS);
+  }
+};
+
+const waitForJob = async (jobId: string, shouldContinue: () => Promise<boolean>, onReport?: OnClipReport) => {
   let misses = 0;
+  let reported = "";
   while (true) {
     await stopIfCanceled(shouldContinue);
     try {
@@ -306,18 +324,25 @@ const waitForJob = async (jobId: string, shouldContinue: () => Promise<boolean>)
         headers: { Authorization: `Bearer ${apiKey()}` },
       });
       if (!response.ok) throw new Error(await errorMessage(response));
-      const job = (await response.json()) as { status?: string; error?: unknown };
+      const job = (await response.json()) as { status?: string; error?: unknown; status_detail?: unknown; progress?: unknown };
       if (job.status === "completed") return;
       if (job.status === "failed" || job.status === "cancelled" || job.status === "expired") {
         throw new ModelDeclined(messageFrom(job.error) || `Video generation ${job.status}.`);
       }
       misses = 0;
+      const report = readClipReport(job);
+      const next = JSON.stringify(report);
+      if (onReport && next !== reported && next !== "{}") {
+        reported = next;
+        // Progress is only for show, so failing to save it never touches the clip.
+        await onReport(jobId, report).catch((error) => console.error("Could not save the clip's progress", error));
+      }
     } catch (error) {
       if (error instanceof ModelDeclined || error instanceof FootageStopped) throw error;
       misses += 1;
       logMiss(misses, "The video model has not replied. Still waiting.", error);
     }
-    await sleep();
+    await waitForNextPoll(shouldContinue);
   }
 };
 

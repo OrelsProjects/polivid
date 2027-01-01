@@ -117,3 +117,13 @@ test("a Seedance face refusal says so instead of blaming three failures", () => 
   assert.match(phase.detail ?? "", /Kling 4\.0/);
   assert.equal(jobPhase({ ...base, status: "paused", needsModel: true, error: "Timeout" }, NOW).headline, "The model failed three times");
 });
+
+test("what the model says about the clip is shown between how long it has been and how long it takes", () => {
+  const sent = new Date(NOW - 60_000).toISOString();
+  const detail = (fields: Partial<PhaseInput>) => jobPhase({ ...base, clipStartedAt: sent, typicalClipSec: 360, ...fields }, NOW).detail;
+  assert.equal(detail({ clipStage: "queued_at_provider" }), "Sent 1m ago. Waiting in the model's queue. Usually about 6 min.");
+  assert.equal(detail({ clipStage: "generating", clipPercent: 42 }), "Sent 1m ago. The clip is 42% generated. Usually about 6 min.");
+  assert.equal(detail({ clipPercent: 42, typicalClipSec: null }), "Sent 1m ago. The clip is 42% generated.");
+  assert.equal(detail({ clipStage: "generating" }), "Sent 1m ago. Usually about 6 min.");
+  assert.equal(detail({ clipStage: "finalizing", clipPercent: 99 }), "Sent 1m ago. Generated. Saving the clip.");
+});

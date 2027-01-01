@@ -22,6 +22,7 @@ import {
   type JobStep,
   type VideoJobView, readVoiceResult } from "./job-status";
 import { generationModelById, generationModelLabel } from "./models";
+import { filmingProgress, isClipStage, isOpenClip, type ProgressClip } from "./clip-progress";
 import { typicalSeconds } from "./job-phase";
 import { isModelChoice } from "./model-choice";
 import { presetById } from "./presets";
@@ -544,7 +545,7 @@ const viewsFor = async (userId: string, jobs: JobRow[], readyByJob?: Map<string,
   const providerJobs = jobs.length
     ? await db.providerJob.findMany({
         where: { jobId: { in: jobs.map((job) => job.id) } },
-        select: { jobId: true, sceneIdx: true, status: true, startedAt: true },
+        select: { jobId: true, sceneIdx: true, status: true, startedAt: true, progressPct: true, stage: true },
       })
     : [];
   const clipsByJob = new Map<string, JobClip[]>();
@@ -561,7 +562,7 @@ const viewsFor = async (userId: string, jobs: JobRow[], readyByJob?: Map<string,
   );
 };
 
-type JobClip = { sceneIdx: number; status: string; startedAt: Date | null };
+type JobClip = ProgressClip;
 
 const TYPICAL_SAMPLE = 25;
 /** The library polls every few seconds; the typical time barely moves, so keep it a while. */
@@ -605,7 +606,7 @@ const typicalClipSeconds = async (models: readonly string[]) => {
 
 /** When the newest open clip was sent to the model. */
 const openClipStartedAt = (clips: readonly JobClip[]) => {
-  const open = clips.filter((clip) => (clip.status === "pending" || clip.status === "in_progress") && clip.startedAt);
+  const open = clips.filter((clip) => isOpenClip(clip) && clip.startedAt);
   if (open.length === 0) return null;
   return new Date(Math.max(...open.map((clip) => clip.startedAt!.getTime()))).toISOString();
 };
@@ -674,11 +675,15 @@ const toView = (
   const currentStep = isJobStep(job.currentStep) ? job.currentStep : null;
   const clipTotal = clipCountForJob(input);
   const clipsDone = completedClipCount(clips);
+  const filming = job.status === "running" && currentStep === "videos";
+  const typicalClipSec = typical.get(input.model) ?? null;
+  const openClips = filming ? clips.filter(isOpenClip) : [];
+  const onlyClip = openClips.length === 1 ? openClips[0]! : null;
   return {
     id: job.id,
     status: job.status,
     currentStep,
-    progressPct: job.progressPct,
+    progressPct: filming ? filmingProgress(job.progressPct, clips, clipTotal, typicalClipSec, Date.now()) : job.progressPct,
     outputUrl: job.outputUrl,
     error: job.error,
     createdAt: job.createdAt.toISOString(),
@@ -698,12 +703,14 @@ const toView = (
     characterName,
     showText: input.showText,
     referenceCount: input.referenceKeys.length,
-    clipIndex: job.status === "running" && currentStep === "videos" ? filmingClipIndex(clips, clipTotal) : null,
+    clipIndex: filming ? filmingClipIndex(clips, clipTotal) : null,
     clipTotal,
     clipsDone,
     modelName: input.model ? generationModelLabel(input.model) : "",
-    clipStartedAt: job.status === "running" && currentStep === "videos" ? openClipStartedAt(clips) : null,
-    typicalClipSec: typical.get(input.model) ?? null,
+    clipStartedAt: filming ? openClipStartedAt(clips) : null,
+    typicalClipSec,
+    clipPercent: onlyClip?.progressPct ?? null,
+    clipStage: isClipStage(onlyClip?.stage) ? onlyClip.stage : null,
     voiceName,
     voiceResult: readVoiceResult(job.artifacts),
     stopping: job.stopAfterClip,

@@ -18,7 +18,7 @@ import { singAs } from "@/lib/music/sing-as";
 import { narrationAudio, resolveCharacterVoice, speakFittedBeats, speakSkitVoice } from "@/lib/voice/speak";
 import { clipFinishData, clipStartData } from "./clip-timing";
 import { DEMO_FACTS, DEMO_PLAN, DEMO_QUOTES } from "./demo";
-import { finishFootage, footageErrorMessage, FootageStopped, renderFootage, saveFootage, storeVoiced, type FootageRequest } from "./footage";
+import { finishFootage, footageErrorMessage, FootageStopped, renderFootage, saveFootage, storeVoiced, type FootageRequest, type OnClipReport } from "./footage";
 import { progressFor, readJobInput, type VoiceResult } from "./job-status";
 import { markVideoJobProgress, transitionVideoJob } from "./jobs";
 import { deleteVideoMedia, putVideoMedia, readVideoMedia, signedVideoMediaUrl } from "./media-store";
@@ -883,8 +883,11 @@ const finishKnownFootage = async (userId: string, jobId: string, providerJobId: 
       await filmWithModel(userId, jobId, toJobInput(input));
       return;
     }
-    const bytes = await finishFootage(providerJobId, isVideoProvider(provider) ? provider : model.provider, () =>
-      isStillRunning(userId, jobId),
+    const bytes = await finishFootage(
+      providerJobId,
+      isVideoProvider(provider) ? provider : model.provider,
+      () => isStillRunning(userId, jobId),
+      rememberClipReport,
     );
     await finishProviderClip(providerJobId, "completed", input.model);
     const jobInput = toJobInput(input);
@@ -977,6 +980,11 @@ const rememberProviderJob = async (
   await db.providerJob.create({
     data: { providerJobId, provider, jobId, sceneIdx, ...clipStartData(model, new Date()) },
   });
+};
+
+/** Keeps the step and percent the model last sent, for the progress bar. */
+const rememberClipReport: OnClipReport = async (providerJobId, report) => {
+  await db.providerJob.updateMany({ where: { providerJobId, finishedAt: null }, data: { ...report, lastPolledAt: new Date() } });
 };
 
 const finishProviderClip = async (providerJobId: string, status: "completed" | "failed", model?: string) => {
@@ -1600,12 +1608,16 @@ const filmClipWithRetries = async (
           resume.providerJobId,
           isVideoProvider(resume.provider) ? resume.provider : (model?.provider ?? "openrouter"),
           shouldContinue,
+          rememberClipReport,
         );
         await finishProviderClip(resume.providerJobId, "completed", request.model);
         return { durationSec: clipDuration(request.length, model?.durations ?? [request.length]), bytes };
       }
-      const clip = await renderFootage(request, shouldContinue, (providerJobId, provider) =>
-        rememberProviderJob(jobId, providerJobId, provider, sceneIdx, request.model),
+      const clip = await renderFootage(
+        request,
+        shouldContinue,
+        (providerJobId, provider) => rememberProviderJob(jobId, providerJobId, provider, sceneIdx, request.model),
+        rememberClipReport,
       );
       await finishSceneClip(jobId, sceneIdx, "completed", request.model);
       return clip;

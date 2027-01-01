@@ -2,7 +2,7 @@ import "server-only";
 
 const POLL_MS = 3000;
 
-export const sleep = () => new Promise((resolve) => setTimeout(resolve, POLL_MS));
+export const sleep = (ms = POLL_MS) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export class FootageStopped extends Error {
   constructor() {

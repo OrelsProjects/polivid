@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { apiErrorMessage, apiErrorStatus, loginPath } from "@/lib/store/api-errors";
 import { useCancelVideoMutation, useGetVideoJobQuery, videosApi } from "@/lib/store/endpoints/videos";
 import { useAppSelector } from "@/lib/store/hooks";
+import { generatingDetail } from "@/lib/video/job-phase";
 import { isJobStep, type VideoJobView } from "@/lib/video/job-status";
 import type { GenerationModelId } from "@/lib/video/models";
 import { STEP_LABEL } from "@/lib/video/job-stages";
@@ -220,8 +221,8 @@ export function VideoJobProgress({
                   : job.stopping
                     ? `Finishing clip ${job.clipIndex ?? job.clipsDone + 1} of ${job.clipTotal}, then stopping.`
                     : job.clipIndex && job.clipTotal > 1
-                      ? `Filming clip ${job.clipIndex} of ${job.clipTotal}. This often takes 20–30 minutes, and sometimes longer.`
-                      : "Waiting on the video model. This often takes 20–30 minutes, and sometimes longer."}
+                      ? `Filming clip ${job.clipIndex} of ${job.clipTotal}. ${generatingDetail(job, now)}`
+                      : `Waiting on the video model. ${generatingDetail(job, now)}`}
               </p>
             ) : null}
             <JobHoldControls job={job} />

@@ -4,6 +4,7 @@
  * paused → running resumes the clips that were not filmed.
  */
 
+import type { ClipStage } from "./clip-progress";
 import { readCaptioning, type CaptioningSettings } from "./captions";
 import { readLayoutSettings, type LayoutJobSettings } from "./layout/styles";
 import type { ClipPreviewSlot } from "./clip-preview";
@@ -121,6 +122,10 @@ export interface VideoJobView {
   clipStartedAt: string | null;
   /** Median seconds this model took for its recent clips. Null with too little history. */
   typicalClipSec: number | null;
+  /** The model's own percent for the one clip being filmed. Null when it sends none, or several are open. */
+  clipPercent: number | null;
+  /** Where OpenRouter says that clip is. Null when it doesn't say, or several are open. */
+  clipStage: ClipStage | null;
   /** Whose voice a swap will be re-voiced in, when it will be. Null otherwise. */
   voiceName: string | null;
   /** What happened when the swap was re-voiced, once it ran. */
