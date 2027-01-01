@@ -481,9 +481,10 @@ export const queueVideoFromInput = async (userId: string, raw: unknown) => {
   if (!ownedPicture(startFrameKey) || !ownedPicture(characterStillKey)) {
     throw new CreateVideoError("That picture is not in your uploads.", 400);
   }
-  // Seedance takes a face only from a fresh, unmodified Seedream still made without references. The pictures the person
-  // picked are checked now, before anything is charged. A skit draws its own Seedream still from
-  // the character's pictures, so those are left to it.
+  // Seedance takes a lifelike face only from a fresh, unmodified Seedream still made without references.
+  // Drawings and pictures with no face are fine from anywhere. The pictures the person picked are
+  // checked now, before anything is charged. A skit draws its own Seedream still from the character's
+  // pictures, so those are left to it.
   if (isSeedanceModel(videoModel?.slug)) {
     const picked = [
       ...(resolved?.mode.id === "image" && mediaKey && isImageKey(mediaKey) ? [{ key: mediaKey }] : []),

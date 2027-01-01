@@ -380,7 +380,7 @@ Spends credits. Long-running. Needs approval at 200 credits or more.
 Use when:
 - They want a still animated into a short clip. The picture becomes the first frame.
 - mediaKey is that still. A character can narrate. Pass characterId when they attached one.
-- Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Any other picture with a face is refused before filming, with a fix to call when there is one.
+- Seedance films a lifelike face only from a still made with model seedream-5-5 from the prompt alone, with no referenceKeys, passed unmodified. It refuses a face drawn from a reference picture, so to keep someone's face, film on another model. Any other picture with a lifelike face is refused before filming, with a fix to call when there is one. Drawings, cartoons and pictures with no face can come from any model or an upload.
 
 Don't use when:
 - They want a new picture first. Use generate_image, then pass its key here.

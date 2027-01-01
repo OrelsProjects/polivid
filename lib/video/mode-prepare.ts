@@ -398,8 +398,9 @@ const skitStartFrame = async (userId: string, key: string, seedance: boolean, fo
   (await readOwnedMedia(userId, seedance ? await seedanceReadyKey(userId, key, format) : key)).dataUrl;
 
 /**
- * On Seedance, the picture a clip starts on and the character's pictures must be fresh, unmodified
- * Seedream stills. The request was checked when it was made; this checks the bytes that go out.
+ * On Seedance, a lifelike face in the picture a clip starts on or in the character's pictures must
+ * come from a fresh, unmodified Seedream still. The request was checked when it was made; this checks
+ * the bytes that go out.
  */
 const assertSeedancePictures = async (userId: string, input: Parameters<typeof prepareModeJob>[1], mode: VideoMode | null) => {
   if (!isSeedanceModel(input.model)) return;
@@ -409,7 +410,7 @@ const assertSeedancePictures = async (userId: string, input: Parameters<typeof p
     ...(input.referenceKeys ?? []).slice(0, characterCount),
   ];
   for (const key of new Set(keys)) {
-    await assertSeedanceBytes(userId, key, (await readOwnedMedia(userId, key)).bytes, input.format);
+    await assertSeedanceBytes(userId, key, await readOwnedMedia(userId, key), input.format);
   }
 };
 

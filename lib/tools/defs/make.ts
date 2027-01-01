@@ -430,7 +430,7 @@ export const makeTools = [
     whenToUse: [
       "They want a still animated into a short clip. The picture becomes the first frame.",
       "mediaKey is that still. A character can narrate. Pass characterId when they attached one.",
-      `${SEEDANCE_STILL_HINT} Any other picture with a face is refused before filming, with a fix to call when there is one.`,
+      `${SEEDANCE_STILL_HINT} Any other picture with a lifelike face is refused before filming, with a fix to call when there is one. Drawings, cartoons and pictures with no face can come from any model or an upload.`,
     ],
     avoidWhen: ["They want a new picture first. Use generate_image, then pass its key here."],
     inputSchema: z.object({
