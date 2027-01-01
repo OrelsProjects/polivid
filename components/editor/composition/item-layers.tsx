@@ -15,6 +15,8 @@ import { SceneFrame } from "@/components/video/composition";
 import { GraphicFrame } from "@/components/video/graphic";
 import { SketchFrame } from "@/components/video/sketch";
 import { CaptionText } from "./caption-text";
+import { MediaBox } from "./media-box";
+import { vignetteStyle } from "@/lib/editor/effects";
 import { coverFrame } from "@/lib/editor/framing";
 import { focusPosition, regionBoxStyle, textBoxStyle } from "@/lib/editor/layout-box";
 import type {
@@ -69,25 +71,31 @@ export function VideoLayer({
     trimBefore: item.trimStart,
     volume: muted ? 0 : item.volume,
     muted,
-    style: {
-      width: "100%",
-      height: "100%",
-      objectFit: item.transform.fit,
-      // Set only when the clip has them, so older clips draw exactly as before.
-      ...(item.focus ? { objectPosition: focusPosition(item.focus), transformOrigin: focusPosition(item.focus) } : {}),
-      ...(item.motion
-        ? { transform: imageMotionTransform(item.motion, frame / Math.max(1, item.durationInFrames - 1)) }
-        : {}),
-    },
     onError: () => setFailed(true),
   };
+  const style = {
+    width: "100%",
+    height: "100%",
+    objectFit: item.transform.fit,
+    // Set only when the clip has them, so older clips draw exactly as before.
+    ...(item.focus ? { objectPosition: focusPosition(item.focus), transformOrigin: focusPosition(item.focus) } : {}),
+    ...(item.motion
+      ? { transform: imageMotionTransform(item.motion, frame / Math.max(1, item.durationInFrames - 1)) }
+      : {}),
+  };
+  const vignette = vignetteStyle(item.effects, item.opacity);
   // In a region, the clip covers its box instead of the frame. The transform is relative to that box.
   const layer = { ...transformStyle(coverFrame(item.transform), item.opacity), ...(item.focus ? { transformOrigin: focusPosition(item.focus) } : {}) };
   return (
     <InRegion box={regionBoxStyle(item, { width, height })}>
       <AbsoluteFill style={layer}>
-        {getRemotionEnvironment().isPlayer ? <Html5Video {...media} /> : <OffthreadVideo {...media} />}
+        <MediaBox item={item} asset={asset} frame={{ width, height }} localFrame={frame} style={style}>
+          {(placed) =>
+            getRemotionEnvironment().isPlayer ? <Html5Video {...media} style={placed} /> : <OffthreadVideo {...media} style={placed} />
+          }
+        </MediaBox>
       </AbsoluteFill>
+      {vignette ? <div style={vignette} /> : null}
     </InRegion>
   );
 }
@@ -114,22 +122,28 @@ export const imageMotionTransform = (motion: ImageMotion | undefined, progress: 
   return `${shift} scale(${1 + amount})`;
 };
 
-export function ImageLayer({ item, src, name }: { item: ImageItem; src: string | null; name?: string }) {
+export function ImageLayer({ item, asset, src }: { item: ImageItem; asset: Asset | null; src: string | null }) {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   if (!src) {
     return (
       <AbsoluteFill style={{ background: "#222", color: "#fff", alignItems: "center", justifyContent: "center" }}>
-        {name ?? "Missing picture"}
+        {asset?.name ?? "Missing picture"}
       </AbsoluteFill>
     );
   }
   const focus = focusPosition(item.focus);
+  // On a picture smaller than the frame the corners are the picture's own, not the frame's.
+  const inset = item.transform.scale < 1;
+  const vignette = vignetteStyle(item.effects, inset ? 1 : item.opacity);
   return (
     <InRegion box={regionBoxStyle(item, { width, height })}>
       <AbsoluteFill style={{ ...transformStyle(item.transform, item.opacity), overflow: "hidden", ...(focus ? { transformOrigin: focus } : {}) }}>
-        <Img
-          src={src}
+        <MediaBox
+          item={item}
+          asset={asset}
+          frame={{ width, height }}
+          localFrame={frame}
           style={{
             width: "100%",
             height: "100%",
@@ -137,8 +151,12 @@ export function ImageLayer({ item, src, name }: { item: ImageItem; src: string |
             ...(focus ? { objectPosition: focus, transformOrigin: focus } : {}),
             transform: imageMotionTransform(item.motion, frame / Math.max(1, item.durationInFrames - 1)),
           }}
-        />
+        >
+          {(placed) => <Img src={src} style={placed} />}
+        </MediaBox>
+        {vignette && inset ? <div style={vignette} /> : null}
       </AbsoluteFill>
+      {vignette && !inset ? <div style={vignette} /> : null}
     </InRegion>
   );
 }

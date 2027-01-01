@@ -40,7 +40,7 @@ export function TimelineComposition({ timeline, assetUrls, transparent = false }
                 durationInFrames={item.durationInFrames}
               >
                 {item.kind === "video" && <VideoLayer item={item} asset={asset} src={src} muted={track.muted} />}
-                {item.kind === "image" && <ImageLayer item={item} src={src} name={asset?.name} />}
+                {item.kind === "image" && <ImageLayer item={item} asset={asset} src={src} />}
                 {item.kind === "scene" && <SceneLayer item={item} />}
                 {item.kind === "text" && <TextLayer item={item} />}
                 {item.kind === "audio" && <AudioLayer item={item} src={src} muted={track.muted} />}

@@ -2029,7 +2029,7 @@ Inputs:
 | Field | Required | Description |
 | --- | --- | --- |
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
-| detail | no | True adds every clip property (transform, opacity, text style, transitions, fades, trim) and the media list. |
+| detail | no | True adds every clip property (crop, effects, camera move, transform, opacity, text style, transitions, fades, trim) and the media list. |
 
 ### edit_add_text
 
@@ -2498,21 +2498,82 @@ Inputs:
 
 ### edit_set_image_motion
 
-**Camera move on a picture.** Give a still picture a slow zoom or pan, or stop it. Free.
+**Camera move on a clip.** Give a picture or video clip a slow zoom or pan, or stop it. Free.
 
 No side effects.
 
 Use when:
-- A picture clip should feel alive: Ken Burns zoom in, pan left, and so on.
+- A clip should feel alive: Ken Burns zoom in, pan left, and so on.
 
 Inputs:
 
 | Field | Required | Description |
 | --- | --- | --- |
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
-| itemId | yes | Picture clip id from edit_read_timeline. |
+| itemId | yes | Picture or video clip id from edit_read_timeline. |
 | motion | yes | The move, or none. |
 | amount | no | How far it travels, as a share of the frame. Defaults to 0.12. |
+
+### edit_crop
+
+**Crop a clip.** Keep only part of a video or picture clip's image, by shape or by an exact box, or undo the crop. The part that's kept fills the frame. Free.
+
+No side effects.
+
+Use when:
+- They want the edges, a watermark, or a person cut out of the shot, or one part of it shown larger.
+- ratio keeps the largest middle part of that shape. x, y, width and height pick an exact part, in percent of the original image.
+- fit contain shows the whole crop, with empty space around it, instead of filling the frame.
+
+Don't use when:
+- They want it shorter. Use edit_trim.
+- They want the finished video in another shape. Use edit_set_project.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemId | yes | Video or picture clip id from edit_read_timeline. |
+| ratio | no | Shape to keep, from the middle. Leave out to pass a box. |
+| x | no | Left edge of the part to keep, percent of the image's width. |
+| y | no | Top edge of the part to keep, percent of the image's height. |
+| width | no | Width to keep, percent of the image's width. |
+| height | no | Height to keep, percent of the image's height. |
+| fit | no | cover fills the frame with the crop, contain shows all of it. |
+| reset | no | Show the whole image again. |
+
+### edit_set_effects
+
+**Effects on clips.** Give video and picture clips a colour look, adjust their colours, blur, darken the corners, mirror them, or make them shake, pulse, flicker or glitch. Free.
+
+No side effects.
+
+Use when:
+- They want it black and white, vintage, warmer, brighter, blurred, flipped, or with a glitch or shake.
+- Only what you pass changes. 0, none or false turns one thing off; reset true clears the rest first.
+- For an effect on part of a clip, edit_split it first.
+
+Don't use when:
+- They want a slow zoom or pan. Use edit_set_image_motion.
+- They want a fade between clips. Use edit_crossfade or edit_set_transition.
+
+Inputs:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
+| itemIds | no | Video or picture clip ids from edit_read_timeline. Omit for every one of them. |
+| look | no | A ready-made colour look. bw is black and white, noir is high-contrast black and white. |
+| brightness | no | 0 is unchanged. |
+| contrast | no | 0 is unchanged. |
+| saturation | no | 0 is unchanged, -100 is grey. |
+| warmth | no | Below 0 is cooler, above 0 warmer. |
+| blur | no | 0 is sharp. |
+| vignette | no | How dark the corners get. |
+| mirror | no | Flip left to right. |
+| movement | no | Movement that runs for the whole clip. |
+| reset | no | Clear every effect first. |
 
 ### edit_add_media
 
@@ -2521,7 +2582,7 @@ Inputs:
 No side effects.
 
 Use when:
-- They want a B-roll clip, a logo, a picture, or a sound placed at a time.
+- They want a B-roll clip, a logo, a picture, or a sound placed at a time, or another of their videos joined on.
 - Get a key with list_uploads or import_media_from_url, or a videoId from list_my_videos.
 
 Don't use when:
@@ -2534,9 +2595,10 @@ Inputs:
 | projectId | no | Edit timeline id, from open_in_editor or list_my_edits. Omit it in the Coach chat; the open edit is used. |
 | mediaKey | no | Upload key of a picture, video, or audio file. |
 | videoId | no | A finished video from list_my_videos, placed as a clip. |
-| startSec | no | Where it starts. Defaults to 0. |
+| placement | no | Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it. |
+| startSec | no | Where it starts. Defaults to 0. Not used with placement end. |
 | durationSec | no | How long it shows. Pictures default to 3 s; clips and sounds to their length. |
-| trackId | no | Track to put it on. Defaults to the first unlocked track of the right kind. |
+| trackId | no | Track to put it on, instead of placement. Defaults to the first unlocked track of the right kind. |
 | role | no | For audio: music, sfx, or voice. |
 
 ### edit_plan_shots

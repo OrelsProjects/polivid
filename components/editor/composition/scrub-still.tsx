@@ -1,17 +1,15 @@
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, type CSSProperties } from "react";
 import { loadScrubMeta, scrubFrameUrl, scrubIndexForTime } from "@/lib/editor/scrub-preview";
 
 export function ScrubStill({
   videoId,
   time,
-  fit,
-  position,
+  style,
 }: {
   videoId: string;
   time: number;
-  fit: "cover" | "contain";
-  /** object-position, for a clip whose focus point is set. */
-  position?: string;
+  /** How the picture sits in its box, the same as the clip itself. */
+  style: CSSProperties;
 }) {
   const [meta, setMeta] = useState<{ fps: number; count: number } | null>(null);
   const [src, setSrc] = useState<string | null>(null);
@@ -55,7 +53,7 @@ export function ScrubStill({
       src={src}
       alt=""
       draggable={false}
-      style={{ width: "100%", height: "100%", objectFit: fit, ...(position ? { objectPosition: position } : {}) }}
+      style={style}
     />
   );
 }

@@ -4,6 +4,8 @@ import { coverFrame } from "@/lib/editor/framing";
 import { patchItem } from "@/lib/editor/operations";
 import type { Timeline, VideoItem } from "@/lib/editor/schema";
 import { useEditorActions } from "../editor-provider";
+import { CropSection } from "./crop-section";
+import { EffectsSection } from "./effects-section";
 import { TransitionPicker } from "./transition-picker";
 
 const NumberField = ({
@@ -61,6 +63,8 @@ export function VideoInspector({ item, timeline }: { item: VideoItem; timeline: 
         step={1}
         onChange={(rotation) => update({ transform: { ...transform, rotation } })}
       />
+      <CropSection key={`crop-${item.id}`} item={item} timeline={timeline} />
+      <EffectsSection key={`effects-${item.id}`} item={item} timeline={timeline} />
       <TransitionPicker item={item} timeline={timeline} edge="transitionIn" />
       <TransitionPicker item={item} timeline={timeline} edge="transitionOut" />
     </div>

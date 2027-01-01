@@ -1,5 +1,8 @@
 import { FPS } from "@/lib/video/schema";
 import type { VideoFormat } from "@/lib/video/schema";
+import { appendAtMainTrackEnd, placeOverMainTrack } from "./append-shot";
+import { cropToRatio, tidyCrop, type CropRatio, type Size } from "./crop";
+import { tidyEffects } from "./effects";
 import { coverFrame } from "./framing";
 import {
   addAsset,
@@ -32,8 +35,13 @@ import {
   timelineDurationInFrames,
   type Asset,
   type AudioRole,
+  type Crop,
+  type Effects,
   type FitMode,
+  type ImageItem,
   type ImageMotionKind,
+  type LookId,
+  type Movement,
   type TextAlign,
   type TextAnimationType,
   type TextItem,
@@ -43,6 +51,7 @@ import {
   type TrackKind,
   type Transform,
   type TransitionType,
+  type VideoItem,
 } from "./schema";
 
 export type TextPosition = "top" | "center" | "bottom";
@@ -134,8 +143,17 @@ export const itemProps = (item: TimelineItem): Record<string, unknown> => {
     transitionOut: transitionView(item.transitionOut),
   };
   if (hasTrimStart(item)) base.trimStartSec = seconds(item.trimStart);
-  if (item.kind === "video") Object.assign(base, { assetId: item.assetId, volume: item.volume, opacity: item.opacity, transform: item.transform });
-  if (item.kind === "image") Object.assign(base, { assetId: item.assetId, opacity: item.opacity, transform: item.transform, motion: item.motion ?? null });
+  if (item.kind === "video") Object.assign(base, { assetId: item.assetId, volume: item.volume });
+  if (item.kind === "video" || item.kind === "image") {
+    Object.assign(base, {
+      assetId: item.assetId,
+      opacity: item.opacity,
+      transform: item.transform,
+      motion: item.motion ?? null,
+      crop: item.crop ?? null,
+      effects: item.effects ?? null,
+    });
+  }
   if (item.kind === "text") {
     Object.assign(base, {
       style: item.style,
@@ -538,18 +556,97 @@ export const imageMotionEdit = (
   input: { itemId: string; motion: ImageMotionKind | "none"; amount?: number },
 ): EditChange => {
   const found = requireItem(timeline, input.itemId);
-  if (found.item.kind !== "image") throw new Error("Only picture clips have a camera move.");
+  if (found.item.kind !== "image" && found.item.kind !== "video") throw new Error("Only video and picture clips have a camera move.");
   const motion = input.motion === "none" ? undefined : { kind: input.motion, amount: Math.max(0, Math.min(0.5, input.amount ?? 0.12)) };
   return { timeline: patchItem(timeline, input.itemId, { motion } as Partial<TimelineItem>), changedItemIds: [input.itemId] };
 };
+
+const requirePicture = (timeline: Timeline, itemId: string, what: string): VideoItem | ImageItem => {
+  const { item } = requireItem(timeline, itemId);
+  if (item.kind !== "video" && item.kind !== "image") throw new Error(`Only video and picture clips can be ${what}.`);
+  return item;
+};
+
+/**
+ * Keeps part of a clip's picture. `ratio` takes the largest middle part of that shape, which needs the
+ * media's size: `media` when the caller looked it up, or else what the timeline knows.
+ */
+export const cropEdit = (
+  timeline: Timeline,
+  input: { itemId: string; rect?: Partial<Crop>; ratio?: CropRatio; media?: Size; fit?: FitMode; reset?: boolean },
+): EditChange => {
+  const item = requirePicture(timeline, input.itemId, "cropped");
+  const patch: Partial<VideoItem> = {};
+  const asset = assetById(timeline, item.assetId);
+  const media = input.media ?? (asset?.width && asset.height ? { width: asset.width, height: asset.height } : null);
+  const unknownSize = "The size of that file isn't known here. Call edit_crop on its own, or pass x, y, width and height without fit.";
+  if (input.fit) patch.transform = { ...item.transform, fit: input.fit };
+  if (input.reset) patch.crop = undefined;
+  else if (input.ratio) {
+    if (!media) throw new Error(unknownSize);
+    patch.crop = tidyCrop(cropToRatio(input.ratio, media));
+  } else if (input.rect) {
+    const from = item.crop ?? { x: 0, y: 0, w: 100, h: 100 };
+    const next = { ...from, ...input.rect };
+    if (next.x + next.w > 100.01 || next.y + next.h > 100.01) {
+      throw new Error("That crop goes past the edge of the picture. x + width and y + height can be 100 at most.");
+    }
+    patch.crop = tidyCrop(next);
+  }
+  const crop = "crop" in patch ? patch.crop : item.crop;
+  if (crop && input.fit === "contain" && !media) throw new Error(unknownSize);
+  const cropped = patchItem(timeline, input.itemId, patch);
+  // A size that was looked up is kept: the crop is drawn by it.
+  const assets = input.media
+    ? cropped.assets.map((asset) => (asset.id === item.assetId ? { ...asset, ...input.media } : asset))
+    : cropped.assets;
+  return { timeline: { ...cropped, assets }, changedItemIds: [input.itemId] };
+};
+
+export interface EffectsInput extends Omit<Effects, "look" | "movement"> {
+  look?: LookId | "none";
+  movement?: Movement | "none";
+}
+
+/** Changes the effects that are passed and keeps the others. Without itemIds, every video and picture clip. */
+export const effectsEdit = (timeline: Timeline, input: { itemIds?: string[]; reset?: boolean; effects: EffectsInput }): EditChange => {
+  const itemIds =
+    input.itemIds ??
+    timeline.tracks
+      .filter((track) => !track.locked)
+      .flatMap((track) => track.items.flatMap((item) => (item.kind === "video" || item.kind === "image" ? [item.id] : [])));
+  if (itemIds.length === 0) throw new Error("There is no video or picture clip on this timeline.");
+  const given = Object.fromEntries(Object.entries(input.effects).filter(([, value]) => value !== undefined)) as EffectsInput;
+  let next = timeline;
+  for (const itemId of itemIds) {
+    const item = requirePicture(next, itemId, "given effects");
+    const { look, movement, ...rest } = { ...(input.reset ? {} : item.effects), ...given };
+    const effects = tidyEffects({
+      ...rest,
+      ...(look && look !== "none" ? { look } : {}),
+      ...(movement && movement !== "none" ? { movement } : {}),
+    });
+    next = patchItem(next, itemId, { effects } as Partial<TimelineItem>);
+  }
+  return { timeline: next, changedItemIds: itemIds };
+};
+
+export type MediaPlacement = "end" | "over";
 
 /** Puts a picture, clip, or sound on the timeline. The asset is new; the caller builds it from an upload or a video. */
 export const addMediaEdit = (
   timeline: Timeline,
   asset: Asset,
-  input: { startSec?: number; durationSec?: number; trackId?: string; role?: AudioRole },
+  input: { startSec?: number; durationSec?: number; trackId?: string; role?: AudioRole; placement?: MediaPlacement },
 ): EditChange => {
   const from = frames(input.startSec ?? 0);
+  if (input.placement) {
+    if (asset.kind === "audio") throw new Error("placement is for videos and pictures. Pass startSec for a sound.");
+    const length = input.durationSec != null ? Math.max(1, frames(input.durationSec)) : undefined;
+    const placed =
+      input.placement === "end" ? appendAtMainTrackEnd(timeline, asset, length) : placeOverMainTrack(timeline, asset, from, length);
+    return { timeline: placed.timeline, changedItemIds: [placed.itemId] };
+  }
   const item: TimelineItem =
     asset.kind === "image" ? createImageItem(asset, from) : asset.kind === "video" ? createVideoItem(asset, from) : createAudioItem(asset, from);
   if (input.durationSec != null) item.durationInFrames = Math.max(1, frames(input.durationSec));

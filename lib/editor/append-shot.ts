@@ -1,6 +1,6 @@
 import { FPS } from "@/lib/video/schema";
-import { addAsset, addItem, createVideoItem } from "./operations";
-import type { Asset, Timeline, TimelineItem } from "./schema";
+import { addAsset, addItem, createImageItem, createVideoItem } from "./operations";
+import { makeTrack, type Asset, type Timeline, type TimelineItem } from "./schema";
 
 /** The main video track: the first track that holds pictures. A new shot continues it. */
 const mainTrack = (timeline: Timeline) => timeline.tracks.find((track) => track.kind === "visual") ?? null;
@@ -33,11 +33,32 @@ export const lastShownSource = (timeline: Timeline): { asset: Asset; atSec: numb
   };
 };
 
+/**
+ * The timeline with this clip laid over the main track from `from`, covering it while it plays. It goes
+ * on the first free video track above, or on a new one that stays under the titles drawn on top.
+ */
+export const placeOverMainTrack = (timeline: Timeline, asset: Asset, from: number, durationInFrames?: number) => {
+  const item: TimelineItem = asset.kind === "image" ? createImageItem(asset, from) : createVideoItem(asset, from);
+  if (durationInFrames) item.durationInFrames = durationInFrames;
+  const visual = timeline.tracks.filter((track) => track.kind === "visual");
+  const free = visual
+    .slice(1)
+    .find((track) => !track.locked && !track.hidden && track.items.every((other) => other.from >= endOf(item) || endOf(other) <= item.from));
+  const withAsset = addAsset(timeline, asset);
+  if (free) return { timeline: addItem(withAsset, item, free.id), itemId: item.id };
+  const layer = makeTrack("visual", "Overlay");
+  const at = timeline.tracks.reduce((last, track, index) => (track.kind === "visual" ? index + 1 : last), 0);
+  const tracks = [...timeline.tracks.slice(0, at), layer, ...timeline.tracks.slice(at)];
+  return { timeline: addItem({ ...withAsset, tracks }, item, layer.id), itemId: item.id };
+};
+
 /** The timeline with this clip placed right after the main track's last clip. */
-export const appendAtMainTrackEnd = (timeline: Timeline, asset: Asset) => {
+export const appendAtMainTrackEnd = (timeline: Timeline, asset: Asset, durationInFrames?: number) => {
   const track = mainTrack(timeline);
   if (!track) throw new Error("This project has no video track.");
-  const item = createVideoItem(asset, mainTrackEnd(timeline)?.end ?? 0);
+  const from = mainTrackEnd(timeline)?.end ?? 0;
+  const item: TimelineItem = asset.kind === "image" ? createImageItem(asset, from) : createVideoItem(asset, from);
+  if (durationInFrames) item.durationInFrames = durationInFrames;
   return { timeline: addItem(addAsset(timeline, asset), item, track.id), itemId: item.id };
 };
 

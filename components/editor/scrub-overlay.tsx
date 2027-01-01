@@ -1,12 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { assetById, type Region, type Timeline, type TimelineItem, type Transform } from "@/lib/editor/schema";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { assetById, type ImageItem, type Region, type Timeline, type TimelineItem, type Transform, type VideoItem } from "@/lib/editor/schema";
 import { browserAssetUrl } from "@/lib/editor/asset-url";
+import { vignetteStyle } from "@/lib/editor/effects";
 import { coverFrame } from "@/lib/editor/framing";
 import { focusPosition, regionBoxStyle, textBoxStyle } from "@/lib/editor/layout-box";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
 import { CaptionText } from "./composition/caption-text";
+import { imageMotionTransform } from "./composition/item-layers";
+import { MediaBox } from "./composition/media-box";
 import { ScrubStill } from "./composition/scrub-still";
 import { useEditorPlayback, useEditorTimeline, useHoverFrame } from "./editor-provider";
 
@@ -32,6 +35,31 @@ const visibleItems = (timeline: Timeline, playheadFrame: number) => {
   return visible;
 };
 
+/** How a clip's picture sits in its box, as the render draws it at this frame. */
+const mediaStyle = (item: VideoItem | ImageItem, localFrame: number) => ({
+  width: "100%",
+  height: "100%",
+  objectFit: item.transform.fit,
+  ...(item.focus ? { objectPosition: focusPosition(item.focus), transformOrigin: focusPosition(item.focus) } : {}),
+  ...(item.motion ? { transform: imageMotionTransform(item.motion, localFrame / Math.max(1, item.durationInFrames - 1)) } : {}),
+});
+
+/** How much smaller the preview is than the finished frame. Null until it has been measured. */
+const usePreviewScale = (frameWidth: number, shown: boolean) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const measure = () => setScale(node.clientWidth / frameWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [frameWidth, shown]);
+  return { ref, scale };
+};
+
 const scrubVideoId = (timeline: Timeline, item: TimelineItem) => {
   if (item.kind !== "video") return null;
   const asset = assetById(timeline, item.assetId);
@@ -42,12 +70,13 @@ export function ScrubOverlay() {
   const timeline = useEditorTimeline();
   const { playheadFrame, isPlaying } = useEditorPlayback();
   const hoverFrame = useHoverFrame();
-  if (isPlaying) return null;
+  const frame = dimensionsFor(timeline.format);
   const previewFrame = hoverFrame ?? playheadFrame;
   const items = visibleItems(timeline, previewFrame);
   // Only legacy videos have scrub stills. Covering anything else would hide the paused player frame.
-  if (items.some((item) => item.kind === "video" && !scrubVideoId(timeline, item))) return null;
-  const frame = dimensionsFor(timeline.format);
+  const shown = !isPlaying && !items.some((item) => item.kind === "video" && !scrubVideoId(timeline, item));
+  const { ref, scale } = usePreviewScale(frame.width, shown);
+  if (!shown) return null;
   /** A layer in its region box, as the render draws it. */
   const placed = (item: { id: string; region?: Region; radius?: number }, layer: ReactNode) => {
     const box = regionBoxStyle(item, frame);
@@ -61,61 +90,63 @@ export function ScrubOverlay() {
   };
 
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0C1222]" aria-hidden>
-      {items.map((item) => {
-        const localFrame = previewFrame - item.from;
-        const asset = "assetId" in item ? assetById(timeline, item.assetId) : null;
+    <div ref={ref} className="pointer-events-none absolute inset-0 overflow-hidden bg-[#0C1222]" aria-hidden>
+      {/* Laid out at the size of the finished frame and scaled down, so text and blur match the render. */}
+      <div style={{ position: "absolute", left: 0, top: 0, ...frame, transformOrigin: "0 0", transform: `scale(${scale ?? 0})` }}>
+        {items.map((item) => {
+          const localFrame = previewFrame - item.from;
+          const asset = "assetId" in item ? assetById(timeline, item.assetId) : null;
 
-        if (item.kind === "video") {
-          const videoId = scrubVideoId(timeline, item);
-          if (!videoId) return null;
-          return placed(
-            item,
-            <div key={item.id} style={layerStyle(coverFrame(item.transform), item.opacity)}>
-              <ScrubStill
-                videoId={videoId}
-                time={(item.trimStart + localFrame) / FPS}
-                fit={item.transform.fit}
-                position={focusPosition(item.focus)}
-              />
-            </div>,
-          );
-        }
+          if (item.kind === "video") {
+            const videoId = scrubVideoId(timeline, item);
+            if (!videoId) return null;
+            const vignette = vignetteStyle(item.effects, item.opacity);
+            return placed(
+              item,
+              <div key={item.id} style={{ position: "absolute", inset: 0 }}>
+                <div style={{ ...layerStyle(coverFrame(item.transform), item.opacity), ...(item.focus ? { transformOrigin: focusPosition(item.focus) } : {}) }}>
+                  <MediaBox item={item} asset={asset} frame={frame} localFrame={localFrame} style={mediaStyle(item, localFrame)}>
+                    {(style) => <ScrubStill videoId={videoId} time={(item.trimStart + localFrame) / FPS} style={style} />}
+                  </MediaBox>
+                </div>
+                {vignette ? <div style={vignette} /> : null}
+              </div>,
+            );
+          }
 
-        if (item.kind === "image") {
-          const src = asset ? browserAssetUrl(asset) : null;
-          if (!src) return null;
-          return placed(
-            item,
-            <div key={item.id} style={layerStyle(item.transform, item.opacity)}>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={src}
-                alt=""
-                draggable={false}
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: item.transform.fit,
-                  ...(item.focus ? { objectPosition: focusPosition(item.focus) } : {}),
-                }}
-              />
-            </div>,
-          );
-        }
+          if (item.kind === "image") {
+            const src = asset ? browserAssetUrl(asset) : null;
+            if (!src) return null;
+            const inset = item.transform.scale < 1;
+            const vignette = vignetteStyle(item.effects, inset ? 1 : item.opacity);
+            return placed(
+              item,
+              <div key={item.id} style={{ position: "absolute", inset: 0 }}>
+                <div style={{ ...layerStyle(item.transform, item.opacity), overflow: "hidden", ...(item.focus ? { transformOrigin: focusPosition(item.focus) } : {}) }}>
+                  <MediaBox item={item} asset={asset} frame={frame} localFrame={localFrame} style={mediaStyle(item, localFrame)}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    {(style) => <img src={src} alt="" draggable={false} style={style} />}
+                  </MediaBox>
+                  {vignette && inset ? <div style={vignette} /> : null}
+                </div>
+                {vignette && !inset ? <div style={vignette} /> : null}
+              </div>,
+            );
+          }
 
-        if (item.kind === "text") {
-          return (
-            <div key={item.id} style={layerStyle(item.transform, 1)}>
-              <div style={textBoxStyle(item.style)}>
-                <CaptionText item={item} frame={localFrame} />
+          if (item.kind === "text") {
+            return (
+              <div key={item.id} style={layerStyle(item.transform, 1)}>
+                <div style={textBoxStyle(item.style)}>
+                  <CaptionText item={item} frame={localFrame} />
+                </div>
               </div>
-            </div>
-          );
-        }
+            );
+          }
 
-        return null;
-      })}
+          return null;
+        })}
+      </div>
     </div>
   );
 }

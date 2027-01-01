@@ -3,8 +3,10 @@ import {
   addTextEdit,
   addTrackEdit,
   audioEdit,
+  cropEdit,
   crossfadeEdit,
   duplicateEdit,
+  effectsEdit,
   imageMotionEdit,
   moveEdit,
   isCaption,
@@ -27,10 +29,13 @@ import {
   type TextStyleInput,
   type TransitionEdge,
 } from "@/lib/editor/coach-edits";
+import { CROP_RATIOS, type CropRatio } from "@/lib/editor/crop";
 import {
   AUDIO_ROLES,
   FIT_MODES,
   IMAGE_MOTIONS,
+  LOOK_IDS,
+  MOVEMENTS,
   TEXT_ALIGNS,
   TEXT_ANIMATIONS,
   TRACK_KINDS,
@@ -38,6 +43,8 @@ import {
   type AudioRole,
   type FitMode,
   type ImageMotionKind,
+  type LookId,
+  type Movement,
   type TextAlign,
   type TextAnimationType,
   type Timeline,
@@ -248,10 +255,58 @@ export const EDIT_BUILDERS: Record<BatchableEdit, (row: Row) => EditPlan> = {
     };
   },
   edit_set_image_motion: (row) => {
-    const itemId = required(str(row.itemId), "Pass the picture clip id.");
+    const itemId = required(str(row.itemId), "Pass the clip id.");
     const motion = oneOf<ImageMotionKind | "none">([...IMAGE_MOTIONS, "none"], row.motion);
     if (!motion) throw new EditInputError(`Pass motion: ${IMAGE_MOTIONS.join(", ")}, or none.`);
     return { summary: "Set the camera move.", edit: (timeline) => imageMotionEdit(timeline, { itemId, motion, amount: num(row.amount) }) };
+  },
+  edit_crop: (row) => {
+    const itemId = required(str(row.itemId), "Pass the clip id.");
+    const ratio = oneOf<CropRatio>(CROP_RATIOS, row.ratio);
+    const rect = Object.fromEntries(
+      (["x", "y", "width", "height"] as const).flatMap((side) => {
+        const value = num(row[side]);
+        return value == null ? [] : [[side === "width" ? "w" : side === "height" ? "h" : side, value]];
+      }),
+    );
+    const boxed = Object.keys(rect).length > 0;
+    const fit = oneOf<FitMode>(FIT_MODES, row.fit);
+    const reset = row.reset === true;
+    if (ratio && boxed) throw new EditInputError("Pass a ratio or a box, not both.");
+    if (!ratio && !boxed && !fit && !reset) throw new EditInputError("Pass a ratio, a box (x, y, width, height), fit, or reset.");
+    const width = num(row.mediaWidth);
+    const height = num(row.mediaHeight);
+    return {
+      summary: reset ? "Removed the crop." : ratio ? `Cropped the clip to ${ratio}.` : boxed ? "Cropped the clip." : "Changed how the clip fits the frame.",
+      edit: (timeline) =>
+        cropEdit(timeline, { itemId, ratio, rect: boxed ? rect : undefined, fit, reset, media: width && height ? { width, height } : undefined }),
+    };
+  },
+  edit_set_effects: (row) => {
+    const itemIds = Array.isArray(row.itemIds) ? row.itemIds.map(str).filter(Boolean) : undefined;
+    if (itemIds && itemIds.length === 0) throw new EditInputError("Pass clip ids, or leave itemIds out for every clip.");
+    const level = (value: unknown, least: number) => {
+      const given = num(value);
+      return given == null ? undefined : Math.max(least, Math.min(100, given));
+    };
+    const effects = {
+      look: oneOf<LookId | "none">([...LOOK_IDS, "none"], row.look),
+      brightness: level(row.brightness, -100),
+      contrast: level(row.contrast, -100),
+      saturation: level(row.saturation, -100),
+      warmth: level(row.warmth, -100),
+      blur: level(row.blur, 0),
+      vignette: level(row.vignette, 0),
+      mirror: bool(row.mirror),
+      movement: oneOf<Movement | "none">([...MOVEMENTS, "none"], row.movement),
+    };
+    const reset = row.reset === true;
+    const changed = Object.entries(effects).filter(([, value]) => value !== undefined);
+    if (changed.length === 0 && !reset) throw new EditInputError("Pass at least one effect, or reset.");
+    return {
+      summary: changed.length === 0 ? "Removed the effects." : `Changed the effects: ${changed.map(([name, value]) => `${name} ${String(value)}`).join(", ")}.`,
+      edit: (timeline) => effectsEdit(timeline, { itemIds, reset, effects }),
+    };
   },
 };
 

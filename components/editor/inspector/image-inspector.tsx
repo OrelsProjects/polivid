@@ -4,6 +4,8 @@ import { patchItem } from "@/lib/editor/operations";
 import type { ImageItem, Timeline } from "@/lib/editor/schema";
 import { useEditorActions } from "../editor-provider";
 import { FillFrameButton } from "./fill-frame-button";
+import { CropSection } from "./crop-section";
+import { EffectsSection } from "./effects-section";
 import { TransitionPicker } from "./transition-picker";
 
 export function ImageInspector({ item, timeline }: { item: ImageItem; timeline: Timeline }) {
@@ -39,6 +41,8 @@ export function ImageInspector({ item, timeline }: { item: ImageItem; timeline: 
         />
       </label>
       <FillFrameButton transform={item.transform} onChange={(transform) => update({ transform })} />
+      <CropSection key={`crop-${item.id}`} item={item} timeline={timeline} />
+      <EffectsSection key={`effects-${item.id}`} item={item} timeline={timeline} />
       <TransitionPicker item={item} timeline={timeline} edge="transitionIn" />
       <TransitionPicker item={item} timeline={timeline} edge="transitionOut" />
     </div>

@@ -77,6 +77,45 @@ export const FocusSchema = z.object({
 });
 export type Focus = z.infer<typeof FocusSchema>;
 
+/**
+ * The part of a picture or clip that is used, as a box in percent of the media: x and y are its
+ * top-left corner. What's left outside is cut off, and the box is then fitted to the frame. Unset is all of it.
+ */
+export const CropSchema = z.object({
+  x: z.number().min(0).max(100),
+  y: z.number().min(0).max(100),
+  w: z.number().min(1).max(100),
+  h: z.number().min(1).max(100),
+});
+export type Crop = z.infer<typeof CropSchema>;
+
+export const LOOK_IDS = ["vivid", "warm", "cool", "vintage", "faded", "dreamy", "bw", "noir"] as const;
+export type LookId = (typeof LOOK_IDS)[number];
+
+export const MOVEMENTS = ["shake", "pulse", "flicker", "glitch"] as const;
+export type Movement = (typeof MOVEMENTS)[number];
+
+const AdjustmentSchema = z.number().min(-100).max(100).optional();
+const AmountSchema = z.number().min(0).max(100).optional();
+
+/** How a picture or clip is treated. Everything unset draws it as it was filmed. */
+export const EffectsSchema = z.object({
+  look: z.enum(LOOK_IDS).optional(),
+  /** 0 is unchanged. */
+  brightness: AdjustmentSchema,
+  contrast: AdjustmentSchema,
+  saturation: AdjustmentSchema,
+  /** Below 0 is cooler, above 0 warmer. */
+  warmth: AdjustmentSchema,
+  blur: AmountSchema,
+  /** Darkened corners. */
+  vignette: AmountSchema,
+  /** Flipped left to right. */
+  mirror: z.boolean().optional(),
+  movement: z.enum(MOVEMENTS).optional(),
+});
+export type Effects = z.infer<typeof EffectsSchema>;
+
 /** Corner rounding of a region, in percent of its shorter side. 50 makes a circle of a square box. */
 export const RadiusSchema = z.number().min(0).max(50);
 
@@ -196,6 +235,8 @@ export const VideoItemSchema = z.object({
   region: RegionSchema.optional(),
   focus: FocusSchema.optional(),
   radius: RadiusSchema.optional(),
+  crop: CropSchema.optional(),
+  effects: EffectsSchema.optional(),
   /** A slow camera move over the clip, the same moves a still can make. */
   motion: ImageMotionSchema.optional(),
   layout: LayoutTagSchema.optional(),
@@ -209,6 +250,8 @@ export const ImageItemSchema = z.object({
   transform: TransformSchema,
   opacity: z.number().min(0).max(1),
   motion: ImageMotionSchema.optional(),
+  crop: CropSchema.optional(),
+  effects: EffectsSchema.optional(),
   region: RegionSchema.optional(),
   focus: FocusSchema.optional(),
   radius: RadiusSchema.optional(),

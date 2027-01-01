@@ -25,6 +25,8 @@ const isPlainFullFrame = (item: VideoItem) =>
   !item.region &&
   !item.radius &&
   !item.motion &&
+  !item.crop &&
+  !item.effects &&
   !item.transitionIn &&
   !item.transitionOut &&
   item.opacity === 1 &&

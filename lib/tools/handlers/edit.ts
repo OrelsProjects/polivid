@@ -16,7 +16,8 @@ import {
   revertProjectForUser,
   undoLastEditForUser,
 } from "@/lib/editor/projects";
-import { timelineDurationInFrames, type Asset, type Timeline } from "@/lib/editor/schema";
+import { directAssetUrl } from "@/lib/editor/render-assets";
+import { assetById, findItem, timelineDurationInFrames, type Asset, type Timeline } from "@/lib/editor/schema";
 import type { EditProjectView } from "@/lib/editor/types";
 import { getCharacter } from "@/lib/characters/store";
 import { db } from "@/lib/db";
@@ -26,7 +27,7 @@ import { signedGetUrl } from "@/lib/storage/s3";
 import { isAudioKey, isImageKey, isOwnedUploadKey, isVideoKey } from "@/lib/storage/upload-key";
 import type { ToolContext, ToolHandler } from "@/lib/tools/types";
 import { describeClipSound, spokenFromArtifacts } from "@/lib/video/clip-sound";
-import { hasVoiceLayer } from "@/lib/video/footage";
+import { hasFootage, hasVoiceLayer } from "@/lib/video/footage";
 import { readJobInput } from "@/lib/video/job-status";
 import { readVideoMedia } from "@/lib/video/media-store";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
@@ -160,6 +161,24 @@ export const editRemoveCaptionsHandler = planHandler("edit_remove_captions");
 export const editCaptionPresetHandler = planHandler("edit_caption_preset");
 export const editSetAudioHandler = planHandler("edit_set_audio");
 export const editSetImageMotionHandler = planHandler("edit_set_image_motion");
+export const editSetEffectsHandler = planHandler("edit_set_effects");
+
+/** The real size of a clip's file, for a timeline saved before it kept one. */
+const mediaSize = async (ctx: ToolContext, row: Record<string, unknown>) => {
+  const project = await getProjectForUser(ctx.userId, projectIdOf(row, ctx));
+  const item = project ? findItem(project.timeline, text(row.itemId))?.item : null;
+  const asset = project && item && "assetId" in item ? assetById(project.timeline, item.assetId) : null;
+  if (!asset || (asset.width && asset.height)) return null;
+  const url = await directAssetUrl(ctx.userId, asset.source);
+  const probe = url ? await probeFile(url).catch(() => null) : null;
+  return probe?.width && probe.height ? { mediaWidth: probe.width, mediaHeight: probe.height } : null;
+};
+
+export const editCropHandler: ToolHandler = async (input, ctx) => {
+  const row = asRecord(input);
+  const size = projectIdOf(row, ctx) && row.reset !== true ? await mediaSize(ctx, row) : null;
+  return runPlan(ctx, { ...row, ...size }, EDIT_BUILDERS.edit_crop);
+};
 
 const musicAsset = async (ctx: ToolContext, row: Record<string, unknown>, durationInFrames: number): Promise<Asset | { error: string }> => {
   const songId = text(row.songId);
@@ -263,6 +282,7 @@ const mediaAsset = async (ctx: ToolContext, row: Record<string, unknown>): Promi
   if (videoId) {
     const video = await getVideoForUser(ctx.userId, videoId);
     if (!video || video.status !== "ready") return { error: "That video was not found, or it isn't ready." };
+    if (!(await hasFootage(video.id))) return { error: "That video has no filmed file to place on a timeline." };
     const size = dimensionsFor(video.format);
     return {
       id: crypto.randomUUID(),
@@ -306,6 +326,7 @@ export const editAddMediaHandler: ToolHandler = async (input, ctx) => {
       durationSec: numberOf(row.durationSec),
       trackId: text(row.trackId) || undefined,
       role,
+      placement: row.placement === "end" || row.placement === "over" ? row.placement : undefined,
     }),
   );
 };

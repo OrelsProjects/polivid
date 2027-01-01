@@ -1,9 +1,12 @@
 import { CAPTION_PRESETS } from "@/lib/editor/caption-presets";
 import { z } from "zod";
+import { CROP_RATIOS, MIN_CROP } from "@/lib/editor/crop";
 import {
   AUDIO_ROLES,
   FIT_MODES,
   IMAGE_MOTIONS,
+  LOOK_IDS,
+  MOVEMENTS,
   TEXT_ALIGNS,
   TEXT_ANIMATIONS,
   TRACK_KINDS,
@@ -39,6 +42,8 @@ export const BATCHABLE_EDITS = [
   "edit_caption_preset",
   "edit_set_audio",
   "edit_set_image_motion",
+  "edit_crop",
+  "edit_set_effects",
 ] as const;
 
 const projectField = () =>
@@ -68,7 +73,7 @@ export const timelineEditTools = [
       detail: z
         .boolean()
         .optional()
-        .describe("True adds every clip property (transform, opacity, text style, transitions, fades, trim) and the media list."),
+        .describe("True adds every clip property (crop, effects, camera move, transform, opacity, text style, transitions, fades, trim) and the media list."),
     }),
     effects: { readOnly: true, spendsCredits: false, destructive: false, longRunning: false },
     approval: "none",
@@ -467,14 +472,66 @@ export const moreEditTools = [
   }),
   editTool({
     name: "edit_set_image_motion",
-    title: "Camera move on a picture",
-    summary: "Give a still picture a slow zoom or pan, or stop it. Free.",
-    whenToUse: ["A picture clip should feel alive: Ken Burns zoom in, pan left, and so on."],
+    title: "Camera move on a clip",
+    summary: "Give a picture or video clip a slow zoom or pan, or stop it. Free.",
+    whenToUse: ["A clip should feel alive: Ken Burns zoom in, pan left, and so on."],
     inputSchema: z.object({
       projectId: projectField(),
-      itemId: idField("Picture clip id from edit_read_timeline."),
+      itemId: idField("Picture or video clip id from edit_read_timeline."),
       motion: z.enum([...IMAGE_MOTIONS, "none"]).describe("The move, or none."),
       amount: z.number().min(0).max(0.5).optional().describe("How far it travels, as a share of the frame. Defaults to 0.12."),
+    }),
+  }),
+  editTool({
+    name: "edit_crop",
+    title: "Crop a clip",
+    summary: "Keep only part of a video or picture clip's image, by shape or by an exact box, or undo the crop. The part that's kept fills the frame. Free.",
+    whenToUse: [
+      "They want the edges, a watermark, or a person cut out of the shot, or one part of it shown larger.",
+      "ratio keeps the largest middle part of that shape. x, y, width and height pick an exact part, in percent of the original image.",
+      "fit contain shows the whole crop, with empty space around it, instead of filling the frame.",
+    ],
+    avoidWhen: ["They want it shorter. Use edit_trim.", "They want the finished video in another shape. Use edit_set_project."],
+    inputSchema: z.object({
+      projectId: projectField(),
+      itemId: idField("Video or picture clip id from edit_read_timeline."),
+      ratio: z.enum(CROP_RATIOS).optional().describe("Shape to keep, from the middle. Leave out to pass a box."),
+      x: z.number().min(0).max(100).optional().describe("Left edge of the part to keep, percent of the image's width."),
+      y: z.number().min(0).max(100).optional().describe("Top edge of the part to keep, percent of the image's height."),
+      width: z.number().min(MIN_CROP).max(100).optional().describe("Width to keep, percent of the image's width."),
+      height: z.number().min(MIN_CROP).max(100).optional().describe("Height to keep, percent of the image's height."),
+      fit: z.enum(FIT_MODES).optional().describe("cover fills the frame with the crop, contain shows all of it."),
+      reset: z.boolean().optional().describe("Show the whole image again."),
+    }),
+  }),
+  editTool({
+    name: "edit_set_effects",
+    title: "Effects on clips",
+    summary: "Give video and picture clips a colour look, adjust their colours, blur, darken the corners, mirror them, or make them shake, pulse, flicker or glitch. Free.",
+    whenToUse: [
+      "They want it black and white, vintage, warmer, brighter, blurred, flipped, or with a glitch or shake.",
+      "Only what you pass changes. 0, none or false turns one thing off; reset true clears the rest first.",
+      "For an effect on part of a clip, edit_split it first.",
+    ],
+    avoidWhen: ["They want a slow zoom or pan. Use edit_set_image_motion.", "They want a fade between clips. Use edit_crossfade or edit_set_transition."],
+    inputSchema: z.object({
+      projectId: projectField(),
+      itemIds: z
+        .array(z.string().trim().min(1))
+        .min(1)
+        .max(200)
+        .optional()
+        .describe("Video or picture clip ids from edit_read_timeline. Omit for every one of them."),
+      look: z.enum([...LOOK_IDS, "none"]).optional().describe("A ready-made colour look. bw is black and white, noir is high-contrast black and white."),
+      brightness: z.number().min(-100).max(100).optional().describe("0 is unchanged."),
+      contrast: z.number().min(-100).max(100).optional().describe("0 is unchanged."),
+      saturation: z.number().min(-100).max(100).optional().describe("0 is unchanged, -100 is grey."),
+      warmth: z.number().min(-100).max(100).optional().describe("Below 0 is cooler, above 0 warmer."),
+      blur: z.number().min(0).max(100).optional().describe("0 is sharp."),
+      vignette: z.number().min(0).max(100).optional().describe("How dark the corners get."),
+      mirror: z.boolean().optional().describe("Flip left to right."),
+      movement: z.enum([...MOVEMENTS, "none"]).optional().describe("Movement that runs for the whole clip."),
+      reset: z.boolean().optional().describe("Clear every effect first."),
     }),
   }),
   defineTool({
@@ -483,7 +540,7 @@ export const moreEditTools = [
     category: "editor",
     summary: "Put an uploaded picture, video, or audio file, or one of their finished videos, on the timeline. Free.",
     whenToUse: [
-      "They want a B-roll clip, a logo, a picture, or a sound placed at a time.",
+      "They want a B-roll clip, a logo, a picture, or a sound placed at a time, or another of their videos joined on.",
       "Get a key with list_uploads or import_media_from_url, or a videoId from list_my_videos.",
     ],
     avoidWhen: ["It is a song or background music. edit_add_music sets music defaults."],
@@ -491,9 +548,13 @@ export const moreEditTools = [
       projectId: projectField(),
       mediaKey: z.string().trim().min(1).max(200).optional().describe("Upload key of a picture, video, or audio file."),
       videoId: idField("A finished video from list_my_videos, placed as a clip.").optional(),
-      startSec: z.number().min(0).optional().describe("Where it starts. Defaults to 0."),
+      placement: z
+        .enum(["end", "over"])
+        .optional()
+        .describe("Videos and pictures: end joins it after the last clip; over covers the video from startSec, on a layer above it."),
+      startSec: z.number().min(0).optional().describe("Where it starts. Defaults to 0. Not used with placement end."),
       durationSec: z.number().positive().max(600).optional().describe("How long it shows. Pictures default to 3 s; clips and sounds to their length."),
-      trackId: idField("Track to put it on. Defaults to the first unlocked track of the right kind.").optional(),
+      trackId: idField("Track to put it on, instead of placement. Defaults to the first unlocked track of the right kind.").optional(),
       role: z.enum(AUDIO_ROLES).optional().describe("For audio: music, sfx, or voice."),
     }),
     effects: { readOnly: false, spendsCredits: false, destructive: false, longRunning: false },
