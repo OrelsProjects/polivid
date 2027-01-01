@@ -75,7 +75,8 @@ const prepareBase = async (userId: string, jobId: string, input: JobInput, secon
     const sources = new Map<string, BaseSource>();
     for (const clip of fit.clips) {
       if (!plan.pieces.some((piece) => piece.clipId === clip.id)) continue;
-      const file = path.join(dir, `${clip.id}.${uploadExtension(clip.key) || "mp4"}`);
+      // A temp folder. Without this comment the build packs the whole repo into every server function.
+      const file = path.join(/*turbopackIgnore: true*/ dir, `${clip.id}.${uploadExtension(clip.key) || "mp4"}`);
       await writeFile(file, (await getUpload(clip.key)).bytes);
       sources.set(clip.id, { file, width: clip.check.width, height: clip.check.height, face: clip.check.face });
     }

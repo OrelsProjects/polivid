@@ -49,8 +49,10 @@ export const faceModelDir = async () => {
   const dir = configured || (existsSync(path.join(WORKER_MODELS, "yunet.onnx")) ? WORKER_MODELS : path.join(os.tmpdir(), "polivid-face-models"));
   await mkdir(dir, { recursive: true });
   for (const model of FACE_MODELS) {
-    const file = path.join(dir, model.file);
-    if (existsSync(file) && sha256(new Uint8Array(await readFile(file))) === model.sha256) continue;
+    // The models live outside the repo. Without these comments the build can't tell, and packs the whole
+    // repo into every server function, past Vercel's 250 MB limit.
+    const file = path.join(/*turbopackIgnore: true*/ dir, model.file);
+    if (existsSync(/*turbopackIgnore: true*/ file) && sha256(new Uint8Array(await readFile(/*turbopackIgnore: true*/ file))) === model.sha256) continue;
     const response = await fetch(model.url);
     if (!response.ok) throw new Error(`Could not download the face model ${model.file} (${response.status}).`);
     const bytes = new Uint8Array(await response.arrayBuffer());
