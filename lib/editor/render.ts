@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 import { bundle } from "@remotion/bundler";
-import { renderMedia, selectComposition } from "@remotion/renderer";
+import { makeCancelSignal, renderMedia, selectComposition } from "@remotion/renderer";
 import { libraryFile } from "@/lib/video/backdrops";
 import { saveFootage } from "@/lib/video/footage";
 import { markVideoJobProgress } from "@/lib/video/jobs";
@@ -23,6 +23,25 @@ const execFileAsync = promisify(execFile);
 /** Maps a render fraction onto a band of the job's progress bar. */
 export const renderProgress = (from: number, to: number, done: number) =>
   Math.round(from + (to - from) * Math.min(1, Math.max(0, done)));
+
+/**
+ * Moves the job's progress bar as frames are drawn, and stops the render once the job isn't running
+ * any more, so a cancelled export doesn't hold up the next one.
+ */
+const followRender = (jobId: string, from: number, to: number) => {
+  const { cancelSignal, cancel } = makeCancelSignal();
+  return {
+    cancelSignal,
+    onProgress: ({ progress }: { progress: number }) => {
+      void markVideoJobProgress(jobId, "render", renderProgress(from, to, progress)).then(
+        (running) => {
+          if (!running) cancel();
+        },
+        (error: unknown) => console.error("Could not update the render's progress", error),
+      );
+    },
+  };
+};
 
 let bundleLocation: Promise<string> | null = null;
 
@@ -126,9 +145,7 @@ export const renderOverVideo = async (
         outputLocation: layer,
         inputProps,
         browserExecutable,
-        onProgress: ({ progress: done }) => {
-          void markVideoJobProgress(jobId, "render", renderProgress(progress.from, drawnBy, done));
-        },
+        ...followRender(jobId, progress.from, drawnBy),
       }),
     );
     await markVideoJobProgress(jobId, "render", Math.round(drawnBy));
@@ -189,9 +206,7 @@ export const renderEditProject = async (
         outputLocation,
         inputProps,
         browserExecutable,
-        onProgress: ({ progress: done }) => {
-          void markVideoJobProgress(jobId, "render", renderProgress(progress.from, progress.to, done));
-        },
+        ...followRender(jobId, progress.from, progress.to),
       }),
     );
     // Past the frames: the file is saved next, which the progress page shows as its own step.

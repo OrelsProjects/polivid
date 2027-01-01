@@ -15,9 +15,8 @@ import { withVisualStyle } from "../presets";
 import type { ScenePlan } from "../schema";
 import { spokenScript, stillBeatsForScript } from "../script-markup";
 import { countWords, splitScript, stillCountFor, stillsUseDraft } from "../stills";
-import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
+import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
 import { describeStills } from "./plan-stills";
-import { withRenderSlot } from "./render-slot";
 import { buildStillsTimeline } from "./timeline";
 
 /** Pictures drawn at once. The first is drawn alone, because the rest match their look to it. */
@@ -178,7 +177,7 @@ export const composeStills = async (userId: string, jobId: string, input: JobInp
     captions: input.showText !== false,
   });
   if (!(await markVideoJobProgress(jobId, "render", RENDER_FROM))) return;
-  await withRenderSlot(() => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
+  await renderInTurn(userId, jobId, () => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
   if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
 
   const length = Math.max(2, Math.round(beats.reduce((sum, beat) => sum + beat.seconds + beat.pause, 0)));

@@ -14,7 +14,6 @@ import { saveVideoForJob } from "@/lib/videos";
 import { STUDIO_VOICE_ID } from "@/lib/voice/constants";
 import { speakScriptWithWords } from "@/lib/voice/speak";
 import type { TimedWord } from "../captions";
-import { withRenderSlot } from "../compose/render-slot";
 import { withUploadFile } from "../compose/upload-file";
 import { FootageStopped, voiceMediaKey } from "../footage";
 import { markVideoJobProgress, transitionVideoJob } from "../jobs";
@@ -22,7 +21,7 @@ import { putVideoMedia, readVideoMedia } from "../media-store";
 import { resolveJobPreset } from "../mode-prepare";
 import { FPS, type ScenePlan } from "../schema";
 import { parseScript } from "../script-markup";
-import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
+import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
 import { graphicText } from "./graphic";
 import { MAX_GRAPHICS_SECONDS, RECORDING_PROMPT } from "./options";
 import { designScenes } from "./plan";
@@ -172,7 +171,7 @@ export const composeGraphics = async (userId: string, jobId: string, input: JobI
   });
   const timeline = buildGraphicsTimeline({ jobId, format: input.format, scenes, seconds: progress.seconds });
   if (!(await markVideoJobProgress(jobId, "render", RENDER_FROM))) return;
-  await withRenderSlot(() => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
+  await renderInTurn(userId, jobId, () => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
   if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
 
   const title = titleFromPrompt(recording ? progress.words.slice(0, 12).map((word) => word.text).join(" ") : (lines[0]?.say ?? input.prompt));

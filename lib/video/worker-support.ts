@@ -2,6 +2,8 @@ import "server-only";
 import type { CaptioningSettings } from "./captions";
 import type { LayoutJobSettings } from "./layout/styles";
 import { db } from "@/lib/db";
+import { withRenderSlot } from "./compose/render-slot";
+import { FootageStopped } from "./footage";
 import type { ScenePlan, VideoFormat, VideoRecord } from "./schema";
 import type { AttachmentAssignment, PromptBrief } from "./shot-plan";
 
@@ -84,6 +86,19 @@ export const isStillRunning = async (userId: string, jobId: string) => {
   });
   return updated.count === 1;
 };
+
+/**
+ * Renders a job's video when its turn comes. A job that was cancelled while it waited is dropped
+ * without rendering, and one still waiting isn't taken for a stalled one.
+ */
+export const renderInTurn = <T>(userId: string, jobId: string, work: () => Promise<T>) =>
+  withRenderSlot(
+    async () => {
+      if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
+      return work();
+    },
+    () => isStillRunning(userId, jobId),
+  );
 
 export const readyRecord = (
   jobId: string,

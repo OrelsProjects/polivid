@@ -18,8 +18,7 @@ import { putVideoMedia, readVideoMedia } from "../media-store";
 import type { ScenePlan } from "../schema";
 import { loopBeatsForScript, spokenScript } from "../script-markup";
 import { countWords, loopBeatCount, splitScript } from "../stills";
-import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
-import { withRenderSlot } from "./render-slot";
+import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
 import { readStillsProgress, rememberNarration, sceneSeconds } from "./stills";
 import { renderLoopVideo } from "./loop-render";
 import { buildLoopTimeline } from "./timeline";
@@ -114,7 +113,7 @@ export const composeLoop = async (userId: string, jobId: string, input: JobInput
   // ffmpeg repeats the clip under the voice, and each caption is drawn once. The full render,
   // which draws every frame in a browser, is only for a clip the light one can't take (HDR).
   const band = { from: RENDER_FROM, to: RENDER_TO };
-  await withRenderSlot(async () => {
+  await renderInTurn(userId, jobId, async () => {
     if (await renderLoopVideo(jobId, timeline, band)) return;
     await renderEditProject(userId, jobId, timeline, band);
   });

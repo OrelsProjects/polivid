@@ -118,7 +118,9 @@ export const getVideoHandler: ToolHandler = async (input, ctx) => {
           ? "The model refused. Call continue_video_with_model with another model from list_models."
           : job.status === "failed"
             ? "It failed. retry_video continues from the last saved clip."
-            : "Still working. Check again in a little while.",
+            : job.mode === "editor-export" && !job.currentStep
+              ? "Waiting for another video to finish rendering. Videos render one at a time, and this one starts by itself."
+              : "Still working. Check again in a little while.",
     };
   }
   const video = await getVideoForUser(ctx.userId, id);

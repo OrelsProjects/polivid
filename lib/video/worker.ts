@@ -73,7 +73,7 @@ import { revoiceVideo } from "./compose/swap-voice";
 import { cutUpload } from "./compose/clip-cut";
 import { planSwapParts, swapPartKey, swapPartTaskSeconds, swapPartUrls } from "./compose/swap-parts";
 import { WORKER_HANDOFF } from "@/lib/jobs/dispatch";
-import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "./worker-support";
+import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "./worker-support";
 import { makeTwinVideo, TwinStopped } from "@/lib/twin/film";
 
 /** One under the images band, so skipped script and image steps stay unchecked. */
@@ -316,8 +316,11 @@ const filmEditorExport = async (userId: string, jobId: string, input: JobInput) 
   const project = await getProjectForUser(userId, input.projectId);
   if (!project) throw new Error("That edit was not found.");
   const renderedVersion = project.version;
-  if (!(await markVideoJobProgress(jobId, "render", 10))) return;
-  await renderEditProject(userId, jobId, project.timeline);
+  // The step stays empty while another render is running, which the page words as waiting its turn.
+  await renderInTurn(userId, jobId, async () => {
+    if (!(await markVideoJobProgress(jobId, "render", 10))) throw new FootageStopped();
+    await renderEditProject(userId, jobId, project.timeline);
+  });
   if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
   const length = Math.max(2, Math.round(timelineDurationInFrames(project.timeline) / FPS));
   const plan = footagePlan(project.title, length, project.title);

@@ -181,7 +181,7 @@ export function ExportDialog() {
             {!error && running && (
               <p className="mt-3 flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
                 <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                {!job ? "Starting the render…" : job.currentStep === "finalize" ? "Saving the file…" : `Rendering… ${job.progressPct}%`}
+                {!job ? "Starting the render…" : !job.currentStep ? "Waiting for another video to finish rendering…" : job.currentStep === "finalize" ? "Saving the file…" : `Rendering… ${job.progressPct}%`}
               </p>
             )}
             {(running || failed) && previousId ? (

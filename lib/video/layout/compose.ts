@@ -24,8 +24,7 @@ import { readVideoMedia } from "../media-store";
 import { isTalkingHeadMode } from "../models";
 import { NO_ON_SCREEN_TEXT } from "../on-screen-text";
 import type { ScenePlan, VideoFormat } from "../schema";
-import { isStillRunning, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
-import { withRenderSlot } from "../compose/render-slot";
+import { isStillRunning, renderInTurn, readyRecord, titleFromPrompt, type JobInput } from "../worker-support";
 import { beatsFromWords, lastSentenceAlone, type LayoutBeat } from "./beats";
 import { findFace, suggestLayoutPlan } from "./plan";
 import { enforcePlan, type BeatPlan } from "./rules";
@@ -242,7 +241,7 @@ export const composeLayout = async (userId: string, jobId: string, input: JobInp
   // that moves or reframes the video, or has no video under it, is drawn in full.
   const fast = overlayPlan(timeline);
   const video = fast?.videoId === sourceId ? await readVideoMedia(footageKey(sourceId)) : null;
-  await withRenderSlot(() =>
+  await renderInTurn(userId, jobId, () =>
     fast && video
       ? renderOverVideo(userId, jobId, fast, video, { from: RENDER_FROM, to: RENDER_TO })
       : renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }),

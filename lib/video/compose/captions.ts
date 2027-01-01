@@ -24,8 +24,7 @@ import {
 import { FootageStopped } from "../footage";
 import { markVideoJobProgress, transitionVideoJob } from "../jobs";
 import { FPS, type ScenePlan, type VideoFormat } from "../schema";
-import { isStillRunning, readyRecord, type JobInput } from "../worker-support";
-import { withRenderSlot } from "./render-slot";
+import { isStillRunning, renderInTurn, readyRecord, type JobInput } from "../worker-support";
 import { buildCaptionedTimeline } from "./timeline";
 import { withUploadFile } from "./upload-file";
 
@@ -166,7 +165,7 @@ export const composeCaptions = async (userId: string, jobId: string, input: JobI
   // A preset re-cuts the lines to its own length when the words are timed, and gives them its look.
   const timeline = finished?.preset && captionPresetById(finished.preset) ? applyCaptionPreset(plain, finished.preset) : plain;
   if (!(await markVideoJobProgress(jobId, "render", RENDER_FROM))) return;
-  await withRenderSlot(() => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
+  await renderInTurn(userId, jobId, () => renderEditProject(userId, jobId, timeline, { from: RENDER_FROM, to: RENDER_TO }));
   if (!(await isStillRunning(userId, jobId))) throw new FootageStopped();
 
   const length = Math.max(2, Math.round(progress.seconds));

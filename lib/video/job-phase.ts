@@ -156,6 +156,9 @@ export const jobPhase = (job: PhaseInput, now: number | null): JobPhase => {
     case "finalize":
       return { badge: "FINISHING", tone: "render", headline: "Saving your video", detail: "Almost there." };
     default:
+      if (job.mode === "editor-export") {
+        return { badge: "WAITING", tone: "idle", headline: "Waiting to render", detail: "Videos render one at a time. Yours starts when the one before it is done." };
+      }
       return { badge: "STARTING", tone: "idle", headline: "Starting", detail: null };
   }
 };
