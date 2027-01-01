@@ -105,6 +105,29 @@ export const libraryTools = [
     surfaces: ["coach", "mcp"],
   }),
   defineTool({
+    name: "get_video_last_frame",
+    title: "Get a video's last frame",
+    category: "library",
+    summary: "Save the exact final frame of a finished video as a picture and get its key, so the next video can start where this one ends.",
+    whenToUse: [
+      "They want a follow-up that carries on from a video with no jump. Pass the imageKey to make_image_video as mediaKey, with the same format.",
+      "You need to see how a video ends before writing the next shot. Over MCP the picture comes back with the result.",
+      "The frame is what the viewer sees, burned-in captions included. Seedance refuses one that shows a lifelike face; film that on another model.",
+    ],
+    avoidWhen: [
+      "They are adding a shot to an edit timeline. edit_add_shot already starts on its last frame.",
+      "The video is still being made. Wait until get_video says ready.",
+    ],
+    inputSchema: z.object({
+      videoId: idField("The finished video: an id from list_my_videos, or the jobId it was made with."),
+    }),
+    effects: { readOnly: false, spendsCredits: false, destructive: false, longRunning: false },
+    approval: "none",
+    runsOn: "server",
+    surfaces: ["coach", "mcp"],
+    examples: [{ request: "Make the next scene start where this one stops.", input: { videoId: "3f0c8a52-6a1e-4f7b-9c55-0d1f2e3a4b5c" } }],
+  }),
+  defineTool({
     name: "list_my_productions",
     title: "List productions",
     category: "library",

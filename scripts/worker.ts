@@ -42,6 +42,12 @@ const main = async () => {
   // Build the Remotion bundle now, so the first editor export after a deploy doesn't wait for it.
   void import("@/lib/editor/render").then(({ warmRemotionBundle }) => warmRemotionBundle());
 
+  // Videos made before last frames were saved get theirs here, between other work.
+  void import("@/lib/video/last-frame")
+    .then(({ backfillLastFrames }) => backfillLastFrames(() => worker.activeRunCount() > 0))
+    .then((result) => log("Last frames checked", result))
+    .catch((error) => console.error("Could not fill in last frames", error));
+
   const stop = async (signal: string) => {
     if (stopping) return;
     stopping = true;

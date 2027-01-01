@@ -58,6 +58,7 @@ export const HANDLER_KEYS = [
   "suggest_preset",
   "list_my_videos",
   "get_video",
+  "get_video_last_frame",
   "list_my_productions",
   "get_production",
   "list_uploads",

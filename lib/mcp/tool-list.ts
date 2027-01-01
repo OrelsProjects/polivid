@@ -134,6 +134,7 @@ export const mcpInstructions = () => {
     "4. Videos and productions run in the background. Poll get_video or get_production until the status is ready, failed, or waiting for input.",
     "5. When a video is ready, open_in_editor gives a projectId. Every edit_* tool changes that timeline for free, and edit_read_timeline shows it.",
     "6. To attach your own picture, audio or video, import it with import_media_from_url (when listed) and pass the key it returns.",
+    "7. To carry on from a finished video, get_video_last_frame gives the exact frame it ends on. Look at it, then pass its imageKey to make_image_video as mediaKey and write the prompt from that moment.",
     "",
     `Projects: an account can keep work apart in projects, each with its own characters, videos, uploads, songs, presets, productions and edits. Credits are shared. Every tool takes an optional ${PROJECT_FIELD}: an id or exact name from list_projects. Left out, the call runs in the main workspace, so when the person is working in a project, pass it on every call, reads and polling included. Once an account has projects, each result says where it ran in inProject. ${CONFIRM_SPEND_TOOL} runs in the project the quote was made in. copy_character brings a character into another project. In edit tools, projectId is something else: the id of an edit timeline.`,
     "",

@@ -6,7 +6,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import test from "node:test";
 import { probeFile } from "./ffmpeg";
-import { captureBoundaryFrames, extractLastFrame, sampleFrames } from "./frames";
+import { captureBoundaryFrames, extractLastFrame, lastFramePictures, sampleFrames } from "./frames";
 
 const execFileAsync = promisify(execFile);
 
@@ -65,4 +65,36 @@ test("the mock placeholder footage yields boundary frames too", async () => {
   const frames = await captureBoundaryFrames(placeholder, 3);
   assert.ok(frames.last.bytes.byteLength > 0);
   assert.ok(frames.sampled.length > 0);
+});
+
+test("a clip whose sound outlasts its picture still gives its final frame", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-frames-test-"));
+  try {
+    const silent = await syntheticClip(dir);
+    const file = path.join(dir, "long-sound.mp4");
+    await execFileAsync("ffmpeg", ["-y", "-i", path.join(dir, "clip.mp4"), "-f", "lavfi", "-t", "6", "-i", "anullsrc=r=48000:cl=stereo", "-c:v", "copy", "-c:a", "aac", file]);
+    const last = await extractLastFrame(new Uint8Array(await readFile(file)));
+    assert.deepEqual(Buffer.from(last.bytes), Buffer.from((await extractLastFrame(silent)).bytes));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("the saved pair is the exact final frame at full size, and a smaller copy of the same shape", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "polivid-frames-test-"));
+  try {
+    const clip = path.join(dir, "tall.mp4");
+    await execFileAsync("ffmpeg", ["-y", "-f", "lavfi", "-i", "testsrc=size=1080x1920:rate=10:duration=2", "-pix_fmt", "yuv420p", clip]);
+    const { png, jpg } = await lastFramePictures(clip, dir);
+    assert.deepEqual(await readFile(png), Buffer.from((await extractLastFrame(new Uint8Array(await readFile(clip)))).bytes));
+    const [full, small] = await Promise.all([probeFile(png), probeFile(jpg)]);
+    assert.deepEqual([full.width, full.height], [1080, 1920]);
+    assert.deepEqual([small.width, small.height], [432, 768]);
+
+    const broken = path.join(dir, "broken.mp4");
+    await writeFile(broken, "not a video");
+    await assert.rejects(lastFramePictures(broken, await mkdtemp(path.join(dir, "out-"))));
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });

@@ -9,6 +9,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import { signAssetToken } from "@/lib/editor/asset-token";
 import { projectPath } from "@/lib/projects/links";
+import { readLastFramePreview } from "@/lib/video/last-frame";
 import { findWorkspace, type Workspace } from "@/lib/projects/rules";
 import { listWorkspaces, mainWorkspace, videoWorkspace } from "@/lib/projects/store";
 import { toolHandlers } from "@/lib/tools/handlers";
@@ -53,6 +54,12 @@ const toResult = (output: unknown): CallToolResult => {
     ...(isError ? { isError: true } : {}),
   };
 };
+
+/** Shows the agent the picture as well, so it can write what comes next from what is really there. */
+const withPicture = (result: CallToolResult, jpeg: Uint8Array | null): CallToolResult =>
+  result.isError || !jpeg
+    ? result
+    : { ...result, content: [...result.content, { type: "image", data: Buffer.from(jpeg).toString("base64"), mimeType: "image/jpeg" }] };
 
 const errorResult = (message: string): CallToolResult => toResult({ error: message });
 
@@ -221,6 +228,7 @@ const runTool = async (
     const handled = await handler(data, ctx);
     const plain = handled && typeof handled === "object" && !Array.isArray(handled) ? (handled as Record<string, unknown>) : null;
     const output = placed(definition, extra && plain && typeof plain.error !== "string" ? { ...plain, ...extra } : handled, run);
+    if (definition.name === "get_video_last_frame") return withPicture(toResult(output), await readLastFramePreview(String(data.videoId ?? "").trim()));
     if (!hasVideoCard(definition)) return toResult(output);
     const origin = run.origin ?? publicOrigin();
     return toResult(

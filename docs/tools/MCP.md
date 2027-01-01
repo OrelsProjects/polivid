@@ -93,6 +93,8 @@ The MCP listing adds an optional `confirmToken` field to these tools, and each d
 
 **The card's address changes with the card.** Hosts save the card page under its `ui://` address, so the address carries a fingerprint of the page, and a changed card is loaded fresh. Earlier addresses still open the current page. `get_video` called without a `project` finds the video in any of the account's projects, because cards saved before projects existed ask by id alone. A `project` that is named is never second-guessed.
 
+**Starting the next video on the last frame.** `get_video_last_frame` saves the exact final frame of a finished video as an upload and returns its `imageKey`, plus a small copy of the picture for the agent to look at. Pass the key to `make_image_video` as `mediaKey`. The web server has no ffmpeg, so the worker saves the frame beside the footage (`videos/<id>.last.png`) whenever a video finishes, and on startup fills in finished videos that have none. Until then the tool says to try again.
+
 Each quote records its outcome (`approved` with the `jobId`, or `declined`). If the agent confirms a quote the person already settled, it gets that outcome back, plus the live `get_video` status for an approved video. It never gets a second run or a new quote. `decline_spend` is also listed for agents to use when the person says no in the chat.
 
 Destructive tools that cost nothing (cancel, restore) go through the same flow and quote `credits: 0`.

@@ -85,6 +85,12 @@ export const saveFootage = async (id: string, bytes: Uint8Array) => {
       console.error("Could not build scrub frames. Dragging the playhead may feel slow.", error);
     }
     try {
+      const { storeLastFrame } = await import("./last-frame");
+      await storeLastFrame(id, file);
+    } catch (error) {
+      console.error("Could not save the last frame. A follow-up video can't start on it yet.", error);
+    }
+    try {
       const { extractWaveform } = await import("./waveform");
       const source = await readVideoMedia(sourceFootageKey(id));
       if (source) {

@@ -13,10 +13,13 @@ import { audioView, shotView } from "@/lib/production/plan-edits";
 import type { DevelopOutput, InputRecord } from "@/lib/production/schema";
 import { currentEntityData, getProductionForUser, listProductionsForUser } from "@/lib/production/store";
 import { listUploads } from "@/lib/storage/s3";
-import { isAudioKey, isImageKey, isVideoKey } from "@/lib/storage/upload-key";
+import { isAudioKey, isImageKey, isVideoKey, uploadFileUrl } from "@/lib/storage/upload-key";
 import { listCustomPresets } from "@/lib/video/custom-presets";
+import { hasFootage } from "@/lib/video/footage";
 import { getVideoJobForUser, listActiveVideoJobs } from "@/lib/video/jobs";
 import { stepLabel } from "@/lib/video/job-stages";
+import { copyLastFrameToUploads } from "@/lib/video/last-frame";
+import { isVideoId } from "@/lib/video/media-store";
 import { listPresetsFor, summarizePreset } from "@/lib/video/presets";
 import { suggestPreset } from "@/lib/video/suggest-preset";
 import { getVideoForUser, listVideosForUser } from "@/lib/videos";
@@ -113,7 +116,7 @@ export const getVideoHandler: ToolHandler = async (input, ctx) => {
       model: job.model,
       error: job.error,
       next: ready
-        ? "The video is ready. open_in_editor edits it."
+        ? "The video is ready. open_in_editor edits it. get_video_last_frame gives the picture it ends on, to start the next video from."
         : job.needsModel
           ? "The model refused. Call continue_video_with_model with another model from list_models."
           : job.status === "failed"
@@ -134,6 +137,33 @@ export const getVideoHandler: ToolHandler = async (input, ctx) => {
     format: video.format,
     length: video.length,
     error: video.error,
+  };
+};
+
+/** The picture a finished video ends on, saved as an upload the next video can start from. */
+export const getVideoLastFrameHandler: ToolHandler = async (input, ctx) => {
+  const id = text(asRecord(input).videoId);
+  const [video, job] = isVideoId(id)
+    ? await Promise.all([getVideoForUser(ctx.userId, id), getVideoJobForUser(ctx.userId, id).catch(() => null)])
+    : [null, null];
+  if (!video && !job) return { error: "Video not found." };
+  if (job?.status === "queued" || job?.status === "running") return { error: "This video is still being made. Ask again when get_video says it's ready." };
+  if (job?.status === "paused") return { error: "This video is paused. Resume it and let it finish first, so the frame is its real ending." };
+  if (!video || video.status !== "ready") return { error: "This video didn't finish, so it has no last frame." };
+  const imageKey = await copyLastFrameToUploads(ctx.userId, id);
+  if (!imageKey) {
+    return (await hasFootage(id))
+      ? { error: "This video's last frame isn't saved yet. Older videos get theirs in the background. Try again in a few minutes." }
+      : { error: "This video has no filmed clip, so it has no last frame." };
+  }
+  return {
+    imageKey,
+    url: uploadFileUrl(imageKey),
+    videoId: id,
+    format: video.format,
+    next:
+      `To continue the video, call make_image_video with mediaKey "${imageKey}" and format ${video.format}. ` +
+      "The new clip opens on exactly this frame, so write the prompt from here: same place, same pose, same props, then what happens next.",
   };
 };
 

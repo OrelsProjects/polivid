@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -34,14 +35,35 @@ const withTempVideo = async <T>(video: Uint8Array, work: (input: string, dir: st
 };
 
 /**
- * The exact final frame of the clip, lossless and at full resolution.
- * Only the last second is decoded; every frame overwrites one image, so the final write is the final frame.
+ * Writes a clip's final frame to `output`, a PNG path. Only the last second is decoded; every frame
+ * overwrites one image, so the final write is the final frame. When the sound outlasts the picture that
+ * second can hold no frame at all, and the whole clip is decoded instead.
  */
+export const lastFrameOfFile = async (input: string, output: string) => {
+  const grab = (seek: string[]) => execFileAsync("ffmpeg", ["-y", ...seek, "-i", input, "-an", "-update", "1", output], { timeout: TIMEOUT_MS });
+  await grab(["-sseof", "-1"]).catch(() => undefined);
+  if (!existsSync(output)) await grab([]);
+};
+
+/** Long side of the copy an agent looks at. The frame a video starts from is never scaled. */
+const PREVIEW_SIDE = 768;
+
+/** The final frame as two files in `dir`: the exact PNG, and a small JPEG to look at. */
+export const lastFramePictures = async (input: string, dir: string) => {
+  const png = path.join(dir, "last.png");
+  const jpg = path.join(dir, "last.jpg");
+  await lastFrameOfFile(input, png);
+  const fit = `scale=${PREVIEW_SIDE}:${PREVIEW_SIDE}:force_original_aspect_ratio=decrease`;
+  await execFileAsync("ffmpeg", ["-y", "-i", png, "-vf", fit, "-q:v", "4", jpg], { timeout: TIMEOUT_MS });
+  return { png, jpg };
+};
+
+/** The exact final frame of the clip, lossless and at full resolution. */
 export const extractLastFrame = async (video: Uint8Array): Promise<VideoFrame> =>
   withTempVideo(video, async (input, dir) => {
     const { durationSec } = await probeFile(input);
     const output = path.join(dir, "last.png");
-    await execFileAsync("ffmpeg", ["-y", "-sseof", "-1", "-i", input, "-update", "1", output], { timeout: TIMEOUT_MS });
+    await lastFrameOfFile(input, output);
     return { timeSec: durationSec, bytes: new Uint8Array(await readFile(output)), mime: "image/png" };
   });
 
