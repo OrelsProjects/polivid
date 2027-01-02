@@ -81,12 +81,13 @@ test("probeFile reads the header when ffprobe isn't installed", async () => {
   }
 });
 
-test("probeFile still fails without ffprobe for a format it can't read", async () => {
-  const webm = await make("nobinary.webm", [...picture("320x240", 1), "-c:v", "libvpx-vp9", "-b:v", "200k"]);
+test("probeFile still fails without ffprobe for a file that isn't media", async () => {
+  const notes = path.join(dir, "nobinary.txt");
+  await writeFile(notes, "not a video at all, just some words");
   const savedPath = process.env.PATH;
   process.env.PATH = dir;
   try {
-    await assert.rejects(probeFile(webm), (error: NodeJS.ErrnoException) => error.code === "ENOENT");
+    await assert.rejects(probeFile(notes), (error: NodeJS.ErrnoException) => error.code === "ENOENT");
   } finally {
     process.env.PATH = savedPath;
   }

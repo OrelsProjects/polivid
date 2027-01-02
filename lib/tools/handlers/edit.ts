@@ -273,7 +273,8 @@ const probeUpload = async (key: string) => {
   try {
     return await probeFile(await signedGetUrl(key, 600));
   } catch (error) {
-    console.error("Could not probe an upload", error);
+    // Only the words: the error itself can hold the signed link to the file.
+    console.error("Could not probe an upload", error instanceof Error ? error.message : "");
     return null;
   }
 };

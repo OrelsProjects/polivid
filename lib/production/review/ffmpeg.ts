@@ -40,9 +40,16 @@ const parseProbe = (raw: string): MediaProbe => {
 
 const isMissingBinary = (error: unknown) => (error as NodeJS.ErrnoException | null)?.code === "ENOENT";
 
+const withoutFfprobe = async (file: string) => {
+  const { isMediaLink, probeHeader } = await import("./header-probe");
+  if (isMediaLink(file)) return probeHeader(file);
+  const { probeMp4File } = await import("./mp4-probe");
+  return (await probeMp4File(file)) ?? probeHeader(file);
+};
+
 /**
- * ffprobe's view of a media file. Where ffprobe isn't installed (Vercel), an MP4 or MOV is read from its
- * header instead, without the frame rate; other formats still need ffprobe.
+ * ffprobe's view of a media file or a link to one. Where ffprobe isn't installed (Vercel), the file's own
+ * header is read instead, without the frame rate.
  */
 export const probeFile = async (filePath: string): Promise<MediaProbe> => {
   try {
@@ -58,8 +65,7 @@ export const probeFile = async (filePath: string): Promise<MediaProbe> => {
     return parseProbe(stdout);
   } catch (error) {
     if (!isMissingBinary(error)) throw error;
-    const { probeMp4File } = await import("./mp4-probe");
-    const probe = await probeMp4File(filePath);
+    const probe = await withoutFfprobe(filePath);
     if (probe) return probe;
     throw error;
   }
