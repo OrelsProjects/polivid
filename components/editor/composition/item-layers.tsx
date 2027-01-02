@@ -18,6 +18,7 @@ import { GraphicFrame } from "@/components/video/graphic";
 import { SketchFrame } from "@/components/video/sketch";
 import { CaptionText } from "./caption-text";
 import { MediaBox } from "./media-box";
+import { useSteadySrc } from "./steady-src";
 import { animatedAt, levelAt } from "@/lib/editor/animate";
 import { averageSpeed, isRemapped, isSilencedByTiming, sourceFrameAt } from "@/lib/editor/clip-time";
 import { vignetteStyle } from "@/lib/editor/effects";
@@ -61,7 +62,7 @@ const videoGain = (item: VideoItem) => (frame: number) => {
 export function VideoLayer({
   item,
   asset,
-  src,
+  src: latestSrc,
   muted,
 }: {
   item: VideoItem;
@@ -70,6 +71,7 @@ export function VideoLayer({
   muted: boolean;
 }) {
   const [failed, setFailed] = useState(false);
+  const src = useSteadySrc(asset?.id, latestSrc);
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   if (!src || failed) {

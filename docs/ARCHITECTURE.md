@@ -80,6 +80,7 @@ Sizes: `9:16` is 1080×1920, `16:9` is 1920×1080, `1:1` is 1080×1080, all at 3
   2. `lib/session.ts` `getCurrentUser()` does the *real* check close to the data. Every data read (`lib/videos.ts`) and the generate API route resolve the user themselves.
 - **A busy database is not a sign-out.** Auth.js answers "no session" when its database lookup fails. `lib/auth/session-lookup.ts` catches that case and throws `BusyError` (`lib/busy.ts`), so pages show "PoliVid is busy" and retry by themselves (`components/page-error.tsx`), and API routes fail with a 500 and not a 401.
 - **Editor previews share one queue** (`lib/editor/preview-loads.ts`): at most four load at once for the whole edit, because each one is a request that needs the database. New preview pictures should go through it.
+- **The editor downloads the edit's videos ahead of time** (`lib/editor/clip-store.ts`), one at a time through the same queue, up to 500 MB (150 MB on touch screens). Past that, or when the browser is set to save data, clips stream as they are reached. A clip never changes to its downloaded copy while the preview plays (`components/editor/composition/steady-src.ts`), because that would make it blink.
 - **Ownership.** Video reads always filter by the signed-in user's id. `lib/videos.ts` has no function that takes a user id from a caller.
 - **Sign-in pages.**
   - `app/login` holds the Google button and email form, and shows Auth.js error codes in plain language.

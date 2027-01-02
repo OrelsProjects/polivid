@@ -4,7 +4,7 @@ import { createLoadQueue, type Priority } from "./load-queue";
  * Every preview the editor loads, for the whole edit and not for each clip: each one is a request that
  * needs the database, and a long edit has hundreds.
  */
-const queue = createLoadQueue({ lanes: 4, ahead: 2 });
+const queue = createLoadQueue({ lanes: 4, clip: 1, ahead: 2 });
 
 /** Waits before asking again after a failure. It keeps its place, so a busy site gets fewer requests. */
 const WAITS_MS = [700, 2_000];
@@ -62,4 +62,31 @@ export const loadPreviewJson = <Result>(url: string, priority: Priority) =>
       }
       resolve(null);
     });
+  });
+
+/**
+ * Downloads a whole video. Null when it can't be had, when `fits` says it is too big, or when it is called
+ * off. Only one downloads at a time.
+ */
+export const loadClip = (url: string, signal: AbortSignal, fits: (bytes: number) => boolean) =>
+  new Promise<Blob | null>((resolve) => {
+    const drop = queue.add("clip", async () => {
+      for (const wait of [0, ...WAITS_MS]) {
+        if (wait) await pause(wait);
+        if (signal.aborted) break;
+        try {
+          const response = await fetch(url, { signal });
+          if (response.ok) {
+            if (fits(Number(response.headers.get("Content-Length")))) return resolve(await response.blob());
+            await response.body?.cancel();
+            break;
+          }
+          if (response.status < 500) break;
+        } catch {
+          // The connection dropped. Ask again.
+        }
+      }
+      resolve(null);
+    });
+    signal.addEventListener("abort", () => (drop(), resolve(null)), { once: true });
   });

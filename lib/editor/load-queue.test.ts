@@ -6,7 +6,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** A queue whose loads finish only when told to. */
 const setup = () => {
-  const queue = createLoadQueue({ lanes: 4, ahead: 2 });
+  const queue = createLoadQueue({ lanes: 4, clip: 1, ahead: 2 });
   const started: string[] = [];
   const finish = new Map<string, (failed?: boolean) => void>();
   const add = (name: string, priority: Priority) =>
@@ -48,4 +48,16 @@ test("a load that is no longer wanted never starts", async () => {
   cancel();
   await finish("tile0");
   assert.equal(started.at(-1), "kept");
+});
+
+test("one whole video at a time, before the loading ahead", async () => {
+  const { add, started, finish } = setup();
+  for (let index = 0; index < 2; index += 1) add(`tile${index}`, "visible");
+  for (let index = 0; index < 3; index += 1) add(`ahead${index}`, "ahead");
+  for (let index = 0; index < 2; index += 1) add(`clip${index}`, "clip");
+  await finish("tile0");
+  await finish("tile1");
+  assert.deepEqual(started.slice(2), ["ahead0", "ahead1", "clip0"]);
+  await finish("clip0");
+  assert.equal(started.at(-1), "clip1");
 });

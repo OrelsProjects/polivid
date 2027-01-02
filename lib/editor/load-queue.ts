@@ -1,29 +1,30 @@
-/** "now" is on screen under the playhead, "visible" is elsewhere on screen, "ahead" may be wanted later. */
-export type Priority = "now" | "visible" | "ahead";
+/** "now" is on screen under the playhead, "visible" is elsewhere on screen, "clip" is a whole video, "ahead" may be wanted later. */
+export type Priority = "now" | "visible" | "clip" | "ahead";
 
-const ORDER: readonly Priority[] = ["now", "visible", "ahead"];
+const ORDER: readonly Priority[] = ["now", "visible", "clip", "ahead"];
 
 /**
- * Runs a few loads at a time, the most wanted first. "ahead" never takes more than `ahead` of the
- * `lanes`, so something on screen doesn't wait for something that isn't.
+ * Runs a few loads at a time, the most wanted first. "clip" and "ahead" never take more than their own
+ * share of the `lanes`, so something on screen doesn't wait for something that isn't.
  */
-export const createLoadQueue = ({ lanes, ahead }: { lanes: number; ahead: number }) => {
-  const waiting: Record<Priority, (() => Promise<unknown>)[]> = { now: [], visible: [], ahead: [] };
+export const createLoadQueue = ({ lanes, clip, ahead }: { lanes: number; clip: number; ahead: number }) => {
+  const most: Record<Priority, number> = { now: lanes, visible: lanes, clip, ahead };
+  const waiting: Record<Priority, (() => Promise<unknown>)[]> = { now: [], visible: [], clip: [], ahead: [] };
+  const active: Record<Priority, number> = { now: 0, visible: 0, clip: 0, ahead: 0 };
   let running = 0;
-  let runningAhead = 0;
 
   const start = () => {
     while (running < lanes) {
-      const priority = ORDER.find((one) => waiting[one].length > 0 && (one !== "ahead" || runningAhead < ahead));
+      const priority = ORDER.find((one) => waiting[one].length > 0 && active[one] < most[one]);
       if (!priority) return;
       const work = waiting[priority].shift()!;
       running += 1;
-      if (priority === "ahead") runningAhead += 1;
+      active[priority] += 1;
       void work()
         .catch(() => undefined)
         .finally(() => {
           running -= 1;
-          if (priority === "ahead") runningAhead -= 1;
+          active[priority] -= 1;
           start();
         });
     }

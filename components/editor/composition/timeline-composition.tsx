@@ -6,8 +6,8 @@ import { FinishOverlay } from "./finish-overlay";
 import { ItemTransition } from "./item-transition";
 import { useTimelineFonts } from "./use-fonts";
 
-/** How long before a sound starts the preview loads it. */
-const SOUND_PRELOAD_FRAMES = FPS;
+/** How long before a clip or a sound starts the preview gets its player ready. */
+const PREMOUNT_FRAMES = FPS;
 
 export interface TimelineCompositionProps {
   timeline: Timeline;
@@ -44,8 +44,8 @@ export function TimelineComposition({ timeline, assetUrls, transparent = false, 
               from={item.from}
               durationInFrames={item.durationInFrames}
               name={item.kind}
-              // Loaded ahead, or the preview misses the start of a sound that comes in mid-shot. Exports ignore it.
-              premountFor={item.kind === "audio" ? SOUND_PRELOAD_FRAMES : undefined}
+              // Ready ahead, or the preview misses the start of a sound that comes in mid-shot and stalls at cuts. Exports ignore it.
+              premountFor={item.kind === "audio" || item.kind === "video" ? PREMOUNT_FRAMES : undefined}
             >
               <ItemTransition
                 transitionIn={item.transitionIn}
