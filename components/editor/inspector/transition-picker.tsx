@@ -1,11 +1,13 @@
 "use client";
 
+import { OPTION_FILMS } from "@/components/demos/films/options";
 import { patchItem } from "@/lib/editor/operations";
 import { DIRECTIONS, TRANSITION_TYPES, type Direction, type Timeline, type TimelineItem, type Transition } from "@/lib/editor/schema";
 import { TRANSITIONS } from "@/lib/editor/transitions";
 import { FPS } from "@/lib/video/schema";
 import { useEditorActions } from "../editor-provider";
 import { Choices } from "./choices";
+import { DemoChoices } from "./demo-choices";
 
 export const DIRECTION_NAMES: Record<Direction, string> = { left: "Left", right: "Right", up: "Up", down: "Down" };
 
@@ -25,8 +27,10 @@ export function TransitionPicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <Choices
-        label={edge === "transitionIn" ? "In" : "Out"}
+      <DemoChoices
+        folded
+        label={edge === "transitionIn" ? "How it comes in" : "How it goes out"}
+        filmOf={(id) => OPTION_FILMS[`transition-${id}`]}
         options={TRANSITION_TYPES.map((id) => ({ id, name: TRANSITIONS[id].name }))}
         value={current?.type}
         onPick={(type) => set(type ? { type, durationInFrames: Math.round(TRANSITIONS[type].seconds * FPS) } : null)}

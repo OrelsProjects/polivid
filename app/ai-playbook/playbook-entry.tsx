@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { playbookEntry, type PlaybookEntry } from "@/lib/playbook";
+import { Demo, DemoThumb } from "./demos";
 
 function Part({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -20,11 +21,11 @@ const Items = ({ items, ordered = false }: { items: readonly string[]; ordered?:
   );
 };
 
-/** One topic. Closed it is a name and a sentence, so a chapter can be read at a glance. */
-export function PlaybookEntryView({ entry }: { entry: PlaybookEntry }) {
+/** One topic. Closed it is a name and a sentence, so a chapter can be read at a glance. With a demo, a picture of it too. */
+export function PlaybookEntryView({ entry, demo }: { entry: PlaybookEntry; demo: boolean }) {
   return (
     <details id={entry.id} data-entry className="group scroll-mt-24 border-b border-border">
-      <summary className="flex cursor-pointer list-none items-start gap-3 py-4 [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-4 rounded-lg py-4 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1">
           <span data-names className="flex flex-wrap items-baseline gap-x-2">
             <span data-title className="text-base font-semibold text-foreground">{entry.title}</span>
@@ -33,9 +34,11 @@ export function PlaybookEntryView({ entry }: { entry: PlaybookEntry }) {
           </span>
           <span className="mt-1 block leading-7 text-muted-foreground">{entry.what}</span>
         </span>
-        <ChevronDown aria-hidden className="mt-1 size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+        {demo ? <span data-demo className="block aspect-video w-24 shrink-0 overflow-hidden rounded-lg bg-card group-open:hidden sm:w-36"><DemoThumb id={entry.id} /></span> : null}
+        <ChevronDown aria-hidden className="size-5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
-      <div className="space-y-5 pb-8 leading-7 text-muted-foreground">
+      <div className="max-w-2xl space-y-5 pb-10 leading-7 text-muted-foreground">
+        {demo ? <div data-demo><Demo id={entry.id} /></div> : null}
         {entry.feel ? <Part label="Feels like">{entry.feel}</Part> : null}
         {entry.use ? <Part label="Use it for">{entry.use}</Part> : null}
         {entry.avoid ? <Part label="Avoid">{entry.avoid}</Part> : null}
@@ -61,7 +64,7 @@ export function PlaybookEntryView({ entry }: { entry: PlaybookEntry }) {
         {entry.how ? <Part label="How"><Items items={entry.how} ordered /></Part> : null}
         {entry.calls ? (
           <Part label="Tool calls">
-            <pre className="whitespace-pre-wrap rounded-lg bg-muted p-4 text-sm leading-6 wrap-anywhere text-foreground">
+            <pre className="whitespace-pre-wrap rounded-lg border border-border bg-card p-4 text-sm leading-6 wrap-anywhere text-foreground">
               <code>{entry.calls.map((call) => `${call.tool} ${JSON.stringify(call.args, null, call.tool === "edit_batch" ? 2 : 0)}`).join("\n")}</code>
             </pre>
           </Part>

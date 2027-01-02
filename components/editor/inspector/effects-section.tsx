@@ -1,6 +1,7 @@
 "use client";
 
 import { FlipHorizontal2 } from "lucide-react";
+import { OPTION_FILMS } from "@/components/demos/films/options";
 import { Button } from "@/components/ui/button";
 import { LOOKS, MOVEMENT_NAMES, tidyEffects } from "@/lib/editor/effects";
 import { patchItem } from "@/lib/editor/operations";
@@ -21,6 +22,7 @@ import {
 } from "@/lib/editor/schema";
 import { useEditorActions } from "../editor-provider";
 import { Choices } from "./choices";
+import { DemoChoices } from "./demo-choices";
 import { EffectSlider, useShowClip } from "./effect-slider";
 
 const SLIDERS = [
@@ -92,15 +94,16 @@ export function EffectsSection({ item, timeline }: { item: VideoItem | ImageItem
           </Button>
         ) : null}
       </div>
-      <Choices label="Look" options={LOOK_IDS.map((id) => ({ id, name: LOOKS[id].name }))} value={effects.look} onPick={(look) => apply({ look })} />
+      <DemoChoices label="Look" filmOf={(id) => OPTION_FILMS[`look-${id}`]} options={LOOK_IDS.map((id) => ({ id, name: LOOKS[id].name }))} value={effects.look} onPick={(look) => apply({ look })} />
       <div className="flex flex-col gap-2">
         {SLIDERS.map(({ key, label, min }) => (
           <EffectSlider key={key} label={label} min={min} value={effects[key] ?? 0} onChange={(value) => withEffects(timeline, item, { [key]: value })} />
         ))}
       </div>
-      <Choices label="Movement" options={MOVEMENTS.map((id) => ({ id, name: MOVEMENT_NAMES[id] }))} value={effects.movement} onPick={(movement) => apply({ movement })} />
-      <Choices
+      <DemoChoices label="Movement" filmOf={(id) => OPTION_FILMS[`movement-${id}`]} options={MOVEMENTS.map((id) => ({ id, name: MOVEMENT_NAMES[id] }))} value={effects.movement} onPick={(movement) => apply({ movement })} />
+      <DemoChoices
         label="Camera"
+        filmOf={(id) => OPTION_FILMS[`camera-${id}`]}
         options={IMAGE_MOTIONS.map((id) => ({ id, name: CAMERA[id] }))}
         value={item.motion?.kind}
         onPick={(kind) =>
@@ -111,6 +114,7 @@ export function EffectsSection({ item, timeline }: { item: VideoItem | ImageItem
       />
       <Choices
         label="Remove the screen behind"
+        filmOf={(id) => OPTION_FILMS[`key-${id}`]}
         options={KEY_COLORS.map((id) => ({ id, name: KEYS[id] }))}
         value={effects.key}
         onPick={(key) => apply({ key, keyStrength: key ? effects.keyStrength : undefined })}
@@ -121,6 +125,7 @@ export function EffectsSection({ item, timeline }: { item: VideoItem | ImageItem
       {overSomething ? (
         <Choices
           label="Mix with the picture below"
+          filmOf={(id) => OPTION_FILMS[`blend-${id}`]}
           none="Normal"
           options={BLEND_MODES.map((id) => ({ id, name: BLENDS[id] }))}
           value={item.blend}

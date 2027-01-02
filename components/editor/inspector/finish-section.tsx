@@ -1,5 +1,6 @@
 "use client";
 
+import { OPTION_FILMS } from "@/components/demos/films/options";
 import { LETTERBOXES, setFinish, type LetterboxName } from "@/lib/editor/arrange";
 import { useEditorActions, useEditorTimeline } from "../editor-provider";
 import { Choices } from "./choices";
@@ -24,6 +25,7 @@ export function FinishSection() {
       <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Whole video</h3>
       <Choices
         label="Cinema bars"
+        filmOf={(id) => OPTION_FILMS[`bars-${id}`]}
         options={BARS}
         value={BARS.find(({ id }) => LETTERBOXES[id] === finish.letterbox)?.id}
         onPick={(name) => set({ letterbox: name ? LETTERBOXES[name] : null })}

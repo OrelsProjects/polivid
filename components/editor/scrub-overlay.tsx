@@ -9,7 +9,7 @@ import { vignetteStyle } from "@/lib/editor/effects";
 import { coverFrame } from "@/lib/editor/framing";
 import { focusPosition, regionBoxStyle } from "@/lib/editor/layout-box";
 import { dimensionsFor, FPS } from "@/lib/video/schema";
-import { FinishLayers } from "./composition/finish-overlay";
+import { FinishLayers } from "./composition/finish-layers";
 import { imageMotionTransform, TextAtFrame } from "./composition/item-layers";
 import { TransitionFrameBox } from "./composition/item-transition";
 import { MediaBox } from "./composition/media-box";
