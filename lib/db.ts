@@ -2,6 +2,7 @@ import "server-only";
 import { PrismaPg } from "@prisma/adapter-pg";
 import type { PoolConfig } from "pg";
 import { PrismaClient } from "@/generated/prisma/client";
+import { PatientPool } from "./db-pool";
 
 /**
  * One Prisma client per server process. In dev, hot reloads would otherwise
@@ -54,7 +55,7 @@ const createDb = (): PrismaClient => {
   }
 
   return new PrismaClient({
-    adapter: new PrismaPg(toPoolConfig(connectionString)),
+    adapter: new PrismaPg(new PatientPool(toPoolConfig(connectionString)), { disposeExternalPool: true }),
   });
 };
 

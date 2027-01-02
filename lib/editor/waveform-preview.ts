@@ -1,3 +1,5 @@
+import { loadPreviewJson } from "./preview-loads";
+
 export interface WaveformMeta {
   rate: number;
   hasAudio: boolean;
@@ -12,14 +14,10 @@ export const loadWaveform = async (videoId: string) => {
   if (cached) return cached;
   const pending = inflight.get(videoId);
   if (pending) return pending;
-  const request = (async () => {
-    const response = await fetch(`/api/videos/${videoId}/waveform`);
-    if (!response.ok) return null;
-    const meta = (await response.json()) as WaveformMeta;
-    cache.set(videoId, meta);
-    return meta;
-  })().finally(() => {
+  const request = loadPreviewJson<WaveformMeta>(`/api/videos/${videoId}/waveform`, "visible").then((meta) => {
     inflight.delete(videoId);
+    if (meta) cache.set(videoId, meta);
+    return meta;
   });
   inflight.set(videoId, request);
   return request;

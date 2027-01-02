@@ -1,7 +1,6 @@
-export const SCRUB_FPS = 15;
+import { loadPicture, loadPreviewJson } from "./preview-loads";
 
-/** Stills loaded at the same time while warming the scrub strip. The rest of the page keeps the other connections. */
-export const SCRUB_PREFETCH_LANES = 2;
+export const SCRUB_FPS = 15;
 
 export const scrubMetaUrl = (videoId: string) => `/api/videos/${videoId}/scrub`;
 export const scrubFrameUrl = (videoId: string, index: number) => `/api/videos/${videoId}/scrub/${index}`;
@@ -20,35 +19,21 @@ export const loadScrubMeta = async (videoId: string) => {
   if (cached) return cached;
   const pending = metaInflight.get(videoId);
   if (pending) return pending;
-  const request = (async () => {
-    const response = await fetch(scrubMetaUrl(videoId));
-    if (!response.ok) return null;
-    const meta = (await response.json()) as { fps: number; count: number };
-    metaCache.set(videoId, meta);
-    return meta;
-  })().finally(() => {
+  const request = loadPreviewJson<{ fps: number; count: number }>(scrubMetaUrl(videoId), "now").then((meta) => {
     metaInflight.delete(videoId);
+    if (meta) metaCache.set(videoId, meta);
+    return meta;
   });
   metaInflight.set(videoId, request);
   return request;
 };
 
+/** Loads a clip's stills before they are needed, so dragging the playhead is smooth. */
 export const prefetchScrubFrames = async (videoId: string) => {
   if (prefetched.has(videoId)) return;
   const meta = await loadScrubMeta(videoId);
-  if (!meta) return;
+  // Asked again while waiting for the count: the first one does it.
+  if (!meta || prefetched.has(videoId)) return;
   prefetched.add(videoId);
-  // A browser allows only a few connections to one site. Loading every still at once
-  // takes all of them, and the clip itself then waits behind hundreds of pictures.
-  let next = 0;
-  const loadNext = () => {
-    if (next >= meta.count) return;
-    const image = new Image();
-    image.decoding = "async";
-    image.onload = loadNext;
-    image.onerror = loadNext;
-    image.src = scrubFrameUrl(videoId, next);
-    next += 1;
-  };
-  for (let lane = 0; lane < SCRUB_PREFETCH_LANES; lane += 1) loadNext();
+  for (let index = 0; index < meta.count; index += 1) loadPicture(scrubFrameUrl(videoId, index), "ahead");
 };

@@ -97,6 +97,7 @@ DATABASE_URL=postgresql://politivid_app:<app password>@<endpoint>:5432/politivid
 
 - `sslmode=require` encrypts the connection.
 - `connection_limit=5` caps how many connections each server instance opens. A db.t4g.micro allows roughly 80–100 connections in total, so this leaves room for about 15–20 concurrent Vercel function instances. If traffic outgrows that, add RDS Proxy (roughly $20/month more, estimated).
+- When no connection is free, a query waits and asks again for about 4 seconds (`lib/db-pool.ts`) before it fails.
 
 Then create the tables:
 

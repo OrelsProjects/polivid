@@ -3,6 +3,7 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import { db } from "@/lib/db";
+import { knownSession, rememberFailures } from "@/lib/auth/session-lookup";
 import { applyViewAs } from "@/lib/auth/view-as-session";
 import { applyProject } from "@/lib/projects/active";
 
@@ -27,7 +28,7 @@ const emailProviders = () => {
  */
 const nextAuth = NextAuth(() => ({
   trustHost: true,
-  adapter: PrismaAdapter(db),
+  adapter: rememberFailures(PrismaAdapter(db)),
   session: { strategy: "database" },
   providers: [
     Google({
@@ -46,8 +47,8 @@ const nextAuth = NextAuth(() => ({
 
 export const { handlers, signIn, signOut } = nextAuth;
 
-/** Who is really signed in, ignoring "view as" and the open project. Admin tools check this. */
-export const realAuth = () => nextAuth.auth();
+/** Who is really signed in, ignoring "view as" and the open project. Admin tools check this. Null only for someone signed out: a check that fails throws BusyError. */
+export const realAuth = () => knownSession(() => nextAuth.auth());
 
 /**
  * The session the app acts on. While an admin views as another user (lib/auth/view-as.ts), it is that
@@ -55,4 +56,4 @@ export const realAuth = () => nextAuth.auth();
  * (lib/projects/active.ts), `user.id` is the project's, so all work stays in it. `accountId` is always the
  * account that signs in and pays: use it for billing, API keys, and connected apps.
  */
-export const auth = async () => applyProject(await applyViewAs(await nextAuth.auth()));
+export const auth = async () => applyProject(await applyViewAs(await realAuth()));

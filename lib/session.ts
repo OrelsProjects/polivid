@@ -18,7 +18,8 @@ export interface CurrentUser {
 }
 
 /**
- * Data Access Layer entry point: the signed-in user, or a redirect to /login.
+ * Data Access Layer entry point: the signed-in user, or a redirect to /login. When the database is too
+ * busy to say, it throws BusyError and the page shows "PoliVid is busy" (components/page-error.tsx).
  *
  * Call it inside a <Suspense> boundary. `connection()` runs first so Auth.js
  * can mint its CSRF token at request time; that uses `crypto.getRandomValues()`,
